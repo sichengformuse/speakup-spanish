@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonoro ES — Pronunciación A1–B1</title>
+<meta name="description" content="Sonoro ES: practica tu español: lecturas A1–B1, escenas, ejercicios de sonidos, gramática y conjugaciones, con voz neural y corrección.">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff7ed;color:#1f2937}
+header{background:linear-gradient(135deg,#b91c1c,#ea580c);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:26px}header p{margin:4px 0 0;opacity:.92;font-size:14px}
+main{max-width:860px;margin:0 auto;padding:14px 14px 96px}
+.card{background:#fff;border:1px solid #fed7aa;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+button{background:#ea580c;color:#fff;border:0;border-radius:12px;padding:11px 16px;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
+button:active{transform:scale(.98)}button:disabled{opacity:.45}
+button.alt{background:#fff;color:#9a3412;border:2px solid #fdba74}
+button.big{font-size:19px;padding:15px 22px;border-radius:16px}
+button.rec{background:#dc2626}button.stop{background:#111827}
+input,textarea,select{width:100%;padding:11px;border:1.5px solid #fdba74;border-radius:12px;font-size:16px;margin:6px 0;background:#fff}
+.chip{display:inline-block;background:#ffedd5;border-radius:999px;padding:3px 11px;font-size:13px;margin:2px;font-weight:600}
+.chip.a1{background:#dcfce7}.chip.a2{background:#fef9c3}.chip.b1{background:#fee2e2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.pcard{background:#fff;border:1.5px solid #fed7aa;border-radius:16px;padding:14px;cursor:pointer;text-align:left;color:#1f2937;width:100%}
+.pcard:hover{border-color:#ea580c}
+.sent{font-size:22px;line-height:1.55;margin:10px 0}
+.sent .w{cursor:pointer;border-radius:6px;padding:1px 2px}
+.sent .w:hover{background:#ffedd5}
+.sent.playing{background:#fff7ed;border-left:5px solid #ea580c;padding-left:10px;border-radius:8px}
+.cap{font-size:16px;color:#6b7280;margin:2px 0 12px}
+.word-good{background:#dcfce7!important}.word-ok{background:#fef9c3!important}.word-bad{background:#fee2e2!important}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1.5px solid #fed7aa;display:flex;z-index:50}
+nav button{flex:1;background:none;color:#6b7280;border-radius:0;margin:0;padding:10px 2px;font-size:13px}
+nav button.on{color:#c2410c;font-weight:800}
+.meter{height:14px;background:#f3f4f6;border-radius:999px;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .08s}
+.score{font-size:44px;font-weight:900}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #fed7aa;padding:8px;text-align:left;font-size:16px}
+th{background:#ffedd5}
+.scenebox{position:relative;height:300px;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#bae6fd,#fef3c7);cursor:grab;touch-action:none}
+.pano{position:absolute;inset:-40px -260px;transition:none}
+.npc{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:96px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25))}
+.hud{position:absolute;top:10px;left:10px;right:10px;background:rgba(255,255,255,.94);border-radius:14px;padding:12px;font-size:20px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:#111827;color:#fff;padding:11px 18px;border-radius:999px;z-index:99;display:none;max-width:92vw;text-align:center}
+label.tog{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #ffedd5;font-size:17px}
+label.tog input{width:auto;transform:scale(1.5)}
+.small{font-size:14px;color:#6b7280}.hidden{display:none}
+.choice{display:block;width:100%;text-align:left;margin:8px 0}
+.choice.sel{outline:3px solid #ea580c}
+
+/* Sonoro ES vibrant bold (matches Sonoro EN direction: light, bold colour, big type) */
+:root{color-scheme:light;--red:#d62828;--orange:#f4600c;--yellow:#ffb703;--teal:#0b7285;--ink:#17202a;--cream:#fff8ec}
+body{background:linear-gradient(180deg,#fff3d6,#fff8ec 240px,#fffdf7);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,var(--red),var(--orange) 55%,var(--yellow));padding:26px 18px 22px;border-radius:0 0 28px 28px;box-shadow:0 8px 24px rgba(214,40,40,.25)}
+header h1{font-size:38px;font-weight:900;letter-spacing:-.02em}header h1 span{background:#fff;color:var(--red);border-radius:10px;padding:0 10px}
+header p{font-size:16px;font-weight:700}
+.card{border:0;border-radius:22px;box-shadow:0 6px 20px rgba(23,32,42,.10);padding:20px}
+button{background:linear-gradient(120deg,var(--orange),var(--red));font-weight:800;border-radius:999px;padding:13px 20px;box-shadow:0 4px 12px rgba(244,96,12,.35)}
+button.alt{background:#fff;color:var(--teal);border:2.5px solid var(--teal);box-shadow:none}
+button.big{font-size:21px;padding:17px 28px}
+button.rec{background:linear-gradient(120deg,#e03131,#a61e1e)}
+.pcard{border:0;border-radius:20px;box-shadow:0 5px 16px rgba(23,32,42,.10);font-size:17px}
+.pcard:hover{outline:3px solid var(--yellow)}
+.chip.a1{background:#b2f2bb}.chip.a2{background:#ffe066}.chip.b1{background:#ffc9c9}
+.sent{font-size:25px;font-weight:600}
+.sent.playing{background:#fff3bf;border-left:7px solid var(--yellow)}
+nav{background:#fff;box-shadow:0 -6px 20px rgba(23,32,42,.12);border:0}
+nav button{font-size:14px;font-weight:700;box-shadow:none;background:none}
+nav button.on{color:var(--red)}
+.score{color:var(--red)}
+input,textarea,select{border:2px solid #ffd8a8;border-radius:16px}
+th{background:#ffe8cc}td,th{border-color:#ffe8cc}
+</style></head><body>
+<header><h1>🇪🇸 Sonoro <span>ES</span></h1><p>Pronunciación A1 → B1 · voz neural · escenas · gramática</p>
+<div id="acctbar" style="margin-top:8px"></div></header>
+<main id="app"></main>
+<nav id="tabs"></nav>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const DATA={"passages": [{"id": "a1-hola", "level": "A1", "title": "¡Hola! Me llamo…", "titleEn": "Hello! My name is…", "titleZh": "你好！我叫……", "topic": "Saludos", "sents": [["Hola, me llamo Sicheng y soy de Singapur.", "Hello, my name is Sicheng and I am from Singapore.", "你好，我叫思丞，我来自新加坡。"], ["Tengo catorce años y soy estudiante.", "I am fourteen years old and I am a student.", "我十四岁，是一名学生。"], ["Vivo con mi familia en una casa pequeña.", "I live with my family in a small house.", "我和家人住在一所小房子里。"], ["Hablo chino e inglés, y aprendo español.", "I speak Chinese and English, and I am learning Spanish.", "我会说中文和英语，正在学西班牙语。"], ["Mucho gusto. ¿Y tú, cómo te llamas?", "Nice to meet you. And you, what is your name?", "很高兴认识你。你叫什么名字？"]]}, {"id": "a1-familia", "level": "A1", "title": "Mi familia", "titleEn": "My family", "titleZh": "我的家人", "topic": "Familia", "sents": [["Mi madre se llama Ping Ni y trabaja mucho.", "My mother is called Ping Ni and she works a lot.", "我妈妈叫倪蘋，她工作很忙。"], ["Mi padre cocina muy bien los fines de semana.", "My father cooks very well on weekends.", "我爸爸周末做饭很好吃。"], ["Tengo un perro pequeño y muy simpático.", "I have a small, very friendly dog.", "我有一只小而友善的狗。"], ["Los domingos comemos juntos en casa.", "On Sundays we eat together at home.", "星期天我们在家一起吃饭。"], ["Mi familia es pequeña, pero somos felices.", "My family is small, but we are happy.", "我的家庭不大，但我们很幸福。"]]}, {"id": "a1-dia", "level": "A1", "title": "Mi día", "titleEn": "My day", "titleZh": "我的一天", "topic": "Rutina", "sents": [["Me levanto a las seis de la mañana.", "I get up at six in the morning.", "我早上六点起床。"], ["Desayuno pan, huevos y un vaso de leche.", "I have bread, eggs and a glass of milk for breakfast.", "早餐我吃面包、鸡蛋，喝一杯牛奶。"], ["Voy a la escuela en autobús con mis amigos.", "I go to school by bus with my friends.", "我和朋友坐公交车去学校。"], ["Por la tarde hago los deberes y juego al fútbol.", "In the afternoon I do homework and play football.", "下午我做作业、踢足球。"], ["Por la noche leo un poco y duermo temprano.", "At night I read a little and sleep early.", "晚上我读一会儿书，早点睡觉。"]]}, {"id": "a1-comida", "level": "A1", "title": "La comida", "titleEn": "Food", "titleZh": "食物", "topic": "Comida", "sents": [["Me gusta mucho la comida de Singapur.", "I really like Singapore food.", "我很喜欢新加坡的食物。"], ["El arroz con pollo es mi plato favorito.", "Chicken rice is my favourite dish.", "海南鸡饭是我最喜欢的菜。"], ["También me gustan las frutas: el mango y la piña.", "I also like fruit: mango and pineapple.", "我也喜欢水果：芒果和菠萝。"], ["No me gusta el café, prefiero el té.", "I don't like coffee, I prefer tea.", "我不喜欢咖啡，我更喜欢茶。"], ["¿Qué quieres comer hoy?", "What do you want to eat today?", "你今天想吃什么？"]]}, {"id": "a1-escuela", "level": "A1", "title": "En la escuela", "titleEn": "At school", "titleZh": "在学校", "topic": "Escuela", "sents": [["Mi escuela es grande y tiene muchos estudiantes.", "My school is big and has many students.", "我的学校很大，有很多学生。"], ["Mi asignatura favorita es las matemáticas.", "My favourite subject is mathematics.", "我最喜欢的科目是数学。"], ["La clase de español es los martes y jueves.", "Spanish class is on Tuesdays and Thursdays.", "西班牙语课在星期二和星期四。"], ["En clase escuchamos, hablamos y escribimos.", "In class we listen, speak and write.", "课堂上我们听、说、写。"], ["El profesor es paciente y explica muy bien.", "The teacher is patient and explains very well.", "老师很有耐心，讲解得很好。"]]}, {"id": "a1-ciudad", "level": "A1", "title": "Mi ciudad", "titleEn": "My city", "titleZh": "我的城市", "topic": "Ciudad", "sents": [["Singapur es una ciudad pequeña y limpia.", "Singapore is a small, clean city.", "新加坡是一座小而干净的城市。"], ["Hay parques, tiendas y restaurantes por todas partes.", "There are parks, shops and restaurants everywhere.", "到处都有公园、商店和餐馆。"], ["El metro es rápido y muy cómodo.", "The metro is fast and very comfortable.", "地铁很快、很方便。"], ["Hace calor casi todos los días del año.", "It is hot almost every day of the year.", "一年中几乎每天都很热。"], ["Me gusta pasear cerca del río por la noche.", "I like walking near the river at night.", "我喜欢晚上在河边散步。"]]}, {"id": "a2-viaje", "level": "A2", "title": "Un viaje a España", "titleEn": "A trip to Spain", "titleZh": "西班牙之旅", "topic": "Viajes", "sents": [["En junio voy a viajar a España con mi escuela.", "In June I am going to travel to Spain with my school.", "六月我要和学校去西班牙旅行。"], ["Vamos a visitar Madrid, Barcelona y Granada.", "We are going to visit Madrid, Barcelona and Granada.", "我们要去马德里、巴塞罗那和格拉纳达。"], ["Quiero practicar mi español con la gente de allí.", "I want to practise my Spanish with the people there.", "我想和当地人练习西班牙语。"], ["Necesito una maleta, ropa cómoda y una cámara.", "I need a suitcase, comfortable clothes and a camera.", "我需要一个行李箱、舒适的衣服和一台相机。"], ["Estoy un poco nervioso, pero también muy contento.", "I am a little nervous, but also very happy.", "我有点紧张，但也很开心。"]]}, {"id": "a2-ayer", "level": "A2", "title": "Ayer", "titleEn": "Yesterday", "titleZh": "昨天", "topic": "Pasado", "sents": [["Ayer me levanté tarde porque era sábado.", "Yesterday I got up late because it was Saturday.", "昨天我起得很晚，因为是星期六。"], ["Desayuné con mi madre y luego salí con mi perro.", "I had breakfast with my mother and then went out with my dog.", "我和妈妈吃了早餐，然后带狗出门。"], ["Por la tarde jugué al fútbol con mis amigos.", "In the afternoon I played football with my friends.", "下午我和朋友踢了足球。"], ["Ganamos el partido por tres goles a dos.", "We won the match three goals to two.", "我们以三比二赢了比赛。"], ["Por la noche vi una película y me acosté temprano.", "At night I watched a film and went to bed early.", "晚上我看了一部电影，早点睡了。"]]}, {"id": "a2-mercado", "level": "A2", "title": "En el mercado", "titleEn": "At the market", "titleZh": "在市场", "topic": "Compras", "sents": [["Los sábados voy al mercado con mi abuela.", "On Saturdays I go to the market with my grandmother.", "星期六我和奶奶去市场。"], ["Compramos verduras frescas, pescado y fruta.", "We buy fresh vegetables, fish and fruit.", "我们买新鲜蔬菜、鱼和水果。"], ["Las naranjas están baratas hoy, solo dos euros el kilo.", "Oranges are cheap today, only two euros a kilo.", "今天橙子很便宜，一公斤只要两欧元。"], ["Mi abuela siempre pregunta el precio antes de comprar.", "My grandmother always asks the price before buying.", "我奶奶买东西前总是先问价。"], ["Al final, tomamos un zumo y volvemos a casa.", "In the end, we have a juice and go back home.", "最后我们喝杯果汁，然后回家。"]]}, {"id": "a2-tiempo", "level": "A2", "title": "El tiempo", "titleEn": "The weather", "titleZh": "天气", "topic": "Naturaleza", "sents": [["En Singapur llueve mucho en diciembre.", "In Singapore it rains a lot in December.", "新加坡十二月经常下雨。"], ["Cuando llueve, llevo un paraguas grande.", "When it rains, I carry a big umbrella.", "下雨时我带一把大伞。"], ["En España, en verano hace sol y mucho calor.", "In Spain, in summer it is sunny and very hot.", "西班牙夏天阳光明媚，非常热。"], ["En invierno hace frío en Madrid y a veces nieva.", "In winter it is cold in Madrid and sometimes it snows.", "马德里冬天很冷，有时下雪。"], ["Prefiero el sol, pero la lluvia también me gusta.", "I prefer sun, but I like rain too.", "我更喜欢晴天，但也喜欢雨。"]]}, {"id": "a2-amigos", "level": "A2", "title": "Mis amigos", "titleEn": "My friends", "titleZh": "我的朋友", "topic": "Amigos", "sents": [["Tengo tres amigos muy buenos en la escuela.", "I have three very good friends at school.", "我在学校有三个很好的朋友。"], ["Nos gusta jugar al fútbol y a los videojuegos.", "We like playing football and video games.", "我们喜欢踢足球和玩电子游戏。"], ["A veces estudiamos juntos en la biblioteca.", "Sometimes we study together in the library.", "有时我们一起在图书馆学习。"], ["Mi mejor amigo es divertido y siempre me ayuda.", "My best friend is fun and always helps me.", "我最好的朋友很有趣，总是帮助我。"], ["El próximo fin de semana vamos a ir al cine.", "Next weekend we are going to go to the cinema.", "下个周末我们要去看电影。"]]}, {"id": "a2-salud", "level": "A2", "title": "La salud", "titleEn": "Health", "titleZh": "健康", "topic": "Salud", "sents": [["Para estar sano, duermo ocho horas cada noche.", "To be healthy, I sleep eight hours every night.", "为了健康，我每晚睡八小时。"], ["Hago deporte tres veces por semana.", "I do sport three times a week.", "我每周运动三次。"], ["Bebo mucha agua y como verduras todos los días.", "I drink lots of water and eat vegetables every day.", "我喝很多水，每天吃蔬菜。"], ["Cuando estoy enfermo, descanso y tomo té caliente.", "When I am ill, I rest and drink hot tea.", "生病时我休息，喝热茶。"], ["El médico dice que la salud es lo más importante.", "The doctor says health is the most important thing.", "医生说健康是最重要的。"]]}, {"id": "b1-aprender", "level": "B1", "title": "Aprender un idioma", "titleEn": "Learning a language", "titleZh": "学习一门语言", "topic": "Estudio", "sents": [["Aprender español no es fácil, pero es muy interesante.", "Learning Spanish is not easy, but it is very interesting.", "学西班牙语不容易，但很有趣。"], ["Al principio no entendía casi nada cuando la gente hablaba rápido.", "At first I understood almost nothing when people spoke fast.", "一开始人们说话快时我几乎听不懂。"], ["Ahora puedo mantener una conversación sencilla sin miedo.", "Now I can hold a simple conversation without fear.", "现在我可以不害怕地进行简单对话。"], ["Lo más difícil para mí son los verbos y sus conjugaciones.", "The hardest thing for me is verbs and their conjugations.", "对我来说最难的是动词和变位。"], ["Si practico un poco cada día, llegaré a un buen nivel.", "If I practise a little every day, I will reach a good level.", "如果我每天练习一点，就能达到B1水平。"]]}, {"id": "b1-madrid", "level": "B1", "title": "Madrid", "titleEn": "Madrid", "titleZh": "马德里", "topic": "Viajes", "sents": [["Madrid es la capital de España y una ciudad llena de vida.", "Madrid is the capital of Spain and a city full of life.", "马德里是西班牙首都，是一座充满活力的城市。"], ["El Museo del Prado tiene cuadros famosos de Velázquez y Goya.", "The Prado Museum has famous paintings by Velázquez and Goya.", "普拉多博物馆有委拉斯开兹和戈雅的名画。"], ["En el parque del Retiro la gente pasea, corre y lee.", "In Retiro Park people walk, run and read.", "在丽池公园，人们散步、跑步、读书。"], ["Por la noche, las calles del centro están llenas de gente.", "At night, the streets in the centre are full of people.", "晚上市中心的街道上满是人。"], ["Cuando vaya, quiero probar el chocolate con churros.", "When I go, I want to try chocolate with churros.", "我去的时候想尝尝巧克力配油条。"]]}, {"id": "b1-futbol", "level": "B1", "title": "El fútbol", "titleEn": "Football", "titleZh": "足球", "topic": "Deporte", "sents": [["El fútbol es el deporte más popular en España.", "Football is the most popular sport in Spain.", "足球是西班牙最受欢迎的运动。"], ["Equipos como el Real Madrid y el Barcelona son famosos en todo el mundo.", "Teams like Real Madrid and Barcelona are famous all over the world.", "皇家马德里和巴塞罗那等球队闻名世界。"], ["Yo juego de delantero porque me gusta marcar goles.", "I play as a forward because I like scoring goals.", "我踢前锋，因为我喜欢进球。"], ["El año pasado nuestro equipo ganó la liga de la escuela.", "Last year our team won the school league.", "去年我们队赢得了学校联赛。"], ["Mi sueño es ver un partido en un estadio grande algún día.", "My dream is to see a match in a big stadium one day.", "我的梦想是有一天在大球场看一场比赛。"]]}, {"id": "b1-tecnologia", "level": "B1", "title": "La tecnología", "titleEn": "Technology", "titleZh": "科技", "topic": "Tecnología", "sents": [["Hoy usamos el móvil para casi todo: estudiar, jugar y hablar.", "Today we use our phones for almost everything: studying, playing and talking.", "今天我们用手机做几乎一切：学习、玩耍、聊天。"], ["La inteligencia artificial puede ayudarme a practicar español.", "Artificial intelligence can help me practise Spanish.", "人工智能可以帮助我练习西班牙语。"], ["Sin embargo, también hay que tener cuidado con las pantallas.", "However, we also have to be careful with screens.", "然而，我们也要注意屏幕使用。"], ["Yo intento no usar el móvil una hora antes de dormir.", "I try not to use my phone for an hour before sleeping.", "我尽量睡前一小时不用手机。"], ["La tecnología es una herramienta: depende de cómo la usemos.", "Technology is a tool: it depends on how we use it.", "科技是一种工具：取决于我们如何使用它。"]]}, {"id": "b1-medioambiente", "level": "B1", "title": "El medio ambiente", "titleEn": "The environment", "titleZh": "环境", "topic": "Naturaleza", "sents": [["El planeta está cambiando y el clima es cada vez más cálido.", "The planet is changing and the climate is getting warmer.", "地球正在变化，气候越来越暖。"], ["En mi ciudad reciclamos el papel, el plástico y el vidrio.", "In my city we recycle paper, plastic and glass.", "在我的城市，我们回收纸、塑料和玻璃。"], ["Es mejor usar el transporte público que el coche.", "It is better to use public transport than the car.", "使用公共交通比开车更好。"], ["Los jóvenes de hoy se preocupan mucho por el futuro.", "Young people today worry a lot about the future.", "今天的年轻人很担心未来。"], ["Cada pequeña acción cuenta para cuidar la Tierra.", "Every small action counts to take care of the Earth.", "每一个小行动对保护地球都很重要。"]]}, {"id": "b1-futuro", "level": "B1", "title": "Mi futuro", "titleEn": "My future", "titleZh": "我的未来", "topic": "Futuro", "sents": [["Todavía no sé qué quiero ser cuando sea mayor.", "I still don't know what I want to be when I grow up.", "我还不知道长大后想做什么。"], ["Me gustan la ciencia, los idiomas y los ordenadores.", "I like science, languages and computers.", "我喜欢科学、语言和电脑。"], ["Quizás algún día trabaje en otro país y viaje mucho.", "Maybe one day I will work in another country and travel a lot.", "也许有一天我会在另一个国家工作，经常旅行。"], ["Para eso, necesito estudiar y no tener miedo de equivocarme.", "For that, I need to study and not be afraid of making mistakes.", "为此我需要学习，不怕犯错。"], ["El futuro empieza con lo que hago hoy.", "The future begins with what I do today.", "未来始于我今天所做的事。"]]}], "scenes": [{"id": "cafe", "emoji": "☕", "title": "En el café", "titleEn": "At the café", "titleZh": "在咖啡馆", "level": "A1", "npc": "🧑‍🍳", "npcName": "el camarero", "turns": [["¡Buenos días! ¿Qué quieres tomar?", "Good morning! What would you like to drink?", "早上好！你想喝什么？", "Quiero un zumo de naranja, por favor.", "I want an orange juice, please.", "我想要一杯橙汁，谢谢。", "Para mí, un chocolate caliente.", "For me, a hot chocolate.", "我要一杯热巧克力。"], ["¿Algo para comer también?", "Something to eat as well?", "还要吃点什么吗？", "Sí, un bocadillo de queso.", "Yes, a cheese sandwich.", "要，一个奶酪三明治。", "No, gracias. Solo la bebida.", "No thanks. Just the drink.", "不用了，谢谢。只要饮料。"], ["Son cinco euros. ¿Efectivo o tarjeta?", "That's five euros. Cash or card?", "一共五欧元。现金还是刷卡？", "Con tarjeta, por favor.", "By card, please.", "刷卡，谢谢。", "Aquí tienes diez euros.", "Here are ten euros.", "给你十欧元。"]]}, {"id": "escuela", "emoji": "🎒", "title": "En la escuela", "titleEn": "At school", "titleZh": "在学校", "level": "A1", "npc": "🧑‍🏫", "npcName": "la profesora", "turns": [["Llegas un poco tarde. ¿Todo bien?", "You're a little late. Everything OK?", "你有点迟到。没事吧？", "Perdón, el autobús llegó tarde.", "Sorry, the bus was late.", "对不起，公交车晚了。", "Estoy bien, gracias. Dormí demasiado.", "I'm fine, thanks. I overslept.", "我没事，谢谢。我睡过头了。"], ["¿Hiciste los deberes de español?", "Did you do the Spanish homework?", "你做西班牙语作业了吗？", "Sí, los hice anoche.", "Yes, I did them last night.", "做了，昨晚做的。", "Casi todo, pero la pregunta tres era difícil.", "Almost all, but question three was hard.", "差不多都做了，但第三题很难。"], ["¿Quién quiere leer la primera respuesta?", "Who wants to read the first answer?", "谁想读第一个答案？", "Yo quiero intentarlo, por favor.", "I want to try, please.", "我想试试。", "Puedo leer la segunda.", "I can read the second one.", "我可以读第二个。"]]}, {"id": "tienda", "emoji": "🛍️", "title": "En la tienda", "titleEn": "In the shop", "titleZh": "在商店", "level": "A2", "npc": "🧑‍💼", "npcName": "la dependienta", "turns": [["Hola, ¿puedo ayudarte en algo?", "Hello, can I help you with anything?", "你好，需要帮忙吗？", "Busco un regalo para mi madre.", "I'm looking for a gift for my mother.", "我想给妈妈找一份礼物。", "Solo estoy mirando, gracias.", "I'm just looking, thanks.", "我随便看看，谢谢。"], ["Esta bufanda es muy bonita y hay tres colores.", "This scarf is very pretty and there are three colours.", "这条围巾很漂亮，有三种颜色。", "Me gusta. ¿Cuánto cuesta?", "I like it. How much does it cost?", "我喜欢。多少钱？", "¿Tienes algo más barato?", "Do you have anything cheaper?", "有更便宜的吗？"], ["Cuesta veinte euros y el envoltorio es gratis.", "It costs twenty euros and wrapping is free.", "二十欧元，包装免费。", "Perfecto, me llevo la azul.", "Perfect, I'll take the blue one.", "太好了，我要蓝色的。", "Voy a pensarlo, gracias.", "I'll think about it, thanks.", "我考虑一下，谢谢。"]]}, {"id": "aeropuerto", "emoji": "✈️", "title": "En el aeropuerto", "titleEn": "At the airport", "titleZh": "在机场", "level": "A2", "npc": "🧑‍✈️", "npcName": "la empleada", "turns": [["Buenas tardes. ¿Su pasaporte, por favor?", "Good afternoon. Your passport, please?", "下午好。请出示护照。", "Claro, aquí está.", "Of course, here it is.", "好的，给你。", "Un momento, está en mi mochila.", "One moment, it's in my backpack.", "等一下，在我背包里。"], ["¿Va a facturar alguna maleta?", "Are you checking in any suitcase?", "你要托运行李吗？", "Sí, una maleta grande.", "Yes, one big suitcase.", "是的，一个大行李箱。", "No, solo llevo equipaje de mano.", "No, I only have hand luggage.", "不，我只有手提行李。"], ["Su vuelo sale por la puerta doce a las tres.", "Your flight leaves from gate twelve at three.", "您的航班三点从十二号登机口出发。", "Gracias. ¿Dónde está la puerta doce?", "Thanks. Where is gate twelve?", "谢谢。十二号登机口在哪里？", "Perfecto, tengo mucho tiempo.", "Perfect, I have plenty of time.", "太好了，我时间很充足。"]]}, {"id": "doctor", "emoji": "🩺", "title": "En el médico", "titleEn": "At the doctor", "titleZh": "看医生", "level": "A2", "npc": "🧑‍⚕️", "npcName": "el doctor", "turns": [["Hola, ¿qué te pasa hoy?", "Hello, what's wrong today?", "你好，今天怎么了？", "Me duele la cabeza y tengo fiebre.", "My head hurts and I have a fever.", "我头疼，还发烧。", "Estoy muy cansado y me duele la garganta.", "I'm very tired and my throat hurts.", "我很累，喉咙疼。"], ["¿Desde cuándo te sientes así?", "How long have you felt like this?", "你这样多久了？", "Desde ayer por la noche.", "Since last night.", "从昨晚开始。", "Desde hace dos días.", "For two days.", "两天了。"], ["Necesitas descansar y beber mucha agua.", "You need to rest and drink lots of water.", "你需要休息，多喝水。", "De acuerdo, gracias, doctor.", "OK, thanks, doctor.", "好的，谢谢医生。", "¿Necesito alguna medicina?", "Do I need any medicine?", "我需要吃药吗？"]]}, {"id": "direcciones", "emoji": "🧭", "title": "Pedir direcciones", "titleEn": "Asking directions", "titleZh": "问路", "level": "B1", "npc": "🧑", "npcName": "una persona", "turns": [["Perdón, ¿sabes dónde está la estación?", "Excuse me, do you know where the station is?", "打扰一下，你知道车站在哪里吗？", "Sí, está cerca de la plaza mayor.", "Yes, it's near the main square.", "知道，在大广场附近。", "Creo que está a diez minutos de aquí.", "I think it's ten minutes from here.", "我觉得离这里十分钟。"], ["¿Voy recto o giro en la esquina?", "Do I go straight or turn at the corner?", "我直走还是在拐角转弯？", "Ve recto y gira a la izquierda en el semáforo.", "Go straight and turn left at the traffic light.", "直走，在红绿灯处左转。", "Gira a la derecha después del banco.", "Turn right after the bank.", "过了银行右转。"], ["Muchas gracias, eres muy amable.", "Thank you very much, you're very kind.", "非常感谢，你真好。", "De nada, ¡buen viaje!", "You're welcome, have a good trip!", "不客气，旅途愉快！", "No hay de qué. ¡Suerte!", "Don't mention it. Good luck!", "不用谢。祝你好运！"]]}], "drills": [["Vocales puras a e i o u", "Pure vowels", "纯元音", ["casa", "mesa", "niño", "solo", "luna", "papá", "café"]], ["La ñ", "The ñ sound", "ñ音", ["niño", "España", "mañana", "año", "señor"]], ["La ll y la y", "ll / y sound", "ll/y音", ["llamo", "llave", "playa", "yo", "ayer"]], ["La rr fuerte", "Strong rr", "大舌音rr", ["perro", "carro", "arroz", "guitarra", "rápido"]], ["La j y la g suave", "j / soft g", "j/软g音", ["joven", "trabajo", "gente", "ojo", "junio"]], ["La c y la z (España)", "c/z th-sound", "c/z齿音", ["zapato", "gracias", "cena", "ciudad", "cero"]], ["La h silenciosa", "Silent h", "不发音的h", ["hola", "hoy", "hambre", "hotel", "hijo"]], ["B y V iguales", "b = v", "b/v同音", ["bien", "vivo", "vaso", "libro", "abuelo"]], ["Acentos", "Word stress", "重音", ["teléfono", "médico", "está", "rápido", "inglés"]], ["Diptongos", "Diphthongs", "双元音", ["quiero", "bueno", "puerta", "escuela", "gracias"]]], "grammar": [{"title": "Ser y estar (to be)", "titleZh": "Ser 与 estar（是/在）", "titleEn": "Ser y estar (to be)", "body": "<p><b>Ser</b> = identidad, origen, profesión, hora: <i>Soy Sicheng. Soy de Singapur. Son las tres.</i></p><p><b>Estar</b> = lugar y estado temporal: <i>Estoy en casa. Estoy cansado. ¿Cómo estás?</i></p><table><tr><th></th><th>ser</th><th>estar</th></tr><tr><td>yo</td><td>soy</td><td>estoy</td></tr><tr><td>tú</td><td>eres</td><td>estás</td></tr><tr><td>él/ella</td><td>es</td><td>está</td></tr><tr><td>nosotros</td><td>somos</td><td>estamos</td></tr><tr><td>vosotros</td><td>sois</td><td>estáis</td></tr><tr><td>ellos</td><td>son</td><td>están</td></tr></table>", "quiz": [["Yo ___ estudiante.", ["soy", "estoy", "es"], 0], ["¿Dónde ___ el baño?", ["es", "está", "soy"], 1], ["Ella ___ de España.", ["está", "es", "eres"], 1], ["Hoy ___ muy cansado.", ["soy", "estoy", "son"], 1]]}, {"title": "Presente regular -ar -er -ir", "titleZh": "规则现在时", "titleEn": "Presente regular -ar -er -ir", "body": "<p>Quita -ar/-er/-ir y añade las terminaciones. <i>hablar → hablo, hablas, habla…</i></p><table><tr><th></th><th>hablar</th><th>comer</th><th>vivir</th></tr><tr><td>yo</td><td>hablo</td><td>como</td><td>vivo</td></tr><tr><td>tú</td><td>hablas</td><td>comes</td><td>vives</td></tr><tr><td>él/ella</td><td>habla</td><td>come</td><td>vive</td></tr><tr><td>nosotros</td><td>hablamos</td><td>comemos</td><td>vivimos</td></tr><tr><td>vosotros</td><td>habláis</td><td>coméis</td><td>vivís</td></tr><tr><td>ellos</td><td>hablan</td><td>comen</td><td>viven</td></tr></table>", "quiz": [["Nosotros ___ español en clase.", ["hablan", "hablamos", "hablo"], 1], ["Ella ___ pan con queso.", ["come", "comes", "como"], 0], ["¿Dónde ___ tú?", ["vive", "vives", "vivo"], 1]]}, {"title": "Verbos irregulares clave", "titleZh": "重要不规则动词", "titleEn": "Verbos irregulares clave", "body": "<table><tr><th></th><th>tener</th><th>ir</th><th>querer</th><th>poder</th><th>hacer</th></tr><tr><td>yo</td><td>tengo</td><td>voy</td><td>quiero</td><td>puedo</td><td>hago</td></tr><tr><td>tú</td><td>tienes</td><td>vas</td><td>quieres</td><td>puedes</td><td>haces</td></tr><tr><td>él</td><td>tiene</td><td>va</td><td>quiere</td><td>puede</td><td>hace</td></tr><tr><td>nosotros</td><td>tenemos</td><td>vamos</td><td>queremos</td><td>podemos</td><td>hacemos</td></tr><tr><td>ellos</td><td>tienen</td><td>van</td><td>quieren</td><td>pueden</td><td>hacen</td></tr></table><p><b>Tener que + infinitivo</b> = have to: <i>Tengo que estudiar.</i> <b>Ir a + infinitivo</b> = going to: <i>Voy a viajar.</i></p>", "quiz": [["Yo ___ catorce años.", ["tengo", "tiene", "tienes"], 0], ["Mañana ___ a España.", ["voy", "va", "van"], 0], ["¿___ ayudarme, por favor?", ["Puedes", "Puedo", "Podemos"], 0]]}, {"title": "Género y artículos el/la", "titleZh": "阴阳性与冠词", "titleEn": "Género y artículos el/la", "body": "<p>La mayoría de palabras en <b>-o</b> son masculinas (<i>el libro</i>) y en <b>-a</b> femeninas (<i>la casa</i>). Excepciones: <i>el día, el mapa, la mano, la foto</i>.</p><table><tr><th></th><th>masculino</th><th>femenino</th></tr><tr><td>definido</td><td>el / los</td><td>la / las</td></tr><tr><td>indefinido</td><td>un / unos</td><td>una / unas</td></tr></table><p>El adjetivo concuerda: <i>un perro pequeño, una casa pequeña, casas pequeñas.</i></p>", "quiz": [["___ escuela es grande.", ["El", "La", "Los"], 1], ["Tengo ___ perro simpático.", ["una", "un", "la"], 1], ["Las casas son ___.", ["pequeño", "pequeñas", "pequeña"], 1]]}, {"title": "Gustar y encantar", "titleZh": "Gustar（喜欢）", "titleEn": "Gustar y encantar", "body": "<p><i>Me gusta el fútbol</i> = football pleases me. Con plural: <i>Me <b>gustan</b> los libros.</i></p><table><tr><th>a mí</th><th>me</th></tr><tr><td>a ti</td><td>te</td></tr><tr><td>a él/ella</td><td>le</td></tr><tr><td>a nosotros</td><td>nos</td></tr><tr><td>a ellos</td><td>les</td></tr></table>", "quiz": [["Me ___ las frutas.", ["gusta", "gustan", "gusto"], 1], ["¿Te ___ el café?", ["gustan", "gusta", "gustas"], 1], ["A ella le ___ leer.", ["gustan", "gusta", "gusto"], 1]]}, {"title": "Pretérito indefinido (pasado)", "titleZh": "简单过去时", "titleEn": "Pretérito indefinido (pasado)", "body": "<p>Acciones terminadas en el pasado: <i>ayer, el año pasado</i>.</p><table><tr><th></th><th>hablar</th><th>comer</th><th>vivir</th></tr><tr><td>yo</td><td>hablé</td><td>comí</td><td>viví</td></tr><tr><td>tú</td><td>hablaste</td><td>comiste</td><td>viviste</td></tr><tr><td>él</td><td>habló</td><td>comió</td><td>vivió</td></tr><tr><td>nosotros</td><td>hablamos</td><td>comimos</td><td>vivimos</td></tr><tr><td>ellos</td><td>hablaron</td><td>comieron</td><td>vivieron</td></tr></table><p>Irregulares: <i>ir/ser → fui, fue, fueron; tener → tuve; estar → estuve; hacer → hice, hizo.</i></p>", "quiz": [["Ayer ___ al fútbol.", ["juego", "jugué", "jugaré"], 1], ["El año pasado ___ a España.", ["viajé", "viajo", "viaja"], 0], ["Ella ___ una película anoche.", ["ve", "vio", "verá"], 1]]}, {"title": "Imperfecto (pasado habitual)", "titleZh": "未完成过去时", "titleEn": "Imperfecto (pasado habitual)", "body": "<p>Costumbres y descripciones en el pasado: <i>cuando era niño, todos los días…</i></p><table><tr><th></th><th>hablar</th><th>comer</th><th>vivir</th></tr><tr><td>yo</td><td>hablaba</td><td>comía</td><td>vivía</td></tr><tr><td>tú</td><td>hablabas</td><td>comías</td><td>vivías</td></tr><tr><td>él</td><td>hablaba</td><td>comía</td><td>vivía</td></tr><tr><td>nosotros</td><td>hablábamos</td><td>comíamos</td><td>vivíamos</td></tr><tr><td>ellos</td><td>hablaban</td><td>comían</td><td>vivían</td></tr></table><p>Solo 3 irregulares: <i>ser → era, ir → iba, ver → veía.</i></p>", "quiz": [["Cuando era niño, ___ en una casa pequeña.", ["viví", "vivía", "vivo"], 1], ["Todos los días ___ al parque.", ["iba", "fui", "voy"], 0]]}, {"title": "Futuro y planes", "titleZh": "将来时与计划", "titleEn": "Futuro y planes", "body": "<p><b>Ir a + infinitivo</b> (planes): <i>Voy a estudiar mañana.</i></p><p><b>Futuro simple</b>: infinitivo + é, ás, á, emos, éis, án → <i>hablaré, comerás, vivirá.</i> Irregulares: <i>tendré, podré, querré, haré, diré.</i></p>", "quiz": [["Mañana ___ a estudiar.", ["voy", "fui", "iba"], 0], ["El próximo año ___ más español.", ["hablo", "hablaré", "hablé"], 1]]}, {"title": "Pronombres de objeto", "titleZh": "宾语代词", "titleEn": "Pronombres de objeto", "body": "<table><tr><th>directo (lo/la)</th><th>lo, la, los, las</th></tr><tr><td>indirecto (a él)</td><td>le, les</td></tr></table><p><i>¿El libro? <b>Lo</b> tengo aquí. ¿La carta? <b>La</b> escribí ayer. Le doy el libro <b>a María</b> → <b>Le</b> doy el libro.</i></p>", "quiz": [["¿El pasaporte? ___ tengo en la mochila.", ["La", "Lo", "Le"], 1], ["¿La maleta? ___ llevo yo.", ["Lo", "La", "Les"], 1]]}, {"title": "Por y para", "titleZh": "Por 与 para", "titleEn": "Por y para", "body": "<p><b>Para</b> = destino, propósito, destinatario: <i>Salgo para Madrid. Estudio para aprender. Es para ti.</i></p><p><b>Por</b> = causa, intercambio, duración, medio: <i>Gracias por tu ayuda. Por la mañana. Hablo por teléfono.</i></p>", "quiz": [["Este regalo es ___ ti.", ["por", "para", "de"], 1], ["Gracias ___ tu ayuda.", ["para", "por", "con"], 1], ["Estudio español ___ viajar.", ["por", "para", "en"], 1]]}, {"title": "Subjuntivo básico (B1)", "titleZh": "基础虚拟式", "titleEn": "Subjuntivo básico (B1)", "body": "<p>Después de <i>quiero que, es importante que, cuando</i> (futuro): <i>Quiero que <b>vengas</b>. Es importante que <b>estudies</b>. Cuando <b>llegue</b> a España, te llamo.</i></p><table><tr><th></th><th>hablar</th><th>comer</th><th>vivir</th></tr><tr><td>yo</td><td>hable</td><td>coma</td><td>viva</td></tr><tr><td>tú</td><td>hables</td><td>comas</td><td>vivas</td></tr><tr><td>él</td><td>hable</td><td>coma</td><td>viva</td></tr><tr><td>nosotros</td><td>hablemos</td><td>comamos</td><td>vivamos</td></tr><tr><td>ellos</td><td>hablen</td><td>coman</td><td>vivan</td></tr></table>", "quiz": [["Quiero que tú ___ conmigo.", ["vienes", "vengas", "venir"], 1], ["Es importante que ___ cada día.", ["estudias", "estudies", "estudiar"], 1]]}, {"title": "Preguntas y negación", "titleZh": "疑问与否定", "titleEn": "Preguntas y negación", "body": "<p>¿Qué? ¿Dónde? ¿Cuándo? ¿Cómo? ¿Por qué? ¿Cuánto? ¿Quién? — siempre con ¿…? y acento.</p><p>Negación: <i>no</i> antes del verbo: <i>No hablo francés. Nunca como carne. Tampoco.</i></p>", "quiz": [["¿___ está la estación?", ["Dónde", "Cuándo", "Quién"], 0], ["Yo ___ como carne nunca.", ["sí", "no", "también"], 1]]}], "vocabQuiz": [["casa", ["house", "dog", "book", "car"], 0], ["gracias", ["please", "thank you", "hello", "sorry"], 1], ["mañana", ["yesterday", "night", "tomorrow/morning", "today"], 2], ["quiero", ["I want", "I go", "I have", "I know"], 0], ["escuela", ["shop", "school", "street", "park"], 1], ["comer", ["to drink", "to sleep", "to eat", "to run"], 2], ["viaje", ["trip", "work", "weather", "family"], 0], ["ayer", ["tomorrow", "yesterday", "always", "never"], 1], ["difícil", ["easy", "happy", "difficult", "fast"], 2], ["sin embargo", ["however", "because", "also", "then"], 0], ["lograr", ["to fail", "to achieve", "to forget", "to wait"], 1], ["aunque", ["although", "therefore", "instead", "unless"], 0]], "dict": {"hola": ["hello", "你好"], "gracias": ["thank you", "谢谢"], "por": ["for/by", "为/通过"], "favor": ["please (por favor)", "请"], "soy": ["I am", "我是"], "eres": ["you are", "你是"], "es": ["is", "是"], "estoy": ["I am (state/place)", "我（状态/地点）"], "está": ["is (place/state)", "在/是"], "tengo": ["I have", "我有"], "tiene": ["has", "有"], "quiero": ["I want", "我想要"], "quieres": ["you want", "你想要"], "casa": ["house", "房子"], "escuela": ["school", "学校"], "familia": ["family", "家人"], "madre": ["mother", "妈妈"], "padre": ["father", "爸爸"], "perro": ["dog", "狗"], "amigo": ["friend", "朋友"], "amigos": ["friends", "朋友们"], "comer": ["to eat", "吃"], "come": ["eats", "吃"], "beber": ["to drink", "喝"], "agua": ["water", "水"], "pan": ["bread", "面包"], "queso": ["cheese", "奶酪"], "libro": ["book", "书"], "ciudad": ["city", "城市"], "calle": ["street", "街道"], "tienda": ["shop", "商店"], "mercado": ["market", "市场"], "viaje": ["trip", "旅行"], "viajar": ["to travel", "旅行"], "españa": ["Spain", "西班牙"], "español": ["Spanish", "西班牙语"], "aprender": ["to learn", "学习"], "hablar": ["to speak", "说"], "hablo": ["I speak", "我说"], "vivo": ["I live", "我住"], "vive": ["lives", "住"], "día": ["day", "天"], "noche": ["night", "夜晚"], "mañana": ["tomorrow/morning", "明天/早上"], "ayer": ["yesterday", "昨天"], "hoy": ["today", "今天"], "grande": ["big", "大"], "pequeño": ["small", "小"], "pequeña": ["small (f)", "小"], "bueno": ["good/well", "好"], "bien": ["well", "好"], "muy": ["very", "很"], "mucho": ["a lot", "很多"], "poco": ["a little", "一点"], "niño": ["boy/child", "男孩/孩子"], "niña": ["girl", "女孩"], "gente": ["people", "人们"], "tiempo": ["time/weather", "时间/天气"], "trabajo": ["work", "工作"], "trabaja": ["works", "工作"], "estudiante": ["student", "学生"], "profesor": ["teacher", "老师"], "clase": ["class", "课"], "deberes": ["homework", "作业"], "fútbol": ["football", "足球"], "jugar": ["to play", "玩"], "juego": ["I play", "我玩"], "gusta": ["pleases (me gusta=I like)", "喜欢"], "gustan": ["please (plural)", "喜欢（复数）"], "prefiero": ["I prefer", "我更喜欢"], "necesito": ["I need", "我需要"], "puedo": ["I can", "我能"], "puedes": ["you can", "你能"], "voy": ["I go", "我去"], "va": ["goes", "去"], "vamos": ["we go / let's go", "我们去"], "salir": ["to go out", "出去"], "llegar": ["to arrive", "到达"], "volver": ["to return", "回来"], "comprar": ["to buy", "买"], "precio": ["price", "价格"], "euros": ["euros", "欧元"], "dinero": ["money", "钱"], "tarjeta": ["card", "卡"], "efectivo": ["cash", "现金"], "maleta": ["suitcase", "行李箱"], "pasaporte": ["passport", "护照"], "vuelo": ["flight", "航班"], "puerta": ["door/gate", "门/登机口"], "estación": ["station", "车站"], "tren": ["train", "火车"], "autobús": ["bus", "公交车"], "metro": ["metro", "地铁"], "médico": ["doctor", "医生"], "salud": ["health", "健康"], "enfermo": ["ill", "生病"], "fiebre": ["fever", "发烧"], "cabeza": ["head", "头"], "garganta": ["throat", "喉咙"], "descansar": ["to rest", "休息"], "dormir": ["to sleep", "睡觉"], "duermo": ["I sleep", "我睡"], "levantarse": ["to get up", "起床"], "levanto": ["I get up (me levanto)", "我起床"], "comida": ["food", "食物"], "desayuno": ["breakfast", "早餐"], "arroz": ["rice", "米饭"], "pollo": ["chicken", "鸡肉"], "fruta": ["fruit", "水果"], "manzana": ["apple", "苹果"], "naranja": ["orange", "橙子"], "café": ["coffee", "咖啡"], "té": ["tea", "茶"], "leche": ["milk", "牛奶"], "zumo": ["juice", "果汁"], "restaurante": ["restaurant", "餐馆"], "parque": ["park", "公园"], "río": ["river", "河"], "mar": ["sea", "海"], "playa": ["beach", "海滩"], "sol": ["sun", "太阳"], "lluvia": ["rain", "雨"], "llueve": ["it rains", "下雨"], "calor": ["heat", "热"], "frío": ["cold", "冷"], "verano": ["summer", "夏天"], "invierno": ["winter", "冬天"], "año": ["year", "年"], "años": ["years", "岁/年"], "semana": ["week", "周"], "mes": ["month", "月"], "hora": ["hour/time", "小时/时间"], "minutos": ["minutes", "分钟"], "siempre": ["always", "总是"], "nunca": ["never", "从不"], "también": ["also", "也"], "tampoco": ["neither", "也不"], "porque": ["because", "因为"], "pero": ["but", "但是"], "cuando": ["when", "当…时"], "donde": ["where", "哪里"], "dónde": ["where?", "哪里？"], "cómo": ["how?", "怎么样？"], "qué": ["what?", "什么？"], "quién": ["who?", "谁？"], "cuánto": ["how much?", "多少？"], "cuesta": ["costs", "价格是"], "barato": ["cheap", "便宜"], "caro": ["expensive", "贵"], "nuevo": ["new", "新"], "viejo": ["old", "旧/老"], "joven": ["young", "年轻"], "feliz": ["happy", "幸福"], "contento": ["happy/pleased", "高兴"], "cansado": ["tired", "累"], "nervioso": ["nervous", "紧张"], "difícil": ["difficult", "难"], "fácil": ["easy", "容易"], "importante": ["important", "重要"], "interesante": ["interesting", "有趣"], "famoso": ["famous", "著名"], "mundo": ["world", "世界"], "país": ["country", "国家"], "idioma": ["language", "语言"], "palabra": ["word", "单词"], "pregunta": ["question", "问题"], "respuesta": ["answer", "答案"], "ejemplo": ["example", "例子"], "verbo": ["verb", "动词"], "futuro": ["future", "未来"], "sueño": ["dream/sleep", "梦想/睡眠"], "miedo": ["fear", "害怕"], "equivocarme": ["to make a mistake (me)", "犯错"], "practicar": ["to practise", "练习"], "practico": ["I practise", "我练习"], "escuchar": ["to listen", "听"], "escuchamos": ["we listen", "我们听"], "leer": ["to read", "读"], "leo": ["I read", "我读"], "escribir": ["to write", "写"], "escribimos": ["we write", "我们写"], "entender": ["to understand", "理解"], "entiendo": ["I understand", "我理解"], "sé": ["I know", "我知道"], "conocer": ["to know (people/places)", "认识"], "pensar": ["to think", "想"], "creo": ["I think/believe", "我认为"], "quizás": ["maybe", "也许"], "ojalá": ["hopefully", "但愿"], "sin": ["without", "没有"], "con": ["with", "和/用"], "para": ["for/to", "为了/到"], "desde": ["from/since", "从"], "hasta": ["until", "直到"], "sobre": ["about/on", "关于/在…上"], "entre": ["between", "之间"], "cerca": ["near", "近"], "lejos": ["far", "远"], "aquí": ["here", "这里"], "allí": ["there", "那里"], "ahora": ["now", "现在"], "luego": ["later/then", "然后"], "después": ["after", "之后"], "antes": ["before", "之前"], "pronto": ["soon", "很快"], "tarde": ["late/afternoon", "晚/下午"], "temprano": ["early", "早"], "llamo": ["I call (me llamo=my name is)", "我叫"], "llama": ["is called", "叫"], "nombre": ["name", "名字"], "encantado": ["delighted", "很高兴"], "perdón": ["sorry/excuse me", "对不起/打扰"], "disculpe": ["excuse me", "打扰一下"], "claro": ["of course", "当然"], "vale": ["OK", "好"], "genial": ["great", "太棒了"], "guitarra": ["guitar", "吉他"], "música": ["music", "音乐"], "película": ["film", "电影"], "cine": ["cinema", "电影院"], "ordenador": ["computer", "电脑"], "móvil": ["mobile phone", "手机"], "pantalla": ["screen", "屏幕"], "tecnología": ["technology", "科技"], "medio": ["middle/half", "中间/半"], "ambiente": ["environment", "环境"], "planeta": ["planet", "地球"], "tierra": ["Earth/land", "地球/土地"], "reciclar": ["to recycle", "回收"], "reciclamos": ["we recycle", "我们回收"], "cuidar": ["to take care of", "照顾/保护"], "acción": ["action", "行动"], "cuenta": ["counts/bill", "算数/账单"], "juntos": ["together", "一起"], "juntas": ["together (f)", "一起"], "solo": ["only/alone", "只/独自"], "sola": ["alone (f)", "独自"], "todo": ["everything/all", "一切"], "todos": ["everyone/all", "所有"], "todas": ["all (f)", "所有"], "cada": ["each/every", "每个"], "otro": ["another/other", "另一个"], "otra": ["another (f)", "另一个"], "mismo": ["same", "相同"], "primero": ["first", "第一"], "segundo": ["second", "第二"], "último": ["last", "最后"], "mejor": ["better/best", "更好/最好"], "peor": ["worse", "更差"], "más": ["more", "更/更多"], "menos": ["less", "更少"], "tan": ["so/as", "如此"], "así": ["like this", "这样"], "ya": ["already/now", "已经"], "todavía": ["still/yet", "还/仍然"], "aún": ["still", "还"], "casi": ["almost", "几乎"], "bastante": ["quite/enough", "相当/足够"], "demasiado": ["too much", "太多"]}, "times": {"a1-hola": [[0, 2.801], [3.151, 5.881], [6.231, 9.095], [9.445, 11.952], [12.302, 14.75]], "a1-familia": [[0, 2.966], [3.316, 6.708], [7.058, 9.663], [10.013, 12.533], [12.883, 15.659]], "a1-dia": [[0, 2.509], [2.859, 5.679], [6.029, 8.977], [9.327, 12.409], [12.759, 15.467]], "a1-comida": [[0, 2.573], [2.923, 5.793], [6.144, 9.394], [9.744, 12.254], [12.604, 14.169]], "a1-escuela": [[0, 3.324], [3.674, 6.75], [7.1, 10.099], [10.449, 13.072], [13.422, 16.483]], "a1-ciudad": [[0, 2.643], [2.993, 6.343], [6.693, 8.863], [9.213, 12.194], [12.544, 15.689]], "a2-viaje": [[0, 3.239], [3.589, 6.524], [6.874, 10.285], [10.635, 13.655], [14.005, 17.482]], "a2-ayer": [[0, 2.829], [3.179, 6.644], [6.994, 10.047], [10.397, 13.271], [13.621, 16.841]], "a2-mercado": [[0, 3.018], [3.368, 6.25], [6.6, 10.407], [10.757, 14.4], [14.75, 17.721]], "a2-tiempo": [[0, 2.47], [2.82, 5.466], [5.816, 8.704], [9.054, 12.097], [12.447, 15.703]], "a2-amigos": [[0, 2.897], [3.247, 6.351], [6.701, 9.58], [9.93, 13.226], [13.576, 16.589]], "a2-salud": [[0, 3.117], [3.467, 6.062], [6.412, 9.836], [10.186, 13.765], [14.115, 17.582]], "b1-aprender": [[0, 3.596], [3.946, 8.362], [8.712, 12.455], [12.805, 16.803], [17.153, 20.734]], "b1-madrid": [[0, 3.96], [4.31, 8.607], [8.957, 12.04], [12.39, 16.428], [16.778, 20.009]], "b1-futbol": [[0, 3.046], [3.396, 7.854], [8.204, 11.633], [11.983, 15.672], [16.022, 19.843]], "b1-tecnologia": [[0, 4.121], [4.471, 8.577], [8.927, 12.853], [13.203, 16.513], [16.863, 20.962]], "b1-medioambiente": [[0, 4.069], [4.419, 8.084], [8.434, 11.555], [11.905, 15.465], [15.815, 19.174]], "b1-futuro": [[0, 3.166], [3.516, 7.064], [7.414, 10.857], [11.207, 15.245], [15.595, 18.216]]}, "words": {"España": [0.0, 0.865], "abuelo": [1.165, 1.951], "arroz": [2.251, 2.911], "ayer": [3.211, 3.89], "año": [4.19, 4.849], "bien": [5.149, 5.869], "bueno": [6.169, 6.87], "café": [7.17, 7.9], "carro": [8.2, 8.873], "casa": [9.173, 9.952], "cena": [10.252, 10.968], "cero": [11.268, 11.922], "ciudad": [12.222, 13.086], "escuela": [13.386, 14.198], "está": [14.498, 15.237], "gente": [15.537, 16.306], "gracias": [16.606, 17.515], "guitarra": [17.815, 18.652], "hambre": [18.952, 19.643], "hijo": [19.943, 20.61], "hola": [20.91, 21.508], "hotel": [21.808, 22.506], "hoy": [22.806, 23.373], "inglés": [23.673, 24.432], "joven": [24.732, 25.448], "junio": [25.748, 26.536], "libro": [26.836, 27.598], "llamo": [27.898, 28.631], "llave": [28.931, 29.616], "luna": [29.916, 30.557], "mañana": [30.857, 31.765], "mesa": [32.065, 32.833], "médico": [33.133, 33.995], "niño": [34.295, 35.082], "ojo": [35.382, 36.033], "papá": [36.333, 37.048], "perro": [37.348, 38.018], "playa": [38.318, 39.105], "puerta": [39.405, 40.155], "quiero": [40.455, 41.117], "rápido": [41.417, 42.202], "señor": [42.502, 43.237], "solo": [43.537, 44.217], "teléfono": [44.517, 45.416], "trabajo": [45.716, 46.58], "vaso": [46.88, 47.671], "vivo": [47.971, 48.699], "yo": [48.999, 49.615], "zapato": [49.915, 50.794]}};
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zñ ]/g," ").split(/\s+/).filter(Boolean);
+/* ---------- single-voice audio engine (no overlap, ever) ---------- */
+const PASSAGE_SPRITE={"a1-ciudad": [0.0, 16.039], "a1-comida": [16.389, 14.519], "a1-dia": [31.258, 15.817], "a1-escuela": [47.425, 16.832], "a1-familia": [64.608, 16.009], "a1-hola": [80.967, 15.1], "a2-amigos": [96.417, 16.939], "a2-ayer": [113.706, 17.191], "a2-mercado": [131.247, 18.071], "a2-salud": [149.667, 17.932], "a2-tiempo": [167.949, 16.053], "a2-viaje": [184.352, 17.832], "b1-aprender": [202.535, 21.084], "b1-futbol": [223.968, 20.193], "b1-futuro": [244.511, 18.566], "b1-madrid": [263.427, 20.359], "b1-medioambiente": [284.136, 19.524], "b1-tecnologia": [304.01, 21.312]};
+const SCENE_SPRITE={"aeropuerto-0-0": [0.0, 2.679], "aeropuerto-0-1": [3.029, 1.409], "aeropuerto-0-2": [4.789, 2.029], "aeropuerto-1-0": [7.168, 1.95], "aeropuerto-1-1": [9.467, 1.747], "aeropuerto-1-2": [11.564, 2.39], "aeropuerto-2-0": [14.304, 3.199], "aeropuerto-2-1": [17.853, 2.373], "aeropuerto-2-2": [20.577, 2.048], "cafe-0-0": [22.975, 1.972], "cafe-0-1": [25.297, 2.47], "cafe-0-2": [28.116, 2.11], "cafe-1-0": [30.576, 1.685], "cafe-1-1": [32.612, 2.003], "cafe-1-2": [34.965, 2.002], "cafe-2-0": [37.317, 2.586], "cafe-2-1": [40.253, 1.892], "cafe-2-2": [42.495, 1.809], "direcciones-0-0": [44.654, 2.726], "direcciones-0-1": [47.731, 2.593], "direcciones-0-2": [50.674, 2.682], "direcciones-1-0": [53.706, 2.059], "direcciones-1-1": [56.115, 3.065], "direcciones-1-2": [59.53, 2.553], "direcciones-2-0": [62.433, 2.28], "direcciones-2-1": [65.063, 1.729], "direcciones-2-2": [67.142, 1.689], "doctor-0-0": [69.181, 1.611], "doctor-0-1": [71.142, 2.358], "doctor-0-2": [73.85, 2.947], "doctor-1-0": [77.147, 2.132], "doctor-1-1": [79.629, 1.939], "doctor-1-2": [81.919, 1.823], "doctor-2-0": [84.092, 2.925], "doctor-2-1": [87.366, 2.11], "doctor-2-2": [89.826, 2.003], "escuela-0-0": [92.179, 2.229], "escuela-0-1": [94.758, 2.231], "escuela-0-2": [97.339, 2.49], "escuela-1-0": [100.179, 2.077], "escuela-1-1": [102.606, 1.605], "escuela-1-2": [104.561, 3.24], "escuela-2-0": [108.151, 2.444], "escuela-2-1": [110.945, 2.227], "escuela-2-2": [113.522, 1.623], "tienda-0-0": [115.495, 1.909], "tienda-0-1": [117.754, 2.32], "tienda-0-2": [120.424, 2.1], "tienda-1-0": [122.874, 3.048], "tienda-1-1": [126.272, 1.833], "tienda-1-2": [128.456, 1.92], "tienda-2-0": [130.726, 2.947], "tienda-2-1": [134.023, 1.972], "tienda-2-2": [136.346, 1.783]};
+const AE={el:new Audio(),gen:0,src:null,ctx:null,buffers:{},
+ kill(){this.gen++;try{this.el.pause()}catch(e){} if(this.src){try{this.src.stop()}catch(e){} this.src=null}
+  if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){} document.querySelectorAll("button[data-audio]").forEach(b=>b.disabled=false);},
+ playFile(url,start,end,rate){this.kill();const g=this.gen;const el=this.el;el.src=url;el.playbackRate=rate||1;
+  return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+   el.onloadedmetadata=()=>{if(g!==this.gen)return fin(false); if(start)try{el.currentTime=start}catch(e){} el.play().catch(()=>fin(false))};
+   el.ontimeupdate=()=>{if(end&&el.currentTime>=end){el.pause();fin(true)}};
+   el.onended=()=>fin(true); el.onerror=()=>fin(false); setTimeout(()=>fin(false),30000);});},
+ async preloadSprite(name){if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(this.ctx.state==="suspended")try{await this.ctx.resume()}catch(e){}
+  if(!this.buffers[name]){const r=await fetch("assets/audio/"+name+"-sprite.m4a");this.buffers[name]=await this.ctx.decodeAudioData(await r.arrayBuffer())}},
+ async playSlice(name,offset,dur,rate){try{await this.preloadSprite(name)}catch(e){return this.playFile("assets/audio/"+name+"-sprite.m4a",offset,offset+dur,rate||1)}
+  this.kill();const g=this.gen;const src=this.ctx.createBufferSource();src.buffer=this.buffers[name];src.playbackRate.value=rate||1;
+  src.connect(this.ctx.destination);this.src=src;
+  return new Promise(res=>{src.onended=()=>res(g===this.gen);src.start(0,offset,dur/(rate||1))})},
+ playScene(key){const m=SCENE_SPRITE[key];if(m)return this.playSlice("scenes",m[0],m[1],1)},
+ async playSprite(word,rate){const m=DATA.words[word]; if(!m)return this.tts(word,rate);
+  if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(!this.buffers.sprite){const r=await fetch("assets/audio/words-sprite.m4a");this.buffers.sprite=await this.ctx.decodeAudioData(await r.arrayBuffer())}
+  this.kill();const g=this.gen;const s=this.ctx.createBufferSource();s.buffer=this.buffers.sprite;s.playbackRate.value=rate||1;
+  s.connect(this.ctx.destination);this.src=s;
+  return new Promise(res=>{s.onended=()=>res(g===this.gen);s.start(0,m[0],(m[1]-m[0])/(rate||1));});},
+ tts(text,rate){this.kill();return new Promise(res=>{
+   if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){toast("Este navegador no tiene voz. Usa Chrome.");return res(false)}
+   const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=(rate||1)*0.92;
+   const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("es"));if(v)u.voice=v;
+   u.onend=()=>res(true);u.onerror=()=>res(false);speechSynthesis.speak(u);});}
+};
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",3400)}
+/* ---------- accounts (local profiles, PIN hashed) ---------- */
+async function hashPin(pin,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));
+ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const store={
+ get(k,d){try{const v=localStorage.getItem("sues_"+k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem("sues_"+k,JSON.stringify(v))}catch(e){}}
+};
+let user=store.get("session",null);
+function profile(){const all=store.get("profiles",{});const id=user||"guest";
+ if(!all[id])all[id]={attempts:[],words:[],custom:[],settings:{cap:"en",wordTr:"en"},diag:null,grammarDone:[]};
+ return all[id]}
+function saveProfile(p){const all=store.get("profiles",{});all[user||"guest"]=p;store.set("profiles",all)}
+function acctBar(){$("#acctbar").innerHTML=user?`👤 <b>${esc(user)}</b> <button class="alt" onclick="logout()">Salir</button>`
+ :`<button class="alt" onclick="go('settings')">👤 Entrar / crear cuenta</button> <span class="small" style="color:#fff">invitado</span>`}
+function logout(){user=null;store.set("session",null);acctBar();go("home")}
+/* ---------- scoring: es-ES recognition + Spanish sound checks (honest, not acoustic model) ---------- */
+function soundChecks(target,heard){
+ const t=norm(target).join(" "),h=norm(heard).join(" "),out=[];
+ const has=(s,re)=>re.test(s);
+ if(has(t,/ñ/)&&!has(h,/ñ|n/))out.push(["ñ","La ñ suena como «ny» en inglés canyon: niño, España."]);
+ if(has(t,/ll|y/)&&has(h,/l /))out.push(["ll/y","ll/y suena suave, como la y en «yes»: llamo, playa."]);
+ if(has(t,/rr/)&&!has(h,/rr|r/))out.push(["rr","La rr vibra fuerte: perro, guitarra. Practica despacio."]);
+ if(has(t,/[jg][ei]/)&&has(h,/h/))out.push(["j/g","La j y la g ante e/i suenan fuertes en la garganta: joven, gente."]);
+ if(has(t,/h/)&&has(h,/h/))out.push(["h","La h no suena: hola = «ola»."]);
+ if(has(t,/[cz][ei]|z/)&&has(h,/s/))out.push(["c/z","En España c/z ante e/i suena como th en «think»: gracias, zapato. (En Latinoamérica suena s.)"]);
+ if(has(t,/v/)&&has(h,/v/))out.push(["b/v","b y v suenan igual, como una b suave: vivo, vaso."]);
+ return out}
+function scoreText(target,heard){
+ const T=norm(target),H=norm(heard);if(!H.length)return null;
+ const dp=Array.from({length:T.length+1},()=>Array(H.length+1).fill(0));
+ for(let i=1;i<=T.length;i++)dp[i][0]=i;for(let j=1;j<=H.length;j++)dp[0][j]=j;
+ for(let i=1;i<=T.length;i++)for(let j=1;j<=H.length;j++)
+  dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(T[i-1]===H[j-1]?0:1));
+ const dist=dp[T.length][H.length];
+ const acc=Math.max(0,Math.round(100*(1-dist/Math.max(T.length,H.length))));
+ const hset={};H.forEach(w=>hset[w]=(hset[w]||0)+1);
+ const words=T.map(w=>{if(hset[w]>0){hset[w]--;return{w,s:100}}
+   const near=H.find(x=>x[0]===w[0]&&Math.abs(x.length-w.length)<=2);return{w,s:near?55:15}});
+ return{overall:acc,words,checks:soundChecks(target,heard),heard}}
+/* ---------- recorder ---------- */
+let rec=null;
+function recordUI(targetText,onScore,autoStopSec){
+ return `<div class="card"><div class="small">🎤 Lee en voz alta:</div>
+ <div class="sent">${esc(targetText)}</div>
+ <div class="meter"><i id="lvl"></i></div><div id="recmsg" class="small">Pulsa grabar y lee. La corrección usa reconocimiento de voz en español (Chrome recomendado).</div>
+ <button class="big rec" id="recbtn">● Grabar</button>
+ <button class="alt" id="upbtn">Subir audio</button><input type="file" id="upfile" accept="audio/*" class="hidden">
+ <div id="recout"></div></div>
+ <script>wireRecorder(${JSON.stringify(targetText)},${autoStopSec||0})<\/script>`}
+window._onScore=null;
+function wireRecorder(target,autoStop){
+ const btn=$("#recbtn"),msg=$("#recmsg"),out=$("#recout");
+ $("#upbtn").onclick=()=>$("#upfile").click();
+ $("#upfile").onchange=e=>{const f=e.target.files[0];if(f){out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio><p class="small">Audio subido: escúchalo y compáralo. Para nota automática usa Grabar (reconocimiento es-ES).</p>`}};
+ btn.onclick=async()=>{
+  if(rec){rec.stop();return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){msg.textContent="Micrófono bloqueado. Permite el micrófono en el navegador e inténtalo otra vez.";return}
+  const ctx=new AudioContext(),an=ctx.createAnalyser();ctx.createMediaStreamSource(stream).connect(an);
+  const buf=new Uint8Array(an.frequencyBinCount);let alive=true;
+  (function loop(){if(!alive)return;an.getByteTimeDomainData(buf);
+   let s=0;for(const v of buf)s+=(v-128)*(v-128);const rms=Math.sqrt(s/buf.length);
+   const el=$("#lvl");if(el)el.style.width=Math.min(100,rms*4)+"%";requestAnimationFrame(loop)})();
+  const mr=new MediaRecorder(stream),chunks=[];mr.ondataavailable=e=>chunks.push(e.data);
+  let transcript="";
+  let sr=null;
+  if(SR){sr=new SR();sr.lang="es-ES";sr.interimResults=true;sr.continuous=true;
+   sr.onresult=e=>{transcript="";for(const r of e.results)transcript+=r[0].transcript;
+    msg.textContent="Escuchando… «"+transcript+"»"};try{sr.start()}catch(e){}}
+  else msg.textContent="Grabando… (este navegador no tiene reconocimiento; usa Chrome para nota automática)";
+  btn.textContent="■ Parar y corregir";btn.className="big stop";
+  rec={stop(){mr.stop()}};
+  if(autoStop)setTimeout(()=>{if(rec)rec.stop()},autoStop*1000);
+  mr.onstop=()=>{alive=false;stream.getTracks().forEach(t=>t.stop());ctx.close();
+   if(sr)try{sr.stop()}catch(e){}
+   rec=null;btn.textContent="● Grabar otra vez";btn.className="big rec";
+   const url=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType}));
+   const sc=transcript?scoreText(target,transcript):null;
+   out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc):`<p class="small">No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin transcripción no hay nota (nada inventado).</p>`);
+   if(sc&&window._onScore)window._onScore(sc,target);
+  };
+  mr.start();
+ }}
+function reportHtml(target,sc){
+ const col=s=>s>=80?"word-good":s>=45?"word-ok":"word-bad";
+ return `<div class="score">${sc.overall}<span class="small">/100</span></div>
+ <p class="small">Escuché: «${esc(sc.heard)}»</p>
+ <div class="sent">${sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100" onclick="AE.playSprite('${esc(x.w)}')">${esc(x.w)}</span>`).join(" ")}</div>
+ <p class="small">Toca una palabra para oírla. Verde bien · amarillo casi · rojo practicar.</p>
+ ${sc.checks.map(c=>`<p>🔊 <b>${esc(c[0])}</b>: ${esc(c[1])}</p>`).join("")}`}
+function saveAttempt(kind,title,score){const p=profile();p.attempts.push({d:Date.now(),kind,title,score});saveProfile(p)}
+/* ---------- views ---------- */
+let tab="home",cur=null,sceneState=null,diagState=null,drillState=null;
+const TABS=[["home","📖 Lecturas"],["scenes","🎭 Escenas"],["practice","🎯 Práctica"],["grammar","🧩 Gramática"],["words","📝 Palabras"],["progress","📊 Progreso"],["settings","⚙️ Ajustes"]];
+function go(t){tab=t;AE.kill();render()}
+function render(){
+ $("#tabs").innerHTML=TABS.map(([id,l])=>`<button class="${tab===id?"on":""}" onclick="go('${id}')">${l}</button>`).join("");
+ acctBar();
+ ({home:vHome,scenes:vScenes,practice:vPractice,grammar:vGrammar,words:vWords,progress:vProgress,settings:vSettings}[tab]||vHome)();
+ window.scrollTo(0,0)}
+function capHtml(en,zh){const c=profile().settings.cap;if(c==="none")return"";
+ return `<div class="cap">${esc(c==="zh"?zh:en)}</div>`}
+function vHome(){
+ const p=profile();
+ $("#app").innerHTML=`
+ <div class="card"><h2>👋 ¡Hola! A1 → B1</h2>
+ <p>Lee, escucha la voz neural, grábate y recibe corrección palabra por palabra.</p>
+ ${p.diag?`<p>Tu nivel: <span class="chip">${esc(p.diag.level)}</span> <button class="alt" onclick="startDiag()">Repetir diagnóstico</button></p>`
+ :`<button class="big" onclick="startDiag()">🧭 Diagnóstico de nivel (2 min)</button>`}
+ <button class="alt" onclick="document.getElementById('custom').scrollIntoView()">✍️ Texto propio</button></div>
+ ${["A1","A2","B1"].map(lv=>`<h3>Nivel ${lv}</h3><div class="grid">${DATA.passages.filter(x=>x.level===lv).map(x=>
+  `<button class="pcard" onclick="openPassage('${x.id}')"><span class="chip ${lv.toLowerCase()}">${lv}</span> <span class="chip">${esc(x.topic)}</span>
+   <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(x.title)}</div><div class="small">${esc(profile().settings.cap==="zh"?x.titleZh:x.titleEn)}</div></button>`).join("")}</div>`).join("")}
+ <div class="card" id="custom"><h3>✍️ Texto propio</h3>
+ <input id="ct" placeholder="Título"><textarea id="cx" rows="4" placeholder="Pega tu texto en español aquí…"></textarea>
+ <button onclick="saveCustom()">Guardar y practicar</button>
+ ${p.custom.map((c,i)=>`<p><button class="alt" onclick="openCustom(${i})">${esc(c.title)}</button></p>`).join("")}</div>
+ <div id="reader"></div>`;
+ if(cur)openPassage(cur,true)}
+function passageHtml(x,audioUrl,times){
+ const s=profile().settings;
+ return `<div class="card"><h2>${esc(x.title)} <span class="chip">${esc(x.level||"")}</span></h2>
+ <button data-audio class="big" onclick="playPassage('${x.id}')">▶ Escuchar</button>
+ <button data-audio class="alt" onclick="playPassage('${x.id}',0.75)">🐢 Despacio</button>
+ <button class="alt" onclick="AE.kill()">■ Parar</button>
+ ${x.sents.map((sn,i)=>`<div class="sent" id="sent-${i}">${sn[0].split(" ").map(w=>{
+   const clean=norm(w)[0]||"";return `<span class="w" onclick="wordTap('${esc(clean)}')">${esc(w)}</span>`}).join(" ")}
+   <button data-audio class="alt" style="padding:4px 10px;font-size:14px" onclick="playSent('${x.id}',${i})">▶ frase</button></div>
+   ${capHtml(sn[1],sn[2])}`).join("")}
+ <div id="wordbox"></div></div>
+ <div class="card"><h3>🎤 Tu turno — todo el texto</h3><div id="recwhole"></div></div>
+ <div class="card"><h3>🧩 Sección por sección</h3><div id="secbtns">${x.sents.map((sn,i)=>
+  `<button class="alt" onclick="sectionRec('${x.id}',${i})">Frase ${i+1}</button>`).join("")}</div><div id="secrec"></div></div>`}
+function findPassage(id){return DATA.passages.find(x=>x.id===id)||profile().custom.find(x=>x.id===id)}
+function openPassage(id,keep){cur=id;const x=findPassage(id);if(!x)return;
+ if(tab!=="home"){tab="home";render();return}
+ $("#reader").innerHTML=passageHtml(x);
+ $("#recwhole").innerHTML=recordUI(x.sents.map(s=>s[0]).join(" "));
+ window._onScore=(sc)=>saveAttempt("lectura",x.title,sc.overall);
+ $("#reader").scrollIntoView({behavior:"smooth"})}
+function sectionRec(id,i){const x=findPassage(id);
+ $("#secrec").innerHTML=recordUI(x.sents[i][0]);
+ window._onScore=(sc)=>saveAttempt("sección",x.title+" · frase "+(i+1),sc.overall)}
+function openCustom(i){const c=profile().custom[i];cur=c.id;openPassage(c.id)}
+function saveCustom(){const t=$("#ct").value.trim()||"Mi texto",x=$("#cx").value.trim();
+ if(x.length<10)return toast("Escribe un texto un poco más largo.");
+ const sents=x.match(/[^.!?]+[.!?]?/g).map(s=>[s.trim(),"",""]);
+ const p=profile();const id="custom-"+Date.now();
+ p.custom.push({id,title:t,level:"",topic:"Propio",titleEn:t,titleZh:t,sents});saveProfile(p);cur=id;render()}
+async function playPassage(id,rate){const x=findPassage(id);
+ if(x.id.startsWith("custom")){for(const sn of x.sents){await AE.tts(sn[0],rate)}return}
+ const times=DATA.times[id];
+ for(let i=0;i<x.sents.length;i++){document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+  const el=$("#sent-"+i);if(el)el.classList.add("playing");
+  const off=(PASSAGE_SPRITE[id]||[0])[0];await AE.playSlice("passages",off+times[i][0],times[i][1]-times[i][0],rate||1)}
+ document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"))}
+function playSent(id,i){const x=findPassage(id);
+ if(x.id.startsWith("custom"))return AE.tts(x.sents[i][0]);
+ const t=DATA.times[id][i];const off=(PASSAGE_SPRITE[id]||[0])[0];AE.playSlice("passages",off+t[0],t[1]-t[0],1)}
+function wordTap(w){if(!w)return;AE.playSprite(w);
+ const d=DATA.dict[w],s=profile().settings.wordTr;
+ $("#wordbox").innerHTML=`<div class="card"><b style="font-size:22px">${esc(w)}</b>
+ ${d?`<div>${esc(s==="zh"?d[1]:d[0])}</div>`:`<div class="small">Sin traducción en el diccionario básico.</div>`}
+ <button data-audio class="alt" onclick="AE.playSprite('${esc(w)}')">▶ Oír</button>
+ <button data-audio class="alt" onclick="AE.playSprite('${esc(w)}',0.65)">🐢 Despacio</button>
+ <button class="alt" onclick="addWord('${esc(w)}')">＋ A Palabras</button></div>`}
+function addWord(w){const p=profile();if(!p.words.includes(w)){p.words.push(w);saveProfile(p)}toast("«"+w+"» guardada en Palabras ✓")}
+/* scenes */
+function vScenes(){
+ if(!sceneState){$("#app").innerHTML=`<h2>🎭 Escenas — practica la vida real</h2>
+ <p class="small">Arrastra para mirar alrededor. Escucha, elige tu frase y grábala.</p>
+ <div class="grid">${DATA.scenes.map(s=>`<button class="pcard" onclick="openScene('${s.id}')">
+  <div style="font-size:40px">${s.emoji}</div><b>${esc(s.title)}</b>
+  <div class="small">${esc(profile().settings.cap==="zh"?s.titleZh:s.titleEn)} · ${s.level}</div></button>`).join("")}</div>`;return}
+ const s=DATA.scenes.find(x=>x.id===sceneState.id),t=s.turns[sceneState.turn];
+ const cap=profile().settings.cap;
+ $("#app").innerHTML=`<button class="alt" onclick="sceneState=null;render()">← Escenas</button>
+ <h2>${s.emoji} ${esc(s.title)} <span class="chip">${s.level}</span></h2>
+ <div class="scenebox" id="scenebox"><div class="pano" id="pano">${sceneArt(s.id)}</div>
+ <div class="hud">💬 ${esc(t[0])}${cap!=="none"?`<div class="cap">${esc(cap==="zh"?t[2]:t[1])}</div>`:""}</div>
+ <div class="npc">${s.npc}</div></div>
+ <p class="small">↔ Arrastra para mirar · Turno ${sceneState.turn+1} de ${s.turns.length}</p>
+ <button data-audio onclick="AE.playScene('${s.id}-${sceneState.turn}-0')">▶ Oír a ${esc(s.npcName)}</button>
+ <button class="alt" onclick="AE.kill()">■ Parar</button>
+ <h3>Tu respuesta:</h3>
+ ${[0,1].map(k=>{const line=t[3+k*3];return `<button class="choice alt ${sceneState.choice===k?"sel":""}" onclick="sceneState.choice=${k};render()">
+  ${esc(line)}${cap!=="none"?`<div class="cap">${esc(cap==="zh"?t[5+k*3]:t[4+k*3])}</div>`:""}</button>`}).join("")}
+ <button data-audio class="alt" onclick="AE.playScene('${s.id}-${sceneState.turn}-${sceneState.choice+1}')">▶ Oír mi frase (voz neural)</button>
+ <div id="scenerec"></div>
+ <button class="big" onclick="nextTurn()">${sceneState.turn<2?"Siguiente turno →":"Terminar escena ✓"}</button>`;
+ $("#scenerec").innerHTML=recordUI(t[3+sceneState.choice*3],12);
+ window._onScore=(sc)=>{sceneState.scores.push(sc.overall);saveAttempt("escena",s.title,sc.overall)};
+ wireDrag()}
+function sceneArt(id){
+ const art={cafe:"☕🍰🪟🪴🧁☕🍩🪟",escuela:"📚✏️🗺️🪑📖🎒🖍️📐",tienda:"👕👗🧣👒👜👟🧥👖",
+ aeropuerto:"✈️🧳🛫🪟🧭🎫✈️🧳",doctor:"🩺💊🏥🩹🌡️💉🩺💊",direcciones:"🏙️🚦🚌🏦🌳🚏🏛️🚲"};
+ const items=(art[id]||"🌆").match(/./gu);
+ return items.map((e,i)=>`<span style="position:absolute;font-size:${54+(i%3)*26}px;left:${4+i*13}%;top:${18+(i%4)*17}%;opacity:.9">${e}</span>`).join("")}
+function wireDrag(){const box=$("#scenebox"),pano=$("#pano");if(!box)return;let down=false,sx=0,ox=0;
+ box.onpointerdown=e=>{down=true;sx=e.clientX;box.setPointerCapture(e.pointerId)};
+ box.onpointermove=e=>{if(!down)return;ox=Math.max(-220,Math.min(220,ox+(e.clientX-sx)*0.6));sx=e.clientX;
+  pano.style.transform=`translateX(${ox}px)`};
+ box.onpointerup=()=>down=false}
+function openScene(id){sceneState={id,turn:0,choice:0,scores:[]};render()}
+function nextTurn(){const s=DATA.scenes.find(x=>x.id===sceneState.id);
+ if(sceneState.turn<2){sceneState.turn++;sceneState.choice=0;render()}
+ else{const avg=sceneState.scores.length?Math.round(sceneState.scores.reduce((a,b)=>a+b)/sceneState.scores.length):null;
+  $("#app").innerHTML=`<div class="card"><h2>🎉 ¡Escena terminada!</h2>
+  ${avg!==null?`<div class="score">${avg}<span class="small">/100 de media</span></div>`:""}
+  <button class="big" onclick="sceneState=null;render()">Más escenas</button></div>`;sceneState=null}}
+/* practice drills */
+function vPractice(){
+ if(!drillState){$("#app").innerHTML=`<h2>🎯 Práctica de sonidos</h2>
+ <p class="small">Una palabra cada vez: escucha, repite, corrección inmediata.</p>
+ <div class="grid">${DATA.drills.map((d,i)=>`<button class="pcard" onclick="openDrill(${i})">
+  <b>${esc(d[0])}</b><div class="small">${esc(profile().settings.cap==="zh"?d[2]:d[1])} · ${d[3].length} palabras</div></button>`).join("")}</div>`;return}
+ const d=DATA.drills[drillState.i],w=d[3][drillState.w];
+ $("#app").innerHTML=`<button class="alt" onclick="drillState=null;render()">← Práctica</button>
+ <h2>${esc(d[0])}</h2><p class="small">Palabra ${drillState.w+1} de ${d[3].length}</p>
+ <div class="card" style="text-align:center"><div style="font-size:52px;font-weight:900">${esc(w)}</div>
+ ${DATA.dict[w]?`<div class="cap">${esc(profile().settings.wordTr==="zh"?DATA.dict[w][1]:DATA.dict[w][0])}</div>`:""}
+ <button data-audio class="big" onclick="AE.playSprite('${esc(w)}')">▶ Oír</button>
+ <button data-audio class="alt" onclick="AE.playSprite('${esc(w)}',0.65)">🐢 Despacio</button></div>
+ <div id="drillrec"></div>
+ <button class="big" onclick="nextDrill()">${drillState.w<d[3].length-1?"Siguiente palabra →":"Terminar ✓"}</button>`;
+ $("#drillrec").innerHTML=recordUI(w,6);
+ window._onScore=(sc)=>saveAttempt("práctica",d[0]+" · "+w,sc.overall)}
+function openDrill(i){drillState={i,w:0};render()}
+function nextDrill(){const d=DATA.drills[drillState.i];
+ if(drillState.w<d[3].length-1){drillState.w++;render()}else{drillState=null;render();toast("¡Ejercicio terminado! 🎉")}}
+/* grammar */
+function vGrammar(){
+ $("#app").innerHTML=`<h2>🧩 Gramática y conjugaciones</h2>
+ <p class="small">Reglas claras para A1→B1, con tablas y mini-tests. Toca un tema.</p>
+ ${DATA.grammar.map((g,i)=>`<div class="card"><h3>${esc(g.title)}</h3>
+ <div class="small">${esc(profile().settings.cap==="zh"?g.titleZh:g.titleEn)}</div>
+ <div id="g-${i}" class="hidden">${g.body}
+ <div id="gq-${i}"></div>
+ <button class="alt" onclick="grammarQuiz(${i})">✏️ Mini-test</button></div>
+ <button class="alt" onclick="document.getElementById('g-${i}').classList.toggle('hidden')">Abrir / cerrar</button></div>`).join("")}`}
+function grammarQuiz(i){const g=DATA.grammar[i];let qi=0,ok=0;
+ const box=$("#gq-"+i);
+ function show(){if(qi>=g.quiz.length){box.innerHTML=`<p><b>Resultado: ${ok}/${g.quiz.length}</b> ${ok===g.quiz.length?"🎉":"— repasa la tabla y prueba otra vez."}</p>`;
+   const p=profile();if(!p.grammarDone.includes(g.title)){p.grammarDone.push(g.title);saveProfile(p)}return}
+  const q=g.quiz[qi];
+  box.innerHTML=`<p><b>${qi+1}. ${esc(q[0])}</b></p>`+q[1].map((o,k)=>
+   `<button class="choice alt" onclick="gAns(${k})">${esc(o)}</button>`).join("")}
+ window.gAns=k=>{if(k===g.quiz[qi][2])ok++;qi++;show()};show()}
+/* words */
+function vWords(){const p=profile();
+ $("#app").innerHTML=`<h2>📝 Mis palabras</h2><p class="small">Solo se añaden palabras cuando tú pulsas «A Palabras». Nada automático.</p>
+ <div class="card"><input id="newword" placeholder="Palabra nueva en español"><button onclick="addWord(norm(document.getElementById('newword').value)[0]||'');render()">Añadir</button></div>
+ ${p.words.length?p.words.map(w=>`<div class="card"><b style="font-size:22px">${esc(w)}</b>
+  ${DATA.dict[w]?`<div class="cap">${esc(profile().settings.wordTr==="zh"?DATA.dict[w][1]:DATA.dict[w][0])}</div>`:""}
+  <button data-audio class="alt" onclick="AE.playSprite('${esc(w)}')">▶ Oír</button>
+  <button class="alt" onclick="delWord('${esc(w)}')">Borrar</button></div>`).join("")
+ :`<div class="card">Todavía no hay palabras. Toca una palabra en una lectura y pulsa «A Palabras».</div>`}`}
+function delWord(w){const p=profile();p.words=p.words.filter(x=>x!==w);saveProfile(p);render()}
+/* progress */
+function vProgress(){const p=profile();const a=p.attempts;
+ const avg=a.length?Math.round(a.reduce((s,x)=>s+x.score,0)/a.length):0;
+ $("#app").innerHTML=`<h2>📊 Progreso</h2>
+ <div class="card">${p.diag?`<p>Nivel diagnóstico: <span class="chip">${esc(p.diag.level)}</span> <span class="small">${new Date(p.diag.d).toLocaleDateString()}</span></p>`:""}
+ <p>Intentos: <b>${a.length}</b> · Media: <b>${avg}/100</b> · Palabras guardadas: <b>${p.words.length}</b> · Temas de gramática: <b>${p.grammarDone.length}/${DATA.grammar.length}</b></p>
+ <button class="big" onclick="startDiag()">🧭 Diagnóstico</button></div>
+ ${a.slice(-20).reverse().map(x=>`<div class="card"><b>${x.score}/100</b> · ${esc(x.title)}
+ <div class="small">${esc(x.kind)} · ${new Date(x.d).toLocaleString()}</div></div>`).join("")||'<div class="card">Graba tu primera lectura para ver tu progreso aquí.</div>'}`}
+/* diagnostic */
+function startDiag(){diagState={step:0,pron:[],vocab:0,vq:0};tab="progress";renderDiag()}
+function renderDiag(){
+ const steps=["Lectura A1","Lectura A2","Vocabulario","Sonidos"];
+ if(diagState.step===0||diagState.step===1){
+  const pid=diagState.step===0?"a1-dia":"a2-viaje";const x=findPassage(pid);
+  const text=x.sents.slice(0,3).map(s=>s[0]).join(" ");
+  $("#app").innerHTML=`<h2>🧭 Diagnóstico · Paso ${diagState.step+1} de 4 · ${steps[diagState.step]}</h2>
+  <button data-audio class="alt" onclick="AE.tts(${JSON.stringify(text)})">▶ Oír ejemplo</button><div id="drec"></div>`;
+  $("#drec").innerHTML=recordUI(text);
+  window._onScore=sc=>{diagState.pron.push(sc.overall);
+   if(diagState.step===0&&sc.overall<35){diagState.step=2}else diagState.step++;
+   setTimeout(renderDiag,600)};return}
+ if(diagState.step===2){const q=DATA.vocabQuiz[diagState.vq];
+  if(!q){diagState.step=3;renderDiag();return}
+  $("#app").innerHTML=`<h2>🧭 Diagnóstico · Paso 3 de 4 · Vocabulario ${diagState.vq+1}/${DATA.vocabQuiz.length}</h2>
+  <div class="card"><p style="font-size:24px">¿Qué significa <b>${esc(q[0])}</b>?</p>
+  ${q[1].map((o,k)=>`<button class="choice alt" onclick="diagVocab(${k})">${esc(o)}</button>`).join("")}</div>`;return}
+ if(diagState.step===3){
+  $("#app").innerHTML=`<h2>🧭 Diagnóstico · Paso 4 de 4 · Sonidos</h2><div id="drec"></div>`;
+  $("#drec").innerHTML=recordUI("El niño come pan y la guitarra suena bien.",15);
+  window._onScore=sc=>{diagState.pron.push(sc.overall);finishDiag()};return}}
+function diagVocab(k){if(k===DATA.vocabQuiz[diagState.vq][2])diagState.vocab++;diagState.vq++;renderDiag()}
+function finishDiag(){
+ const pron=diagState.pron.length?diagState.pron.reduce((a,b)=>a+b)/diagState.pron.length:0;
+ const voc=100*diagState.vocab/DATA.vocabQuiz.length;
+ const total=Math.round(pron*0.55+voc*0.45);
+ const level=total<42?"A1":total<58?"A2":total<75?"A2+ → B1":"B1";
+ const p=profile();p.diag={level,d:Date.now(),pron:Math.round(pron),voc:Math.round(voc)};saveProfile(p);
+ $("#app").innerHTML=`<div class="card"><h2>🧭 Tu nivel: ${level}</h2>
+ <p>Pronunciación: <b>${Math.round(pron)}/100</b> · Vocabulario: <b>${Math.round(voc)}/100</b> · Total: <b>${total}/100</b></p>
+ <p>${level.startsWith("A1")?"Empieza con lecturas A1 y escenas del café y la escuela.":
+      level.startsWith("A2")?"Sigue con A2 y prueba una lectura B1 cada semana.":
+      "¡Muy bien! Lee B1 y practica escenas de direcciones."}</p>
+ <button class="big" onclick="go('home')">A practicar →</button></div>`;diagState=null}
+/* settings + account */
+function vSettings(){const p=profile(),s=p.settings;
+ $("#app").innerHTML=`<h2>⚙️ Ajustes</h2>
+ <div class="card"><h3>Subtítulos / Captions / 字幕</h3>
+ <label class="tog">Subtítulos bajo las frases
+ <select id="cap" style="width:auto" onchange="setSetting('cap',this.value)">
+ ${[["en","English"],["zh","中文"],["none","Sin subtítulos"]].map(([v,l])=>`<option value="${v}" ${s.cap===v?"selected":""}>${l}</option>`).join("")}</select></label>
+ <label class="tog">Traducción al tocar una palabra
+ <select id="wtr" style="width:auto" onchange="setSetting('wordTr',this.value)">
+ ${[["en","English"],["zh","中文"]].map(([v,l])=>`<option value="${v}" ${s.wordTr===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <div class="card"><h3>👤 Cuenta</h3>
+ ${user?`<p>Has entrado como <b>${esc(user)}</b>. Tu progreso se guarda en este dispositivo.</p>
+ <button class="alt" onclick="logout()">Salir</button>`
+ :`<input id="uname" placeholder="Nombre de usuario"><input id="upin" type="password" inputmode="numeric" placeholder="PIN (4–8 dígitos)">
+ <button onclick="login()">Entrar / crear cuenta</button>
+ <p class="small">Cuenta local en este dispositivo (PIN protegido con hash). Para otro dispositivo, exporta tus datos abajo.</p>`}
+ <h4>Exportar / importar progreso</h4>
+ <button class="alt" onclick="exportData()">📤 Exportar código</button>
+ <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
+ <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></div>`}
+function setSetting(k,v){const p=profile();p.settings[k]=v;saveProfile(p);toast("Guardado ✓")}
+async function login(){const u=$("#uname").value.trim().toLowerCase(),pin=$("#upin").value.trim();
+ if(!u||!/^\d{4,8}$/.test(pin))return toast("Usuario y PIN de 4–8 dígitos, por favor.");
+ const accts=store.get("accounts",{});
+ if(accts[u]){if(await hashPin(pin,accts[u].salt)!==accts[u].hash)return toast("PIN incorrecto.")}
+ else{const salt=Math.random().toString(36).slice(2);accts[u]={salt,hash:await hashPin(pin,salt)};store.set("accounts",accts);
+  const all=store.get("profiles",{});if(all.guest&&!all[u]){all[u]=all.guest;store.set("profiles",all)}}
+ user=u;store.set("session",u);toast("¡Hola, "+u+"! 👋");render()}
+function exportData(){const code=btoa(unescape(encodeURIComponent(JSON.stringify(profile()))));
+ $("#expout").innerHTML=`<textarea rows="4" readonly onclick="this.select()">${code}</textarea><p class="small">Copia este código en tu otro dispositivo.</p>`}
+function importData(){try{const p=JSON.parse(decodeURIComponent(escape(atob($("#imp").value.trim()))));
+ saveProfile(p);toast("Progreso importado ✓");render()}catch(e){toast("Código no válido.")}}
+render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+ window.addEventListener("load",()=>setTimeout(()=>navigator.serviceWorker.register("sw.js").catch(()=>{}),800));
+</script></body></html>
