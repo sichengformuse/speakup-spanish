@@ -48,10 +48,11 @@ label.tog input{width:auto;transform:scale(1.5)}
 
 
 /* Sound Garden — an actual animated garden scene (SVG), not an emoji strip.
-   Sky/sun/clouds, fenced beds in two soil rows for the last 14 days,
-   plants grow seed -> sprout -> bloom with practice, Nori waters them,
-   and missed streak days make them droop and turn brown until practice
-   revives the garden. */
+   Layered depth (mountains, trees, fence, beds, foreground), sky follows
+   the local time of day, trees/particles follow the season, plants grow
+   seed -> sprout -> bloom with practice, Nori waters them, missed streak
+   days make them droop and turn brown until practice revives the garden.
+   Tap a plant for its day; tap Nori to say hi. */
 .garden-streak{font-size:20px;font-weight:900}
 .garden-scene{max-width:880px;margin:12px auto;border:3px solid #171321;border-radius:22px;overflow:hidden;box-shadow:5px 5px 0 #171321;background:#bfe9ff;line-height:0}
 .garden-scene.compact{max-width:780px}
@@ -60,7 +61,7 @@ label.tog input{width:auto;transform:scale(1.5)}
 .g-cloud{animation:gCloud 10s ease-in-out infinite alternate}
 .g-cloud2{animation-duration:15s;animation-delay:-5s}
 @keyframes gCloud{from{transform:translateX(-10px)}to{transform:translateX(20px)}}
-.g-sunrays{transform-origin:82px 66px;animation:gSpin 42s linear infinite}
+.g-sunrays{transform-box:fill-box;transform-origin:center;animation:gSpin 42s linear infinite}
 @keyframes gSpin{to{transform:rotate(360deg)}}
 .g-plant{transform-box:fill-box;transform-origin:50% 100%;animation:gSway 3.8s ease-in-out infinite alternate}
 @keyframes gSway{from{transform:rotate(-1.7deg)}to{transform:rotate(1.9deg)}}
@@ -74,9 +75,30 @@ label.tog input{width:auto;transform:scale(1.5)}
 @keyframes gFlutter{from{transform:translate(0,0) rotate(-5deg)}50%{transform:translate(26px,-18px) rotate(6deg)}to{transform:translate(52px,2px) rotate(-4deg)}}
 .g-sparkle{animation:gSparkle 1.8s ease-in-out infinite alternate}
 @keyframes gSparkle{from{opacity:.25}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.g-cloud,.g-sunrays,.g-plant,.g-nori,.g-can,.g-drop,.g-butterfly,.g-sparkle{animation:none}.g-drop{opacity:.85}}
-.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-sunrays,.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-butterfly,.garden-scene.g-live .g-sparkle{animation:none}
-.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-butterfly{will-change:transform}
+.g-bee{animation:gBee 5s ease-in-out infinite alternate}
+@keyframes gBee{from{transform:translate(0,0)}50%{transform:translate(-38px,-16px)}to{transform:translate(-70px,4px)}}
+.g-firefly{animation:gSparkle 1.6s ease-in-out infinite alternate}
+.g-fall{animation:gFall 9s linear infinite}
+@keyframes gFall{from{transform:translate(0,-16px) rotate(0deg)}to{transform:translate(-34px,190px) rotate(300deg)}}
+.g-todayring{transform-box:fill-box;transform-origin:center;animation:gRing 1.8s ease-in-out infinite}
+@keyframes gRing{0%,100%{opacity:.95;transform:scale(1)}50%{opacity:.45;transform:scale(1.14)}}
+.g-ripple{transform-box:fill-box;transform-origin:center;animation:gRing 2.4s ease-out infinite}
+.g-plot{cursor:pointer;outline:none}
+.g-plot .g-hit{fill:transparent;stroke:transparent;stroke-width:3}
+.g-plot:hover .g-mound,.g-plot:focus .g-mound{stroke:#ffe45e;stroke-width:3.5}
+.g-plot:focus-visible .g-hit{stroke:#5b2ee5;stroke-dasharray:6 5;fill:rgba(255,228,94,.16)}
+.g-nori-tap{cursor:pointer}
+.g-tip{pointer-events:none;opacity:0;transition:opacity .18s ease}
+.g-tip.on{opacity:1}
+.g-eye{transform-box:fill-box;transform-origin:center}
+.g-arm{transform-box:fill-box;transform-origin:92% 8%}
+.g-wing{transform-box:fill-box;transform-origin:100% 50%}
+.g-wing-r{transform-box:fill-box;transform-origin:0% 50%}
+.g-layer{will-change:transform}
+.g-particle{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.g-cloud,.g-sunrays,.g-plant,.g-nori,.g-can,.g-drop,.g-butterfly,.g-sparkle,.g-bee,.g-firefly,.g-fall,.g-todayring,.g-ripple{animation:none}.g-drop{opacity:.85}.g-tip{transition:none}}
+.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-sunrays,.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-butterfly,.garden-scene.g-live .g-sparkle,.garden-scene.g-live .g-bee,.garden-scene.g-live .g-firefly,.garden-scene.g-live .g-fall{animation:none}
+.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-butterfly,.garden-scene.g-live .g-bee,.garden-scene.g-live .g-firefly,.garden-scene.g-live .g-fall{will-change:transform}
 .garden-scene .g-can{transform-box:view-box;transform-origin:0 0}
 
 /* Sonoro ES vibrant bold (matches Sonoro EN direction: light, bold colour, big type) */
@@ -325,49 +347,117 @@ const GARDEN_SPECIES=[[1,"🌱 Primer brote"],[5,"🌼 Margaritas"],[10,"🌻 Gi
    every plant droop and brown, and practising revives it (wilt 0). */
 
 /* Smooth garden engine: one requestAnimationFrame loop, spring physics
-   (semi-implicit Euler, sub-stepped), easing, gravity droplets.
+   (semi-implicit Euler, sub-stepped), easing, gravity droplets and tap
+   bursts, pointer parallax across depth layers, blinking/waving Nori.
    Transform/opacity only -> 60fps, no layout. Pauses off-screen/hidden.
-   prefers-reduced-motion: final pose, no loop. CSS keyframes remain
-   as the no-JS fallback; .g-live disables them once JS takes over. */
+   prefers-reduced-motion: final pose, no loop (taps still show the tip).
+   CSS keyframes remain as the no-JS fallback; .g-live disables them. */
 var __gardenEngine=(function(){
   var scenes=[],raf=0,last=0,started=false;
   var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function spring(s,target,k,c,dt){ /* s={x,v} */
+  var NS="http://www.w3.org/2000/svg";
+  function spring(s,target,k,c,dt){
     var steps=Math.max(1,Math.ceil(dt/0.008)),h=dt/steps;
     for(var i=0;i<steps;i++){var f=-k*(s.x-target)-c*s.v;s.v+=f*h;s.x+=s.v*h}
     return s.x}
-  function easeOutBack(t){var c=1.70158;return 1+ (c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)}
+  function easeOutBack(t){var c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)}
+  function showTip(sc,x,y,title,sub){
+    if(!sc.tip)return;
+    var cx=Math.max(96,Math.min(624,x)),cy=Math.max(58,y);
+    sc.tip.setAttribute("transform","translate("+cx+" "+cy+")");
+    if(sc.tipT)sc.tipT.textContent=title;
+    if(sc.tipS)sc.tipS.textContent=sub||"";
+    sc.tip.classList.add("on");sc.tipUntil=performance.now()+2800}
+  function burst(sc,x,y,cols){
+    if(reduced||!sc.fx)return;
+    for(var i=0;i<14;i++){
+      var el=document.createElementNS(NS,i%3?"circle":"path");
+      if(i%3){el.setAttribute("r",String(2.4+Math.random()*2.6))}
+      else el.setAttribute("d","M0-6 L1.8-1.8 L6 0 L1.8 1.8 L0 6 L-1.8 1.8 L-6 0 L-1.8-1.8z");
+      el.setAttribute("fill",cols[i%cols.length]);
+      el.setAttribute("class","g-particle");
+      sc.fx.appendChild(el);
+      var a=Math.random()*Math.PI*2,sp=34+Math.random()*74;
+      sc.parts.push({el:el,x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-56,
+        rot:Math.random()*180,vr:(Math.random()-0.5)*260,life:0,ttl:0.75+Math.random()*0.45})}}
   function collect(root){
     var q=function(sel){return Array.prototype.slice.call(root.querySelectorAll(sel))};
-    return {root:root,visible:true,t0:performance.now(),
+    var sc={root:root,visible:true,t0:performance.now(),px:0,py:0,tx:0,ty:0,
       plants:q(".g-plant").map(function(el,i){return{el:el,phase:parseFloat(el.getAttribute("data-phase")||i),
         droop:parseFloat(el.getAttribute("data-droop")||0),
-        sway:{x:0,v:0},grow:{x:0.05,v:0},delay:i*90}}),
+        sway:{x:0,v:0},bounce:{x:0,v:0},delay:i*90}}),
       nori:q(".g-nori")[0]||null,can:q(".g-can")[0]||null,
       canRot:q(".g-can")[0]?parseFloat(q(".g-can")[0].getAttribute("data-rot")||0):0,
       drops:q(".g-drop").map(function(el,i){return{el:el,i:i,x:0,y:0,vx:0,vy:0,life:-i*0.16}}),
       clouds:q(".g-cloud").map(function(el,i){return{el:el,i:i}}),
+      layers:q(".g-layer").map(function(el){return{el:el,depth:parseFloat(el.getAttribute("data-depth")||0)}}),
       rays:q(".g-sunrays")[0]||null,butterfly:q(".g-butterfly")[0]||null,
-      sparkles:q(".g-sparkle")}}
+      wings:q(".g-wing,.g-wing-r"),
+      bee:q(".g-bee")[0]?{el:q(".g-bee")[0],x:parseFloat(q(".g-bee")[0].getAttribute("data-x")||452),y:parseFloat(q(".g-bee")[0].getAttribute("data-y")||118)}:null,
+      fireflies:q(".g-firefly").map(function(el,i){return{el:el,i:i,
+        x:parseFloat(el.getAttribute("data-x")||0),y:parseFloat(el.getAttribute("data-y")||0)}}),
+      falls:q(".g-fall").map(function(el,i){return{el:el,i:i,
+        x:parseFloat(el.getAttribute("data-x")||0),y:parseFloat(el.getAttribute("data-y")||0),
+        sp:parseFloat(el.getAttribute("data-sp")||14),ph:parseFloat(el.getAttribute("data-ph")||i)}}),
+      eyes:q(".g-eye"),arm:q(".g-arm")[0]||null,
+      sparkles:q(".g-sparkle"),fx:q(".g-fx")[0]||null,parts:[],
+      tip:q(".g-tip")[0]||null,tipT:q(".g-tip-t")[0]||null,tipS:q(".g-tip-s")[0]||null,
+      tipUntil:0,hop:{x:0,v:0},waveUntil:0};
+    /* tap a plant: bounce + burst + day tip (mouse, touch, keyboard) */
+    q(".g-plot").forEach(function(plot){
+      function go(){
+        var i=parseInt(plot.getAttribute("data-i")||"0",10);
+        var x=parseFloat(plot.getAttribute("data-x")||0),y=parseFloat(plot.getAttribute("data-y")||0);
+        if(sc.plants[i]&&!reduced)sc.plants[i].bounce.v+=3.4;
+        burst(sc,x,y,["#ffe45e","#ff8fab","#2ec4b6","#ffffff"]);
+        showTip(sc,x,y-34,plot.getAttribute("data-tip")||"",plot.getAttribute("data-sub")||"");
+        kick()}
+      plot.addEventListener("click",go);
+      plot.addEventListener("keydown",function(e){
+        if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}})});
+    var noriTap=q(".g-nori-tap")[0];
+    if(noriTap)noriTap.addEventListener("click",function(){
+      if(!reduced){sc.hop.v-=150;sc.waveUntil=performance.now()+1500}
+      burst(sc,656,232,["#ff8fab","#ffe45e","#c084fc","#ffffff"]);
+      showTip(sc,600,196,root.getAttribute("data-nori-tip")||"Nori",
+        root.getAttribute("data-nori-sub")||"");
+      kick()});
+    root.addEventListener("pointermove",function(e){
+      var r=root.getBoundingClientRect();if(!r.width)return;
+      sc.tx=Math.max(-1,Math.min(1,((e.clientX-r.left)/r.width-0.5)*2));
+      sc.ty=Math.max(-1,Math.min(1,((e.clientY-r.top)/r.height-0.5)*2));kick()});
+    root.addEventListener("pointerleave",function(){sc.tx=0;sc.ty=0;kick()});
+    return sc}
   function pose(sc,now,dt){
     var t=(now-sc.t0)/1000;
+    sc.px+=(sc.tx-sc.px)*Math.min(1,dt*4);sc.py+=(sc.ty-sc.py)*Math.min(1,dt*4);
+    sc.layers.forEach(function(L){
+      L.el.style.transform="translate("+(sc.px*L.depth).toFixed(2)+"px,"+(sc.py*L.depth*0.35).toFixed(2)+"px)"});
     sc.plants.forEach(function(p){
       var gt=Math.min(1,Math.max(0,(now-sc.t0-p.delay)/900));
       var grown=reduced?1:easeOutBack(gt);
-      /* wind gust target: layered sines, spring smooths it (no jitter) */
       var wind=reduced?0:(Math.sin(t*1.4+p.phase)*1.6+Math.sin(t*0.53+p.phase*2.1)*1.1);
       var sway=reduced?0:spring(p.sway,wind,26,7,dt);
-      p.el.style.transform="rotate("+(p.droop+sway).toFixed(3)+"deg) scale("+Math.max(0.05,grown).toFixed(4)+")"});
+      var bo=reduced?0:spring(p.bounce,0,90,8,dt);
+      p.el.style.transform="translateY("+(-bo*7).toFixed(2)+"px) rotate("+(p.droop+sway+bo*4).toFixed(3)
+        +"deg) scale("+Math.max(0.05,grown*(1+bo*0.07)).toFixed(4)+")"});
+    var hop=reduced?0:spring(sc.hop,0,70,7,dt);
     if(sc.nori){var bob=reduced?0:Math.sin(t*2.4)*3.2,tilt=reduced?0:Math.sin(t*2.4+0.6)*1.1;
-      sc.nori.style.transform="translateY("+bob.toFixed(2)+"px) rotate("+tilt.toFixed(3)+"deg)"}
+      sc.nori.style.transform="translateY("+(bob+hop).toFixed(2)+"px) rotate("+tilt.toFixed(3)+"deg)"}
     if(sc.can){var pour=reduced?0:Math.sin(t*2.4+0.9)*4.5;
-      sc.can.style.transform="translate(548px,282px) rotate("+(sc.canRot+pour).toFixed(3)+"deg)"}
+      sc.can.style.transform="translate(548px,"+(282+hop*0.7).toFixed(2)+"px) rotate("+(sc.canRot+pour).toFixed(3)+"deg)"}
+    /* blink every ~3.7s; arm waves after a tap, else sways with watering */
+    var blink=(!reduced&&(t%3.7)<0.13)?0.12:1;
+    sc.eyes.forEach(function(el){el.style.transform="scaleY("+blink+")"});
+    if(sc.arm&&!reduced){
+      var wave=now<sc.waveUntil?Math.sin(t*16)*26-30:Math.sin(t*2.4+0.9)*7-4;
+      sc.arm.style.transform="rotate("+wave.toFixed(2)+"deg)"}
     sc.drops.forEach(function(d){
       if(reduced){d.el.style.opacity="0.85";return}
       d.life+=dt;
       if(d.life<0){d.el.style.opacity="0";return}
       if(d.life>0.85||d.y>44){d.life=-(Math.random()*0.25);d.x=0;d.y=0;d.vx=-(14+Math.random()*16);d.vy=6}
-      d.vy+=340*dt; /* gravity px/s^2 in SVG units */
+      d.vy+=340*dt;
       d.x+=d.vx*dt;d.y+=d.vy*dt;
       d.el.style.transform="translate("+d.x.toFixed(1)+"px,"+d.y.toFixed(1)+"px)";
       d.el.style.opacity=String(Math.max(0,Math.min(1,d.life*6,(44-d.y)/10)))});
@@ -377,7 +467,28 @@ var __gardenEngine=(function(){
     if(sc.rays&&!reduced)sc.rays.style.transform="rotate("+((t*4)%360).toFixed(2)+"deg)";
     if(sc.butterfly&&!reduced){
       var bx=Math.sin(t*0.7)*34,by=Math.sin(t*1.9)*10-6,br=Math.sin(t*3.1)*7;
-      sc.butterfly.style.transform="translate("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px) rotate("+br.toFixed(2)+"deg)"}
+      sc.butterfly.style.transform="translate("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px) rotate("+br.toFixed(2)+"deg)";
+      var flap=0.35+0.65*Math.abs(Math.sin(t*14));
+      sc.wings.forEach(function(el){el.style.transform="scaleX("+flap.toFixed(3)+")"})}
+    if(sc.bee&&!reduced){
+      var ex=Math.sin(t*0.9)*52-26,ey=Math.sin(t*2.3)*13+Math.sin(t*7.1)*2;
+      sc.bee.el.style.transform="translate("+(sc.bee.x+ex).toFixed(1)+"px,"+(sc.bee.y+ey).toFixed(1)+"px) rotate("+(Math.sin(t*2.3+1)*9).toFixed(2)+"deg)"}
+    sc.fireflies.forEach(function(f){
+      if(reduced){f.el.style.opacity="0.9";return}
+      var fx=f.x+Math.sin(t*0.6+f.i*1.9)*22,fy=f.y+Math.sin(t*0.9+f.i*2.7)*13;
+      f.el.style.transform="translate("+fx.toFixed(1)+"px,"+fy.toFixed(1)+"px)";
+      f.el.style.opacity=String(0.25+0.75*Math.abs(Math.sin(t*1.7+f.i*1.3)))});
+    sc.falls.forEach(function(f){
+      if(reduced)return;
+      var yy=((f.y+t*f.sp)%230)-24,xx=f.x+Math.sin(t*0.8+f.ph)*16-t*2%40;
+      f.el.style.transform="translate("+xx.toFixed(1)+"px,"+yy.toFixed(1)+"px) rotate("+((t*46+f.ph*57)%360).toFixed(1)+"deg)"});
+    /* tap burst particles */
+    for(var i=sc.parts.length-1;i>=0;i--){var pt=sc.parts[i];pt.life+=dt;
+      if(pt.life>=pt.ttl){if(pt.el.parentNode)pt.el.parentNode.removeChild(pt.el);sc.parts.splice(i,1);continue}
+      pt.vy+=260*dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.rot+=pt.vr*dt;
+      pt.el.style.transform="translate("+pt.x.toFixed(1)+"px,"+pt.y.toFixed(1)+"px) rotate("+pt.rot.toFixed(1)+"deg)";
+      pt.el.style.opacity=String(1-pt.life/pt.ttl)}
+    if(sc.tip&&sc.tipUntil&&now>sc.tipUntil){sc.tip.classList.remove("on");sc.tipUntil=0}
     sc.sparkles.forEach(function(el,i){el.style.opacity=reduced?"0.9":String(0.35+0.6*Math.abs(Math.sin(t*1.8+i)))})}
   function frame(now){
     raf=0;
@@ -403,14 +514,32 @@ var __gardenEngine=(function(){
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
   return {scan:scan,spring:spring,easeOutBack:easeOutBack,reduced:reduced}})();
 
+/* Scene: layered depth (mountains -> trees -> fence -> beds -> foreground),
+   sky/moon/fireflies follow local time, canopy + falling particles follow
+   the season, warm light + vignette for polish. 14 day-plots, tap for tip. */
 function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   var uid="gs"+Math.random().toString(36).slice(2,8);
+  var nowD=new Date(),hour=nowD.getHours()+nowD.getMinutes()/60,month=nowD.getMonth();
+  var phase=hour<5||hour>=20?"night":hour<8?"dawn":hour<17?"day":hour<19?"golden":"dusk";
+  var season=month>=2&&month<=4?"spring":month>=5&&month<=7?"summer":month>=8&&month<=10?"autumn":"winter";
   var pal=[
     {sky1:"#8fd8ff",sky2:"#e8fbff",sun:"#ffd93b",cloud:"#ffffff",hill:"#8fd694",grass1:"#69c24f",grass2:"#3e9b3a",soil:"#8a5a33",soilD:"#6f4525",stem:"#2e9e44",leaf:"#37b24d",leaf2:"#69db7c"},
     {sky1:"#a5d8e8",sky2:"#fdf6d8",sun:"#ffd93b",cloud:"#ffffff",hill:"#93c98a",grass1:"#74b957",grass2:"#4c9a45",soil:"#96653a",soilD:"#7a4f2a",stem:"#4c9a45",leaf:"#5aa653",leaf2:"#8fce6e"},
     {sky1:"#b8c4cc",sky2:"#e8e2d4",sun:"#e8d9a0",cloud:"#cfd6da",hill:"#9aa578",grass1:"#8a9a58",grass2:"#6b7a45",soil:"#9a7a52",soilD:"#7d5f3d",stem:"#7a7a3d",leaf:"#8a8a4a",leaf2:"#a89a5a"},
     {sky1:"#a8b2ba",sky2:"#ddd6c8",sun:"#d9c98f",cloud:"#bcc4ca",hill:"#8f9474",grass1:"#7d8a52",grass2:"#5f6b40",soil:"#a08059",soilD:"#85663f",stem:"#6e6136",leaf:"#7d6f3d",leaf2:"#99854f"}
   ][wilt]||null;
+  /* time-of-day light (a lapsed garden stays grey, just darker at night) */
+  var light={day:{overlay:"rgba(255,244,190,0)",glow:0.55},
+    dawn:{sky1:"#ffb59e",sky2:"#fff3c4",sun:"#ffb703",cloud:"#fff1e6",overlay:"rgba(255,170,110,.14)",glow:0.8},
+    golden:{sky1:"#ff9e64",sky2:"#ffe8a3",sun:"#ff9505",cloud:"#ffe9d6",overlay:"rgba(255,150,60,.16)",glow:0.9},
+    dusk:{sky1:"#7b5ea7",sky2:"#ffb59e",sun:"#ff8c69",cloud:"#e6d7f2",hill:"#5f8f6a",overlay:"rgba(90,60,160,.18)",glow:0.7},
+    night:{sky1:"#1b2a5e",sky2:"#3b4a7a",sun:"#f8f3d6",cloud:"#2c3a66",hill:"#2e5d43",grass1:"#2f7a45",grass2:"#1f5c33",overlay:"rgba(10,16,60,.22)",glow:0.35}}[phase];
+  if(wilt<2){["sky1","sky2","sun","cloud","hill","grass1","grass2"].forEach(function(k){if(light[k])pal[k]=light[k]})}
+  var treeCols=season==="autumn"?["#e8590c","#f08c00","#d9480f"]
+    :season==="winter"?["#5f7a6a","#6b8a76","#54705f"]
+    :season==="spring"?["#51cf66","#69db7c","#40c057"]:["#2f9e44","#37b24d","#2b8a3e"];
+  if(wilt>=2)treeCols=["#8a8a5a","#9a9a68","#7d7d4f"];
+  if(phase==="night"&&wilt<2)treeCols=["#1f5c3a","#276b44","#1a4d31"];
   var flowerCols={passage:["#ffb703","#7a4a12"],lectura:["#ffb703","#7a4a12"],
     scene:["#ff4d8d","#ffd166"],escena:["#ff4d8d","#ffd166"],
     drill:["#ffffff","#ffb703"],"práctica":["#ffffff","#ffb703"],practica:["#ffffff","#ffb703"],
@@ -418,35 +547,47 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     diagnostic:["#9775fa","#5f3dc4"]};
   var cycle=[["#ffb703","#7a4a12"],["#ff4d8d","#ffd166"],["#ffffff","#ffb703"],["#ff8fab","#fff0f3"],["#9775fa","#5f3dc4"],["#4dabf7","#fff3bf"]];
   function r1(n){return Math.round(n*10)/10}
+  function rnd(seed){var x=Math.sin(seed*127.1+311.7)*43758.5453;return x-Math.floor(x)}
   function petalRing(cx,cy,rad,petal,center,count,pr){
     var s="";
-    for(var i=0;i<count;i++){var a=i/count*Math.PI*2;
-      s+='<ellipse cx="'+r1(cx+Math.cos(a)*rad)+'" cy="'+r1(cy+Math.sin(a)*rad)+'" rx="'+pr+'" ry="'+r1(pr*0.62)+'" fill="'+petal+'" stroke="#171321" stroke-width="1.6" transform="rotate('+r1(a*180/Math.PI)+' '+r1(cx+Math.cos(a)*rad)+' '+r1(cy+Math.sin(a)*rad)+')"/>'}
-    return s+'<circle cx="'+cx+'" cy="'+cy+'" r="'+r1(pr*0.95)+'" fill="'+center+'" stroke="#171321" stroke-width="1.8"/>'}
+    for(var i=0;i<count;i++){var a=i/count*Math.PI*2,px=cx+Math.cos(a)*rad,py=cy+Math.sin(a)*rad;
+      s+='<ellipse cx="'+r1(px)+'" cy="'+r1(py)+'" rx="'+pr+'" ry="'+r1(pr*0.62)+'" fill="'+petal+'" stroke="#171321" stroke-width="1.6" transform="rotate('+r1(a*180/Math.PI)+' '+r1(px)+' '+r1(py)+')"/>'
+        +'<ellipse cx="'+r1(px-Math.cos(a)*pr*0.28)+'" cy="'+r1(py-Math.sin(a)*pr*0.28)+'" rx="'+r1(pr*0.52)+'" ry="'+r1(pr*0.3)+'" fill="#ffffff" opacity=".38" transform="rotate('+r1(a*180/Math.PI)+' '+r1(px)+' '+r1(py)+')"/>'}
+    s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r1(pr*0.95)+'" fill="'+center+'" stroke="#171321" stroke-width="1.8"/>';
+    for(var j=0;j<7;j++){var b=j/7*Math.PI*2;
+      s+='<circle cx="'+r1(cx+Math.cos(b)*pr*0.45)+'" cy="'+r1(cy+Math.sin(b)*pr*0.45)+'" r="1.5" fill="#171321" opacity=".45"/>'}
+    return s+'<circle cx="'+r1(cx-pr*0.3)+'" cy="'+r1(cy-pr*0.32)+'" r="'+r1(pr*0.24)+'" fill="#ffffff" opacity=".5"/>'}
   function flowerHead(kind,cx,cy,cols,dried){
     var petal=dried?"#b08954":cols[0],center=dried?"#7d5f3d":cols[1];
-    if(kind==="scene"||kind==="escena") /* tulip */
-      return '<path d="M'+(cx-13)+' '+(cy-16)+' q3 22 13 24 q10-2 13-24 l-8 7 q-5-10-5-10 q0 0-5 10z" fill="'+petal+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>';
-    if(kind==="diagnostic") /* lavender spikes */
+    if(kind==="scene"||kind==="escena")
+      return '<path d="M'+(cx-13)+' '+(cy-16)+' q3 22 13 24 q10-2 13-24 l-8 7 q-5-10-5-10 q0 0-5 10z" fill="'+petal+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>'
+        +'<path d="M'+cx+' '+(cy-12)+' q-3 12 0 19" stroke="#ffffff" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>';
+    if(kind==="diagnostic")
       return '<path d="M'+cx+' '+(cy+10)+' q-2-22 0-34" stroke="'+pal.stem+'" stroke-width="3" fill="none"/>'
-        +[-24,-15,-6].map(function(dy){return '<ellipse cx="'+(cx-5)+'" cy="'+(cy+dy)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/><ellipse cx="'+(cx+5)+'" cy="'+(cy+dy-4)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/>'}).join("");
-    if(kind==="drill"||kind==="práctica"||kind==="practica") return petalRing(cx,cy,11,petal,center,9,8);
-    if(kind==="section"||kind==="sección"||kind==="seccion") return petalRing(cx,cy,10,petal,center,5,10);
-    return petalRing(cx,cy,13,petal,center,11,9); /* sunflower */
-  }
+        +[-24,-15,-6].map(function(dy){return '<ellipse cx="'+(cx-5)+'" cy="'+(cy+dy)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/><ellipse cx="'+(cx+5)+'" cy="'+(cy+dy-4)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/><circle cx="'+(cx-7)+'" cy="'+(cy+dy-3)+'" r="1.8" fill="#fff" opacity=".6"/>'}).join("");
+    if(kind==="drill"||kind==="práctica"||kind==="practica")return petalRing(cx,cy,11,petal,center,9,8);
+    if(kind==="section"||kind==="sección"||kind==="seccion")return petalRing(cx,cy,10,petal,center,5,10);
+    return petalRing(cx,cy,13,petal,center,11,9)}
+  function stageName(day){
+    if(lang==="es")return day.n===0?(day.today?"semilla de hoy":"día perdido"):day.n===1?"brote":day.n===2?"capullo":"flor";
+    return day.n===0?(day.today?"today's seed":"missed day"):day.n===1?"sprout":day.n===2?"bud":"bloom"}
   function plant(day,i,x,base,scale){
     var n=day.n,droop=wilt===0?0:wilt===1?5:wilt===2?13:19;
     if(i%2)droop=-droop;
     var cols=flowerCols[day.kind]||cycle[i%cycle.length];
     var dried=wilt>=2&&i%(wilt===2?3:2)===0;
     var s='<g transform="translate('+x+' '+base+') scale('+scale+')">'
-      +'<ellipse cx="0" cy="2" rx="30" ry="8" fill="'+pal.soilD+'"/>'
-      +'<ellipse cx="0" cy="0" rx="26" ry="7" fill="'+pal.soil+'"/>';
+      +'<ellipse cx="3" cy="5" rx="32" ry="8" fill="rgba(23,19,33,.28)"/>'
+      +(day.today?'<ellipse class="g-todayring" cx="0" cy="0" rx="34" ry="11" fill="none" stroke="#ffe45e" stroke-width="3.5"/>':"")
+      +'<ellipse class="g-mound" cx="0" cy="2" rx="30" ry="8" fill="'+pal.soilD+'" stroke="#171321" stroke-width="1.6"/>'
+      +'<ellipse cx="0" cy="0" rx="26" ry="7" fill="url(#'+uid+'soil)"/>'
+      +'<ellipse cx="-8" cy="-2" rx="13" ry="3" fill="#ffffff" opacity=".16"/>';
     if(n===0){
-      if(day.today&&total>0||total===0){ /* seed waiting to be planted today */
+      if(day.today&&total>0||total===0){
         s+='<ellipse cx="0" cy="-3" rx="7" ry="5" fill="#d9b380" stroke="#171321" stroke-width="1.8"/>'
-          +'<path d="M0-6 q1-10 8-13 M0-6 q-1-9-7-11" stroke="'+pal.leaf+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 5"/>';
-      }else{ /* missed day: cracked dry soil, dead twig */
+          +'<path d="M0-6 q1-10 8-13 M0-6 q-1-9-7-11" stroke="'+pal.leaf+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 5"/>'
+          +'<path class="g-sparkle" d="M16-22 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe45e" stroke="#171321" stroke-width="1.2"/>';
+      }else{
         s+='<path d="M-18 0 l10-3 8 4 12-4 M-8 3 l7-5 9 3" stroke="#5f4630" stroke-width="2" fill="none" stroke-linecap="round"/>'
           +'<path d="M0 0 q2-16 10-22 M4-12 q8-2 12 3" stroke="#7d5f3d" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
           +'<ellipse cx="15" cy="-8" rx="7" ry="3.5" fill="#a67c52" transform="rotate(38 15 -8)"/>';
@@ -456,31 +597,122 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
       s+='<g class="g-plant" data-phase="'+(i*1.37)+'" data-droop="'+droop+'">'
         +'<g>'
         +'<path d="M0 0 q'+(droop*0.35)+' '+(-h*0.55)+' '+(droop*0.8)+' '+(-h)+'" stroke="'+pal.stem+'" stroke-width="5" fill="none" stroke-linecap="round"/>'
+        +'<path d="M-1 -2 q'+(droop*0.3)+' '+(-h*0.5)+' '+(droop*0.75-1)+' '+(-h+3)+'" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".4"/>'
         +'<path d="M0 '+(-h*0.38)+' q-20-4-24-20 q18-2 24 12z" fill="'+pal.leaf+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>'
-        +'<path d="M1 '+(-h*0.58)+' q20-6 22-22 q-18 0-23 14z" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>';
+        +'<path d="M-2 '+(-h*0.4)+' q-11-5-19-15" stroke="#171321" stroke-width="1.3" fill="none" opacity=".35"/>'
+        +'<path d="M1 '+(-h*0.58)+' q20-6 22-22 q-18 0-23 14z" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>'
+        +'<path d="M3 '+(-h*0.6)+' q10-6 17-16" stroke="#171321" stroke-width="1.3" fill="none" opacity=".35"/>';
+      if(n>=2)s+='<path d="M0 '+(-h*0.2)+' q-14 0-17-12 q12-1 17 8z" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.5" stroke-linejoin="round" opacity=".92"/>';
+      if(wilt===0)s+='<circle cx="-17" cy="'+(-h*0.5)+'" r="2.6" fill="#bae6fd" stroke="#38bdf8" stroke-width="1"/><circle cx="16" cy="'+(-h*0.72)+'" r="2.2" fill="#bae6fd" stroke="#38bdf8" stroke-width="1"/>';
       if(n===1)
         s+='<ellipse cx="-6" cy="-2" rx="7" ry="5" fill="#d9b380" stroke="#171321" stroke-width="1.8" transform="rotate(-24 -6 -2)"/>'
-          +'<circle cx="'+r1(droop*0.8)+'" cy="'+(-h-3)+'" r="6" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8"/>';
+          +'<circle cx="'+r1(droop*0.8)+'" cy="'+(-h-3)+'" r="6" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8"/>'
+          +'<circle cx="'+r1(droop*0.8-2)+'" cy="'+(-h-5)+'" r="2" fill="#fff" opacity=".55"/>';
       else if(n===2)
-        s+='<path d="M'+r1(droop*0.8-9)+' '+(-h-6)+' q2-16 9-19 q7 3 9 19 q-9 7-18 0z" fill="'+(dried?"#b08954":cols[0])+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>';
+        s+='<path d="M'+r1(droop*0.8-9)+' '+(-h-6)+' q2-16 9-19 q7 3 9 19 q-9 7-18 0z" fill="'+(dried?"#b08954":cols[0])+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>'
+          +'<path d="M'+r1(droop*0.8)+' '+(-h-22)+' q-3 9 0 15" stroke="#ffffff" stroke-width="2.6" fill="none" opacity=".45" stroke-linecap="round"/>';
       else
         s+=flowerHead(day.kind,r1(droop*0.8),-h-12,cols,dried);
       s+='</g></g>';
       if(dried)s+='<ellipse cx="-14" cy="4" rx="8" ry="3.5" fill="#b08954" transform="rotate(-18 -14 4)"/><ellipse cx="13" cy="5" rx="7" ry="3" fill="#a67c52" transform="rotate(14 13 5)"/>';
     }
-    s+='<text x="0" y="24" text-anchor="middle" font-size="13" font-weight="800" fill="#fff8ec" stroke="#171321" stroke-width="3" paint-order="stroke">'+day.label+'</text>';
+    s+='<g><rect x="-25" y="13" width="50" height="19" rx="9.5" fill="'+(day.today?"#ffe45e":"rgba(23,19,33,.62)")+'" stroke="#171321" stroke-width="1.8"/>'
+      +'<text x="0" y="27" text-anchor="middle" font-size="12.5" font-weight="800" fill="'+(day.today?"#171321":"#fff8ec")+'">'+day.label+'</text></g>';
     return s+'</g>'}
   var plots="";
   days.forEach(function(day,i){
     var row=i<7?0:1,col=i%7;
     var x=66+col*76+(row?16:0),base=row?318:250,scale=row?1.02:0.8;
-    plots+='<g><title>'+day.title+'</title>'+plant(day,i,x,base,scale)+'</g>'});
+    var headY=base-((day.n===0?16:day.n===1?40:day.n===2?72:88)*scale);
+    var tip=day.label+" · "+stageName(day);
+    var sub=day.n?(lang==="es"?day.n+" práctica"+(day.n===1?"":"s"):day.n+" practice"+(day.n===1?"":"s"))
+      :(day.today?(lang==="es"?"practica para plantarla":"practise to plant it")
+        :(lang==="es"?"sin práctica ese día":"no practice that day"));
+    plots+='<g class="g-plot" tabindex="0" role="button" data-i="'+i+'" data-x="'+x+'" data-y="'+r1(headY)
+      +'" data-tip="'+tip+'" data-sub="'+sub+'" aria-label="'+day.title+" — "+stageName(day)+'"><title>'+day.title+'</title>'
+      +'<rect class="g-hit" x="'+(x-30)+'" y="'+r1(headY-12)+'" width="60" height="'+r1(base+34-headY)+'" rx="14" fill="transparent" stroke="transparent"/>'
+      +plant(day,i,x,base,scale)+'</g>'});
+  /* background depth: mountains, trees, fence */
+  var mtnCol=phase==="night"?"#43579c":wilt>=2?"#9aa3a8":"#7fb2d9";
+  var mountains='<g class="g-layer" data-depth="3">'
+    +'<path d="M-20 210 L90 118 L170 182 L268 104 L372 196 L470 126 L566 198 L650 138 L740 206 V230 H-20z" fill="'+mtnCol+'" opacity=".55"/>'
+    +(season==="winter"?'<path d="M268 104 l-20 24 12-4 9 8 9-9 11 5z M90 118 l-16 19 10-3 7 6 7-7 9 4z M470 126 l-15 18 9-3 7 6 7-7 8 4z" fill="#ffffff" opacity=".9"/>':"")
+    +'</g>';
+  function tree(x,base,s,ci){
+    var c=treeCols[ci%treeCols.length];
+    var t='<g transform="translate('+x+' '+base+') scale('+s+')">'
+      +'<path d="M-5 0 q2-34 5-52 q3 18 5 52z" fill="#7a4a24" stroke="#171321" stroke-width="2.4"/>'
+      +'<path d="M0-44 q-16-10-24-24 M0-48 q16-10 24-24" stroke="#7a4a24" stroke-width="5" fill="none" stroke-linecap="round"/>'
+      +'<circle cx="-24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<circle cx="24" cy="-58" r="24" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<circle cx="0" cy="-80" r="30" fill="'+c+'" stroke="#171321" stroke-width="2.6"/>'
+      +'<ellipse cx="-12" cy="-92" rx="15" ry="9" fill="#ffffff" opacity=".28"/>';
+    if(season==="spring"&&wilt<2)for(var k=0;k<9;k++)
+      t+='<circle cx="'+r1(-30+rnd(x+k)*60)+'" cy="'+r1(-100+rnd(x*2+k)*52)+'" r="4.2" fill="#ffb7d5" stroke="#171321" stroke-width="1.1"/>';
+    if(season==="summer"&&wilt<2)for(var k2=0;k2<6;k2++)
+      t+='<circle cx="'+r1(-28+rnd(x+k2)*56)+'" cy="'+r1(-96+rnd(x*3+k2)*46)+'" r="3.6" fill="#ff6b6b" stroke="#171321" stroke-width="1.1"/>';
+    if(season==="winter")t+='<path d="M-30-92 q30-22 60 0 q-30-10-60 0z" fill="#ffffff" opacity=".85"/>';
+    return t+'</g>'}
+  var trees='<g class="g-layer" data-depth="6">'
+    +tree(150,214,0.92,0)+tree(322,208,1.08,1)+tree(492,212,0.86,2)+tree(640,206,1.0,1)+tree(36,218,0.72,2)
+    +'</g>';
   var fence="";
   for(var fx=18;fx<=612;fx+=42)fence+='<rect x="'+fx+'" y="176" width="10" height="46" rx="4" fill="#c98d54" stroke="#171321" stroke-width="2"/>';
-  fence+='<rect x="10" y="188" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/><rect x="10" y="206" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/>';
+  fence='<g class="g-layer" data-depth="8">'+fence
+    +'<rect x="10" y="188" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/><rect x="10" y="206" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/></g>';
+  /* celestial: sun by day, moon + stars + fireflies at dusk/night */
+  var sunPos={dawn:[96,96],day:[82,66],golden:[104,104],dusk:[118,124],night:[96,62]}[phase];
   var rays="";
-  for(var ri=0;ri<12;ri++){var ra=ri/12*Math.PI*2;
-    rays+='<line x1="'+r1(82+Math.cos(ra)*40)+'" y1="'+r1(66+Math.sin(ra)*40)+'" x2="'+r1(82+Math.cos(ra)*54)+'" y2="'+r1(66+Math.sin(ra)*54)+'" stroke="'+pal.sun+'" stroke-width="6" stroke-linecap="round"/>'}
+  if(phase!=="night")for(var ri=0;ri<12;ri++){var ra=ri/12*Math.PI*2;
+    rays+='<line x1="'+r1(sunPos[0]+Math.cos(ra)*40)+'" y1="'+r1(sunPos[1]+Math.sin(ra)*40)+'" x2="'+r1(sunPos[0]+Math.cos(ra)*54)+'" y2="'+r1(sunPos[1]+Math.sin(ra)*54)+'" stroke="'+pal.sun+'" stroke-width="6" stroke-linecap="round"/>'}
+  var celestial='<circle cx="'+sunPos[0]+'" cy="'+sunPos[1]+'" r="62" fill="url(#'+uid+'glow)" opacity="'+light.glow+'"/>'
+    +(phase==="night"
+      ?'<path d="M118 34 a34 34 0 1 0 22 56 a27 27 0 1 1-22-56z" fill="#f8f3d6" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+        +'<circle cx="86" cy="52" r="3.4" fill="#171321"/><path d="M78 68 q8 6 16 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+      :'<g class="g-sunrays" opacity="'+(wilt>=2?0.45:0.95)+'">'+rays+'</g>'
+        +'<circle cx="'+sunPos[0]+'" cy="'+sunPos[1]+'" r="34" fill="'+pal.sun+'" stroke="#171321" stroke-width="3.5"/>'
+        +'<circle cx="'+(sunPos[0]-12)+'" cy="'+(sunPos[1]-6)+'" r="4" fill="#171321"/><circle cx="'+(sunPos[0]+12)+'" cy="'+(sunPos[1]-6)+'" r="4" fill="#171321"/>'
+        +'<path d="M'+(sunPos[0]-14)+' '+(sunPos[1]+8)+' q14 '+(wilt>=2?-6:10)+' 28 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
+        +'<ellipse cx="'+(sunPos[0]-20)+'" cy="'+(sunPos[1]+4)+'" rx="6" ry="4" fill="#ff8fab" opacity=".75"/><ellipse cx="'+(sunPos[0]+20)+'" cy="'+(sunPos[1]+4)+'" rx="6" ry="4" fill="#ff8fab" opacity=".75"/>');
+  var stars="";
+  if(phase==="night"||phase==="dusk")for(var si=0;si<30;si++)
+    stars+='<circle class="g-sparkle" cx="'+r1(16+rnd(si*3)*688)+'" cy="'+r1(12+rnd(si*7)*118)+'" r="'+r1(1.3+rnd(si)*1.9)+'" fill="#fffbe6"/>';
+  var fireflies="";
+  if((phase==="night"||phase==="dusk")&&wilt<2)for(var fi=0;fi<9;fi++){
+    var fxx=60+rnd(fi*11)*560,fyy=196+rnd(fi*13)*96;
+    fireflies+='<g class="g-firefly" data-x="'+r1(fxx)+'" data-y="'+r1(fyy)+'" transform="translate('+r1(fxx)+' '+r1(fyy)+')">'
+      +'<circle r="8" fill="#ffe45e" opacity=".3"/><circle r="3" fill="#fff3bf" stroke="#e8a100" stroke-width="1"/></g>'}
+  /* seasonal falling particles (petals / leaves / snow / pollen) */
+  var falls="";
+  var fallCols=season==="spring"?["#ffb7d5","#ffd6e8"]:season==="autumn"?["#f08c00","#e8590c","#fab005"]
+    :season==="winter"?["#ffffff","#e7f5ff"]:["#ffe45e","#fff3bf"];
+  for(var pi=0;pi<10;pi++){
+    var px=30+rnd(pi*17)*650,py=rnd(pi*19)*210;
+    falls+='<g class="g-fall" data-x="'+r1(px)+'" data-y="'+r1(py)+'" data-sp="'+r1(11+rnd(pi*23)*13)
+      +'" data-ph="'+r1(pi*1.31)+'" style="animation-delay:-'+r1(pi*0.9)+'s" transform="translate('+r1(px)+' '+r1(py)+')">'
+      +(season==="winter"||season==="summer"
+        ?'<circle r="'+r1(2.2+rnd(pi)*2)+'" fill="'+fallCols[pi%fallCols.length]+'" opacity=".92"/>'
+        :'<ellipse rx="6" ry="3.6" fill="'+fallCols[pi%fallCols.length]+'" stroke="#171321" stroke-width="1" opacity=".95"/>')
+      +'</g>'}
+  /* soil texture, pebbles, grass tufts, mushrooms, stone path */
+  var texture="";
+  for(var ti=0;ti<34;ti++)
+    texture+='<ellipse cx="'+r1(42+rnd(ti*29)*552)+'" cy="'+r1(240+rnd(ti*31)*104)+'" rx="'+r1(2.4+rnd(ti)*4.4)
+      +'" ry="'+r1(1.4+rnd(ti*3)*2)+'" fill="'+(ti%3?"#000000":"#ffffff")+'" opacity="'+(ti%3?0.2:0.18)+'"/>';
+  function tuft(x,y,s){
+    return '<g transform="translate('+x+' '+y+') scale('+s+')" stroke="'+pal.grass2+'" stroke-width="3.4" fill="none" stroke-linecap="round">'
+      +'<path d="M0 0 q-3-14-10-19 M0 0 q0-16 3-23 M0 0 q4-13 12-17"/></g>'}
+  var tufts=tuft(30,238,0.9)+tuft(612,232,0.8)+tuft(24,352,1.05)+tuft(636,350,0.95)+tuft(330,228,0.7)+tuft(150,356,0.85)+tuft(470,358,0.8);
+  var mushrooms='<g><path d="M592 344 q2-12 7-12 q5 0 7 12z" fill="#fff8ec" stroke="#171321" stroke-width="2"/>'
+    +'<path d="M584 334 q15-16 30 0 q-15 6-30 0z" fill="#ff6b6b" stroke="#171321" stroke-width="2.2" stroke-linejoin="round"/>'
+    +'<circle cx="594" cy="328" r="2.6" fill="#fff"/><circle cx="605" cy="331" r="2" fill="#fff"/></g>'
+    +'<g transform="translate(46 356) scale(.72)"><path d="M-6 0 q1-12 6-12 q5 0 6 12z" fill="#fff8ec" stroke="#171321" stroke-width="2.4"/>'
+    +'<path d="M-14-10 q14-15 28 0 q-14 6-28 0z" fill="#9775fa" stroke="#171321" stroke-width="2.4" stroke-linejoin="round"/></g>';
+  var path='<g fill="#cfc4b8" stroke="#171321" stroke-width="2.2">'
+    +'<ellipse cx="612" cy="356" rx="24" ry="8"/><ellipse cx="652" cy="368" rx="28" ry="9"/><ellipse cx="596" cy="374" rx="20" ry="7"/></g>';
+  var sign='<g transform="translate(318 200)"><rect x="-3" y="2" width="7" height="16" rx="3" fill="#7a4a24" stroke="#171321" stroke-width="2"/>'
+    +'<rect x="-36" y="-26" width="72" height="29" rx="8" fill="#e0aa6e" stroke="#171321" stroke-width="2.6"/>'
+    +'<text x="0" y="-6" text-anchor="middle" font-size="14.5" font-weight="900" fill="#171321">14 '+(lang==="es"?"días":"days")+'</text></g>';
   var nc=noriCols&&noriCols[0]?noriCols:["#ff8a5c","#ff4d6d"];
   var watering=wilt<=1;
   var drops="";
@@ -490,47 +722,93 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   var mouth=wilt>=2?'<path d="M646 282 q10-8 20 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
     :wilt===1?'<ellipse cx="656" cy="284" rx="6" ry="7" fill="#7f1d2d" stroke="#171321" stroke-width="3"/>'
     :'<path d="M642 278 q14 14 28 0 q-3 14-14 15 q-11-1-14-15z" fill="#7f1d2d" stroke="#171321" stroke-width="3.5"/>';
-  var nori='<g class="g-nori">'
-    +'<ellipse cx="656" cy="338" rx="42" ry="9" fill="rgba(23,19,33,.22)"/>'
+  var nori='<g class="g-nori-tap"><title>Nori</title><g class="g-nori">'
+    +'<ellipse cx="656" cy="340" rx="44" ry="9" fill="rgba(23,19,33,.26)"/>'
+    +'<ellipse cx="632" cy="330" rx="14" ry="7" fill="#171321"/><ellipse cx="682" cy="330" rx="14" ry="7" fill="#171321"/>'
     +'<path d="M656 214 q46 0 50 44 q3 42-28 54 l12 8 q-20 6-34-2 q-42 6-50-36 q-6-50 26-64 q8-4 24-4z" fill="url(#'+uid+'nori)" stroke="#171321" stroke-width="4.5" stroke-linejoin="round"/>'
+    +'<ellipse cx="656" cy="300" rx="27" ry="19" fill="#ffffff" opacity=".34"/>'
+    +'<path d="M622 232 q10-12 28-14" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".55"/>'
     +'<ellipse cx="626" cy="272" rx="10" ry="6.5" fill="#ff8fab" opacity=".9"/><ellipse cx="686" cy="272" rx="10" ry="6.5" fill="#ff8fab" opacity=".9"/>'
-    +'<circle cx="638" cy="256" r="9" fill="#fff"/><circle cx="674" cy="256" r="9" fill="#fff"/>'
-    +'<circle cx="640" cy="258" r="4.8" fill="#171321"/><circle cx="676" cy="258" r="4.8" fill="#171321"/>'
+    +'<g class="g-eye"><circle cx="638" cy="256" r="9" fill="#fff"/><circle cx="640" cy="258" r="4.8" fill="#171321"/><circle cx="642" cy="255" r="1.7" fill="#fff"/></g>'
+    +'<g class="g-eye"><circle cx="674" cy="256" r="9" fill="#fff"/><circle cx="676" cy="258" r="4.8" fill="#171321"/><circle cx="678" cy="255" r="1.7" fill="#fff"/></g>'
     +mouth
     +'<path d="M612 254a48 48 0 0 1 88 0" fill="none" stroke="#5b2ee5" stroke-width="10"/>'
     +'<rect x="600" y="246" width="20" height="34" rx="10" fill="#5b2ee5" stroke="#171321" stroke-width="3.5"/>'
     +'<rect x="692" y="246" width="20" height="34" rx="10" fill="#5b2ee5" stroke="#171321" stroke-width="3.5"/>'
-    +'<path d="M618 296 q-22 8-34 22" stroke="#171321" stroke-width="9" fill="none" stroke-linecap="round"/>'
+    +'<circle cx="610" cy="263" r="4" fill="#ffe45e"/><circle cx="702" cy="263" r="4" fill="#ffe45e"/>'
+    +'<path class="g-arm" d="M618 296 q-22 8-34 22" stroke="#171321" stroke-width="9" fill="none" stroke-linecap="round"/>'
     +'</g>'
     +'<g class="g-can" data-rot="'+(watering?-16:8)+'" transform="translate(548 282) rotate('+(watering?-16:8)+')">'
+    +'<ellipse cx="26" cy="58" rx="26" ry="6" fill="rgba(23,19,33,.22)"/>'
     +'<path d="M8 14 h44 l-6 38 h-32z" fill="#118ab2" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+    +'<path d="M14 18 h10 l-3 30 h-8z" fill="#ffffff" opacity=".35"/>'
     +'<path d="M10 22 L-26 4 l-4 12 L8 36z" fill="#0b7285" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
     +'<ellipse cx="-29" cy="10" rx="8" ry="6" fill="#ffd166" stroke="#171321" stroke-width="3" transform="rotate(-24 -29 10)"/>'
     +'<path d="M50 18 q20 4 14 24" fill="none" stroke="#171321" stroke-width="5" stroke-linecap="round"/>'
     +'<path d="M14 14 q16-14 32 0" fill="none" stroke="#171321" stroke-width="5" stroke-linecap="round"/></g>'
-    +drops
-    +(wilt===0?'<ellipse cx="566" cy="336" rx="34" ry="7" fill="#7dd3fc" opacity=".55"/><path class="g-sparkle" d="M520 250 l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffe45e" stroke="#171321" stroke-width="1.5"/>':"");
+    +drops+'</g>'
+    +(wilt===0?'<ellipse cx="584" cy="354" rx="27" ry="6" fill="#7dd3fc" opacity=".55"/>'
+      +'<ellipse class="g-ripple" cx="584" cy="354" rx="16" ry="3.8" fill="none" stroke="#e0f2fe" stroke-width="2.4"/>'
+      +'<path class="g-sparkle" d="M520 250 l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffe45e" stroke="#171321" stroke-width="1.5"/>'
+      +'<g class="g-sparkle" fill="#5b2ee5"><ellipse cx="596" cy="202" rx="7" ry="5.4" transform="rotate(-18 596 202)"/><rect x="601" y="176" width="3.6" height="27" rx="1.8"/><path d="M601 176 q13 2 11 14 q-2-8-11-9z"/></g>'
+      +'<g class="g-sparkle" fill="#ff4d8d"><ellipse cx="700" cy="190" rx="6" ry="4.6" transform="rotate(-18 700 190)"/><rect x="704.4" y="168" width="3.2" height="23" rx="1.6"/><path d="M704 168 q11 2 9.4 12 q-1.8-7-9.4-7.6z"/></g>':"");
+  var bee=(wilt<2&&(phase==="day"||phase==="golden"||phase==="dawn"))
+    ?'<g class="g-bee" data-x="452" data-y="118" transform="translate(452 118)"><ellipse cx="-3" cy="-11" rx="10" ry="6" fill="#e0f2fe" stroke="#171321" stroke-width="1.8" opacity=".92" transform="rotate(-24 -3 -11)"/>'
+      +'<ellipse cx="0" cy="0" rx="15" ry="11" fill="#ffd93b" stroke="#171321" stroke-width="2.4"/>'
+      +'<path d="M-5-10 q3 10 0 20 M4-11 q3 11 0 22" stroke="#171321" stroke-width="4.4" fill="none"/>'
+      +'<circle cx="11" cy="-3" r="2.2" fill="#171321"/><path d="M8 4 q4 3 8 0" stroke="#171321" stroke-width="2" fill="none" stroke-linecap="round"/></g>':"";
+  var foreground='<g class="g-layer" data-depth="-7">'
+    +'<path d="M0 362 Q180 348 360 360 T720 356 V384 H0z" fill="'+pal.grass2+'"/>'
+    +tuft(52,376,1.25)+tuft(196,378,1.05)+tuft(352,376,1.2)+tuft(512,378,1.0)+tuft(688,376,1.2)
+    +'<circle cx="112" cy="372" r="4" fill="#ff8fab" stroke="#171321" stroke-width="1.4"/><circle cx="428" cy="370" r="4" fill="#ffe45e" stroke="#171321" stroke-width="1.4"/><circle cx="606" cy="374" r="4" fill="#c084fc" stroke="#171321" stroke-width="1.4"/>'
+    +'</g>';
+  var phaseName=lang==="es"?{dawn:"amanecer",day:"día",golden:"hora dorada",dusk:"atardecer",night:"noche"}[phase]
+    :{dawn:"dawn",day:"daytime",golden:"golden hour",dusk:"dusk",night:"night"}[phase];
+  var seasonName=lang==="es"?{spring:"primavera",summer:"verano",autumn:"otoño",winter:"invierno"}[season]
+    :season;
   var label=lang==="es"
-    ?"Jardín animado de los últimos 14 días: cada planta crece de semilla a brote a flor con la práctica; Nori riega el jardín"+(wilt>=2?" y las plantas están marchitas porque se perdió la racha":"")
-    :"Animated garden of the last 14 days: each plant grows from seed to sprout to bloom with practice; Nori waters the garden"+(wilt>=2?" and the plants are wilted because the streak lapsed":"");
-  return '<div class="garden-scene'+(compact?" compact":"")+'"><svg viewBox="0 0 720 368" role="img" aria-label="'+label+'">'
+    ?"Jardín animado de los últimos 14 días ("+phaseName+", "+seasonName+"): cada planta crece de semilla a brote a flor con la práctica; toca una planta para ver su día y toca a Nori para saludarla"
+      +(wilt>=2?"; las plantas están marchitas porque se perdió la racha":"")
+    :"Animated garden of the last 14 days ("+phaseName+", "+seasonName+"): each plant grows from seed to sprout to bloom with practice; tap a plant to see its day, tap Nori to say hi"
+      +(wilt>=2?"; the plants are wilted because the streak lapsed":"");
+  var noriTip=lang==="es"?"¡Hola! Soy Nori":"Hi! I'm Nori";
+  var noriSub=lang==="es"?(wilt===0?"tu jardín está floreciendo":wilt===1?"un poco de agua, por favor":"practica y revivo el jardín")
+    :(wilt===0?"your garden is blooming":wilt===1?"a little water, please":"practise and I'll revive it");
+  return '<div class="garden-scene'+(compact?" compact":"")+'" data-nori-tip="'+noriTip+'" data-nori-sub="'+noriSub+'">'
+    +'<svg viewBox="0 0 720 384" role="img" aria-label="'+label+'">'
     +'<defs><linearGradient id="'+uid+'sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.sky1+'"/><stop offset="1" stop-color="'+pal.sky2+'"/></linearGradient>'
     +'<linearGradient id="'+uid+'grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.grass1+'"/><stop offset="1" stop-color="'+pal.grass2+'"/></linearGradient>'
+    +'<linearGradient id="'+uid+'soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.soil+'"/><stop offset="1" stop-color="'+pal.soilD+'"/></linearGradient>'
+    +'<linearGradient id="'+uid+'wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98d54"/><stop offset="1" stop-color="#9a6535"/></linearGradient>'
+    +'<radialGradient id="'+uid+'glow"><stop offset="0" stop-color="'+pal.sun+'" stop-opacity=".85"/><stop offset="1" stop-color="'+pal.sun+'" stop-opacity="0"/></radialGradient>'
+    +'<radialGradient id="'+uid+'vig" cx=".5" cy=".42" r=".78"><stop offset=".62" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#171321" stop-opacity=".2"/></radialGradient>'
     +'<linearGradient id="'+uid+'nori" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+nc[0]+'"/><stop offset="1" stop-color="'+nc[1]+'"/></linearGradient></defs>'
-    +'<rect width="720" height="368" fill="url(#'+uid+'sky)"/>'
-    +'<g class="g-sunrays" opacity="'+(wilt>=2?0.45:0.95)+'">'+rays+'</g>'
-    +'<circle cx="82" cy="66" r="34" fill="'+pal.sun+'" stroke="#171321" stroke-width="3.5"/>'
-    +'<circle cx="70" cy="60" r="4" fill="#171321"/><circle cx="94" cy="60" r="4" fill="#171321"/><path d="M68 74 q14 '+(wilt>=2?-6:10)+' 28 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
-    +'<g class="g-cloud" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3"><ellipse cx="238" cy="58" rx="52" ry="24"/><ellipse cx="276" cy="46" rx="38" ry="22"/><ellipse cx="202" cy="48" rx="32" ry="19"/></g>'
-    +'<g class="g-cloud g-cloud2" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" opacity=".92"><ellipse cx="520" cy="44" rx="46" ry="21"/><ellipse cx="554" cy="34" rx="32" ry="18"/><ellipse cx="488" cy="36" rx="27" ry="16"/></g>'
-    +(wilt<2?'<path d="M372 84 q8-9 16 0 q8-9 16 0 M430 104 q7-8 14 0 q7-8 14 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>':"")
-    +'<path d="M0 196 Q150 138 330 182 T720 176 V368 H0z" fill="'+pal.hill+'"/>'
-    +fence
-    +'<path d="M0 226 Q360 202 720 224 V368 H0z" fill="url(#'+uid+'grass)"/>'
-    +'<path d="M24 232 L606 218 L640 348 L8 352z" fill="'+pal.soil+'" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
-    +'<path d="M34 258 Q320 240 612 250 M26 292 Q330 274 626 288 M18 328 Q330 312 634 326" stroke="'+pal.soilD+'" stroke-width="7" fill="none" stroke-linecap="round" opacity=".65"/>'
-    +plots+nori
-    +(wilt===0?'<g class="g-butterfly"><ellipse cx="430" cy="150" rx="13" ry="8" fill="#c084fc" stroke="#171321" stroke-width="2" transform="rotate(-28 430 150)"/><ellipse cx="456" cy="150" rx="13" ry="8" fill="#f9a8d4" stroke="#171321" stroke-width="2" transform="rotate(28 456 150)"/><rect x="440" y="140" width="6" height="22" rx="3" fill="#171321"/></g>':"")
+    +'<rect width="720" height="384" fill="url(#'+uid+'sky)"/>'
+    +stars+celestial
+    +'<g class="g-cloud"><path d="M186 72 a24 20 0 0 1 6-39 a34 27 0 0 1 58-12 a30 24 0 0 1 44 16 a22 19 0 0 1-8 35z" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/><ellipse cx="240" cy="66" rx="42" ry="9" fill="#171321" opacity=".08"/></g>'
+    +'<g class="g-cloud g-cloud2" opacity=".94"><path d="M466 58 a21 17 0 0 1 5-33 a30 23 0 0 1 50-10 a26 20 0 0 1 38 14 a19 16 0 0 1-7 29z" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" stroke-linejoin="round"/></g>'
+    +(wilt<2&&phase!=="night"?'<path d="M372 84 q8-9 16 0 q8-9 16 0 M430 104 q7-8 14 0 q7-8 14 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>':"")
+    +mountains
+    +'<path d="M0 196 Q150 138 330 182 T720 176 V384 H0z" fill="'+pal.hill+'"/>'
+    +trees+fence
+    +'<path d="M0 226 Q360 202 720 224 V384 H0z" fill="url(#'+uid+'grass)"/>'
+    +'<path d="M12 222 L618 208 L654 360 L0 364z" fill="url(#'+uid+'wood)" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+    +'<path d="M30 236 L600 224 L632 348 L16 352z" fill="url(#'+uid+'soil)" stroke="#171321" stroke-width="2.6" stroke-linejoin="round"/>'
+    +'<path d="M30 236 L600 224 L602 232 L32 244z" fill="#ffffff" opacity=".14"/>'
+    +'<path d="M22 252 L620 240 M14 300 L640 290 M8 340 L646 334" stroke="#7a4a24" stroke-width="3" fill="none" opacity=".55"/>'
+    +'<path d="M36 260 Q320 242 610 252 M28 294 Q330 276 624 290 M20 328 Q330 314 632 326" stroke="'+pal.soilD+'" stroke-width="7" fill="none" stroke-linecap="round" opacity=".6"/>'
+    +(season==="winter"?'<path d="M28 234 L602 222 L606 232 L32 244z" fill="#ffffff" opacity=".75"/>':"")
+    +'<path d="M34 246 L604 234 L612 282 L28 292z" fill="#ffffff" opacity=".07"/><path d="M26 306 L622 296 L632 346 L18 350z" fill="#ffffff" opacity=".05"/>'
+    +texture+plots+tufts+mushrooms+path+nori+bee+fireflies+falls
+    +(wilt===0?'<g class="g-butterfly"><g class="g-wing"><ellipse cx="398" cy="158" rx="13" ry="8" fill="#c084fc" stroke="#171321" stroke-width="2" transform="rotate(-28 398 158)"/></g><g class="g-wing-r"><ellipse cx="424" cy="158" rx="13" ry="8" fill="#f9a8d4" stroke="#171321" stroke-width="2" transform="rotate(28 424 158)"/></g><rect x="408" y="148" width="6" height="22" rx="3" fill="#171321"/></g>':"")
+    +foreground+sign
+    +'<rect width="720" height="384" fill="'+light.overlay+'" pointer-events="none"/>'
+    +'<rect width="720" height="384" fill="url(#'+uid+'vig)" pointer-events="none"/>'
+    +'<g class="g-fx"></g>'
+    +'<g class="g-tip" opacity="0" transform="translate(360 80)"><rect x="-92" y="-30" width="184" height="52" rx="16" fill="#ffffff" stroke="#171321" stroke-width="3"/>'
+    +'<path d="M-9 20 L0 34 L9 20z" fill="#ffffff" stroke="#171321" stroke-width="3" stroke-linejoin="round"/>'
+    +'<text class="g-tip-t" x="0" y="-8" text-anchor="middle" font-size="16.5" font-weight="900" fill="#171321"></text>'
+    +'<text class="g-tip-s" x="0" y="13" text-anchor="middle" font-size="13.5" font-weight="700" fill="#5b2ee5"></text></g>'
     +'</svg></div>'}
 
 function gardenHtml(compact){
@@ -561,7 +839,7 @@ function gardenHtml(compact){
  <p>${wilt===0?"Nori ha regado tu jardín: está fresco y floreciendo.":wilt===1?"Tus plantas tienen un poco de sed y empiezan a inclinarse: una práctica hoy mantiene tu racha y las anima.":"Tus plantas se han inclinado y se han puesto marrones mientras no estabas; sin problema: una práctica las riega, las revive y empieza una racha nueva. Tu progreso total nunca se reinicia."}</p>
  ${scene}
  <p><strong>${total}</strong> prácticas · <strong>${activeDays}</strong> días de crecimiento · <strong>${Object.keys(kinds).length}</strong> tipos de práctica${species.length?" · desbloqueado: "+species.map(x=>x[1]).join(" "):""}${next?` · próxima especie ${next[1]} con ${next[0]} prácticas en total (sin fecha límite)`:""}</p>
- ${compact?"":`<p class="small garden-legend">Últimos 14 días, una parcela por día: con una práctica brota una semilla, con dos crece un tallo con hojas y un capullo, y con tres o más florece. La tierra seca y agrietada es un día perdido; la semilla de hoy te está esperando.</p>`}
+ ${compact?"":`<p class="small garden-legend">Últimos 14 días, una parcela por día: con una práctica brota una semilla, con dos crece un tallo con hojas y un capullo, y con tres o más florece. La tierra seca y agrietada es un día perdido; la semilla de hoy te está esperando. Toca una planta para ver su día y toca a Nori para saludarla: el cielo sigue tu hora del día y los árboles cambian con la estación.</p>`}
  </div>`}
 
 /* ---------- views ---------- */
