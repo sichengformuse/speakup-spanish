@@ -47,14 +47,34 @@ label.tog input{width:auto;transform:scale(1.5)}
 .choice.sel{outline:3px solid #ea580c}
 
 
-/* Sound Garden — day streak, flowers wilt gently on missed days, recover on practice */
-.garden-bed.wilt-1{filter:saturate(.75)} .garden-bed.wilt-2{filter:saturate(.45) sepia(.25)} .garden-bed.wilt-3{filter:saturate(.2) sepia(.5)}
-.garden-streak{font-size:20px;font-weight:900} .garden-day.missed{background:#f3e8d8;opacity:.85}
-.garden-bed{font-size:26px;line-height:1.5;letter-spacing:2px;word-break:break-all;background:linear-gradient(180deg,#dff7e3,#fff6e9);border:2.5px solid #171321;border-radius:16px;padding:10px 14px;box-shadow:3px 3px 0 #171321}
-.garden-strip{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
-.garden-day{flex:1;min-width:38px;text-align:center;background:#fff;border:2px solid #171321;border-radius:12px;padding:6px 2px;font-size:20px}
-.garden-day small{display:block;font-size:10px;font-weight:800;color:#5d5570}
-.garden-day.rest{opacity:.75;background:#efe9ff}
+/* Sound Garden — an actual animated garden scene (SVG), not an emoji strip.
+   Sky/sun/clouds, fenced beds in two soil rows for the last 14 days,
+   plants grow seed -> sprout -> bloom with practice, Nori waters them,
+   and missed streak days make them droop and turn brown until practice
+   revives the garden. */
+.garden-streak{font-size:20px;font-weight:900}
+.garden-scene{max-width:880px;margin:12px auto;border:3px solid #171321;border-radius:22px;overflow:hidden;box-shadow:5px 5px 0 #171321;background:#bfe9ff;line-height:0}
+.garden-scene.compact{max-width:780px}
+.garden-scene svg{display:block;width:100%;height:auto}
+.garden-legend{text-align:center}
+.g-cloud{animation:gCloud 10s ease-in-out infinite alternate}
+.g-cloud2{animation-duration:15s;animation-delay:-5s}
+@keyframes gCloud{from{transform:translateX(-10px)}to{transform:translateX(20px)}}
+.g-sunrays{transform-origin:82px 66px;animation:gSpin 42s linear infinite}
+@keyframes gSpin{to{transform:rotate(360deg)}}
+.g-plant{transform-box:fill-box;transform-origin:50% 100%;animation:gSway 3.8s ease-in-out infinite alternate}
+@keyframes gSway{from{transform:rotate(-1.7deg)}to{transform:rotate(1.9deg)}}
+.g-nori{transform-box:fill-box;transform-origin:50% 100%;animation:gNoriBob 2.6s ease-in-out infinite}
+@keyframes gNoriBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+.g-can{transform-box:fill-box;transform-origin:85% 20%;animation:gCanTilt 2.6s ease-in-out infinite}
+@keyframes gCanTilt{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-7deg)}}
+.g-drop{animation:gDrop 1.15s ease-in infinite;opacity:0}
+@keyframes gDrop{0%{transform:translate(0,0);opacity:0}25%{opacity:1}100%{transform:translate(-20px,36px);opacity:0}}
+.g-butterfly{animation:gFlutter 7s ease-in-out infinite alternate}
+@keyframes gFlutter{from{transform:translate(0,0) rotate(-5deg)}50%{transform:translate(26px,-18px) rotate(6deg)}to{transform:translate(52px,2px) rotate(-4deg)}}
+.g-sparkle{animation:gSparkle 1.8s ease-in-out infinite alternate}
+@keyframes gSparkle{from{opacity:.25}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.g-cloud,.g-sunrays,.g-plant,.g-nori,.g-can,.g-drop,.g-butterfly,.g-sparkle{animation:none}.g-drop{opacity:.85}}
 /* Sonoro ES vibrant bold (matches Sonoro EN direction: light, bold colour, big type) */
 :root{color-scheme:light;--red:#d62828;--orange:#f4600c;--yellow:#ffb703;--teal:#0b7285;--ink:#17202a;--cream:#fff8ec}
 body{background:linear-gradient(180deg,#fff3d6,#fff8ec 240px,#fffdf7);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -293,35 +313,171 @@ function saveAttempt(kind,title,score){const p=profile();p.attempts.push({d:Date
 const GARDEN_FLOWERS={"lectura":"🌻","escena":"🌷","práctica":"🌼","sección":"🌸"};
 const GARDEN_SPECIES=[[1,"🌱 Primer brote"],[5,"🌼 Margaritas"],[10,"🌻 Girasoles"],
  [25,"🌷 Tulipanes"],[50,"🪻 Lavanda"],[100,"🌳 El árbol grande"]];
+
+/* Actual garden scene: 14 day-plots in two soil rows under a sky.
+   Stage by practices that day: 1 = seed sprouting, 2 = leafy sprout
+   with a bud, 3+ = bloom (flower type follows the practice kind).
+   Missed days are cracked dry soil; a lapsed streak (wilt>=2) makes
+   every plant droop and brown, and practising revives it (wilt 0). */
+function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
+  var uid="gs"+Math.random().toString(36).slice(2,8);
+  var pal=[
+    {sky1:"#8fd8ff",sky2:"#e8fbff",sun:"#ffd93b",cloud:"#ffffff",hill:"#8fd694",grass1:"#69c24f",grass2:"#3e9b3a",soil:"#8a5a33",soilD:"#6f4525",stem:"#2e9e44",leaf:"#37b24d",leaf2:"#69db7c"},
+    {sky1:"#a5d8e8",sky2:"#fdf6d8",sun:"#ffd93b",cloud:"#ffffff",hill:"#93c98a",grass1:"#74b957",grass2:"#4c9a45",soil:"#96653a",soilD:"#7a4f2a",stem:"#4c9a45",leaf:"#5aa653",leaf2:"#8fce6e"},
+    {sky1:"#b8c4cc",sky2:"#e8e2d4",sun:"#e8d9a0",cloud:"#cfd6da",hill:"#9aa578",grass1:"#8a9a58",grass2:"#6b7a45",soil:"#9a7a52",soilD:"#7d5f3d",stem:"#7a7a3d",leaf:"#8a8a4a",leaf2:"#a89a5a"},
+    {sky1:"#a8b2ba",sky2:"#ddd6c8",sun:"#d9c98f",cloud:"#bcc4ca",hill:"#8f9474",grass1:"#7d8a52",grass2:"#5f6b40",soil:"#a08059",soilD:"#85663f",stem:"#6e6136",leaf:"#7d6f3d",leaf2:"#99854f"}
+  ][wilt]||null;
+  var flowerCols={passage:["#ffb703","#7a4a12"],lectura:["#ffb703","#7a4a12"],
+    scene:["#ff4d8d","#ffd166"],escena:["#ff4d8d","#ffd166"],
+    drill:["#ffffff","#ffb703"],"práctica":["#ffffff","#ffb703"],practica:["#ffffff","#ffb703"],
+    section:["#ff8fab","#fff0f3"],"sección":["#ff8fab","#fff0f3"],seccion:["#ff8fab","#fff0f3"],
+    diagnostic:["#9775fa","#5f3dc4"]};
+  var cycle=[["#ffb703","#7a4a12"],["#ff4d8d","#ffd166"],["#ffffff","#ffb703"],["#ff8fab","#fff0f3"],["#9775fa","#5f3dc4"],["#4dabf7","#fff3bf"]];
+  function r1(n){return Math.round(n*10)/10}
+  function petalRing(cx,cy,rad,petal,center,count,pr){
+    var s="";
+    for(var i=0;i<count;i++){var a=i/count*Math.PI*2;
+      s+='<ellipse cx="'+r1(cx+Math.cos(a)*rad)+'" cy="'+r1(cy+Math.sin(a)*rad)+'" rx="'+pr+'" ry="'+r1(pr*0.62)+'" fill="'+petal+'" stroke="#171321" stroke-width="1.6" transform="rotate('+r1(a*180/Math.PI)+' '+r1(cx+Math.cos(a)*rad)+' '+r1(cy+Math.sin(a)*rad)+')"/>'}
+    return s+'<circle cx="'+cx+'" cy="'+cy+'" r="'+r1(pr*0.95)+'" fill="'+center+'" stroke="#171321" stroke-width="1.8"/>'}
+  function flowerHead(kind,cx,cy,cols,dried){
+    var petal=dried?"#b08954":cols[0],center=dried?"#7d5f3d":cols[1];
+    if(kind==="scene"||kind==="escena") /* tulip */
+      return '<path d="M'+(cx-13)+' '+(cy-16)+' q3 22 13 24 q10-2 13-24 l-8 7 q-5-10-5-10 q0 0-5 10z" fill="'+petal+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>';
+    if(kind==="diagnostic") /* lavender spikes */
+      return '<path d="M'+cx+' '+(cy+10)+' q-2-22 0-34" stroke="'+pal.stem+'" stroke-width="3" fill="none"/>'
+        +[-24,-15,-6].map(function(dy){return '<ellipse cx="'+(cx-5)+'" cy="'+(cy+dy)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/><ellipse cx="'+(cx+5)+'" cy="'+(cy+dy-4)+'" rx="6" ry="8" fill="'+petal+'" stroke="#171321" stroke-width="1.4"/>'}).join("");
+    if(kind==="drill"||kind==="práctica"||kind==="practica") return petalRing(cx,cy,11,petal,center,9,8);
+    if(kind==="section"||kind==="sección"||kind==="seccion") return petalRing(cx,cy,10,petal,center,5,10);
+    return petalRing(cx,cy,13,petal,center,11,9); /* sunflower */
+  }
+  function plant(day,i,x,base,scale){
+    var n=day.n,droop=wilt===0?0:wilt===1?5:wilt===2?13:19;
+    if(i%2)droop=-droop;
+    var cols=flowerCols[day.kind]||cycle[i%cycle.length];
+    var dried=wilt>=2&&i%(wilt===2?3:2)===0;
+    var s='<g transform="translate('+x+' '+base+') scale('+scale+')">'
+      +'<ellipse cx="0" cy="2" rx="30" ry="8" fill="'+pal.soilD+'"/>'
+      +'<ellipse cx="0" cy="0" rx="26" ry="7" fill="'+pal.soil+'"/>';
+    if(n===0){
+      if(day.today&&total>0||total===0){ /* seed waiting to be planted today */
+        s+='<ellipse cx="0" cy="-3" rx="7" ry="5" fill="#d9b380" stroke="#171321" stroke-width="1.8"/>'
+          +'<path d="M0-6 q1-10 8-13 M0-6 q-1-9-7-11" stroke="'+pal.leaf+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 5"/>';
+      }else{ /* missed day: cracked dry soil, dead twig */
+        s+='<path d="M-18 0 l10-3 8 4 12-4 M-8 3 l7-5 9 3" stroke="#5f4630" stroke-width="2" fill="none" stroke-linecap="round"/>'
+          +'<path d="M0 0 q2-16 10-22 M4-12 q8-2 12 3" stroke="#7d5f3d" stroke-width="3.5" fill="none" stroke-linecap="round"/>'
+          +'<ellipse cx="15" cy="-8" rx="7" ry="3.5" fill="#a67c52" transform="rotate(38 15 -8)"/>';
+      }
+    }else{
+      var h=n===1?30:n===2?50:64;
+      s+='<g class="g-plant" style="animation-delay:'+(-(i%7)*0.55)+'s">'
+        +'<g transform="rotate('+droop+' 0 0)">'
+        +'<path d="M0 0 q'+(droop*0.35)+' '+(-h*0.55)+' '+(droop*0.8)+' '+(-h)+'" stroke="'+pal.stem+'" stroke-width="5" fill="none" stroke-linecap="round"/>'
+        +'<path d="M0 '+(-h*0.38)+' q-20-4-24-20 q18-2 24 12z" fill="'+pal.leaf+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>'
+        +'<path d="M1 '+(-h*0.58)+' q20-6 22-22 q-18 0-23 14z" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>';
+      if(n===1)
+        s+='<ellipse cx="-6" cy="-2" rx="7" ry="5" fill="#d9b380" stroke="#171321" stroke-width="1.8" transform="rotate(-24 -6 -2)"/>'
+          +'<circle cx="'+r1(droop*0.8)+'" cy="'+(-h-3)+'" r="6" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8"/>';
+      else if(n===2)
+        s+='<path d="M'+r1(droop*0.8-9)+' '+(-h-6)+' q2-16 9-19 q7 3 9 19 q-9 7-18 0z" fill="'+(dried?"#b08954":cols[0])+'" stroke="#171321" stroke-width="2" stroke-linejoin="round"/>';
+      else
+        s+=flowerHead(day.kind,r1(droop*0.8),-h-12,cols,dried);
+      s+='</g></g>';
+      if(dried)s+='<ellipse cx="-14" cy="4" rx="8" ry="3.5" fill="#b08954" transform="rotate(-18 -14 4)"/><ellipse cx="13" cy="5" rx="7" ry="3" fill="#a67c52" transform="rotate(14 13 5)"/>';
+    }
+    s+='<text x="0" y="24" text-anchor="middle" font-size="13" font-weight="800" fill="#fff8ec" stroke="#171321" stroke-width="3" paint-order="stroke">'+day.label+'</text>';
+    return s+'</g>'}
+  var plots="";
+  days.forEach(function(day,i){
+    var row=i<7?0:1,col=i%7;
+    var x=66+col*76+(row?16:0),base=row?318:250,scale=row?1.02:0.8;
+    plots+='<g><title>'+day.title+'</title>'+plant(day,i,x,base,scale)+'</g>'});
+  var fence="";
+  for(var fx=18;fx<=612;fx+=42)fence+='<rect x="'+fx+'" y="176" width="10" height="46" rx="4" fill="#c98d54" stroke="#171321" stroke-width="2"/>';
+  fence+='<rect x="10" y="188" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/><rect x="10" y="206" width="614" height="9" rx="4" fill="#e0aa6e" stroke="#171321" stroke-width="2"/>';
+  var rays="";
+  for(var ri=0;ri<12;ri++){var ra=ri/12*Math.PI*2;
+    rays+='<line x1="'+r1(82+Math.cos(ra)*40)+'" y1="'+r1(66+Math.sin(ra)*40)+'" x2="'+r1(82+Math.cos(ra)*54)+'" y2="'+r1(66+Math.sin(ra)*54)+'" stroke="'+pal.sun+'" stroke-width="6" stroke-linecap="round"/>'}
+  var nc=noriCols&&noriCols[0]?noriCols:["#ff8a5c","#ff4d6d"];
+  var watering=wilt<=1;
+  var drops="";
+  if(watering){var nd=wilt===0?7:3;
+    for(var di=0;di<nd;di++)
+      drops+='<path class="g-drop" style="animation-delay:'+(di*0.16)+'s" d="M'+(514+di*7)+' '+(300+(di%3)*5)+' q5 9 0 13 q-5-4 0-13" fill="#38bdf8" stroke="#0369a1" stroke-width="1.2"/>'}
+  var mouth=wilt>=2?'<path d="M646 282 q10-8 20 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    :wilt===1?'<ellipse cx="656" cy="284" rx="6" ry="7" fill="#7f1d2d" stroke="#171321" stroke-width="3"/>'
+    :'<path d="M642 278 q14 14 28 0 q-3 14-14 15 q-11-1-14-15z" fill="#7f1d2d" stroke="#171321" stroke-width="3.5"/>';
+  var nori='<g class="g-nori">'
+    +'<ellipse cx="656" cy="338" rx="42" ry="9" fill="rgba(23,19,33,.22)"/>'
+    +'<path d="M656 214 q46 0 50 44 q3 42-28 54 l12 8 q-20 6-34-2 q-42 6-50-36 q-6-50 26-64 q8-4 24-4z" fill="url(#'+uid+'nori)" stroke="#171321" stroke-width="4.5" stroke-linejoin="round"/>'
+    +'<ellipse cx="626" cy="272" rx="10" ry="6.5" fill="#ff8fab" opacity=".9"/><ellipse cx="686" cy="272" rx="10" ry="6.5" fill="#ff8fab" opacity=".9"/>'
+    +'<circle cx="638" cy="256" r="9" fill="#fff"/><circle cx="674" cy="256" r="9" fill="#fff"/>'
+    +'<circle cx="640" cy="258" r="4.8" fill="#171321"/><circle cx="676" cy="258" r="4.8" fill="#171321"/>'
+    +mouth
+    +'<path d="M612 254a48 48 0 0 1 88 0" fill="none" stroke="#5b2ee5" stroke-width="10"/>'
+    +'<rect x="600" y="246" width="20" height="34" rx="10" fill="#5b2ee5" stroke="#171321" stroke-width="3.5"/>'
+    +'<rect x="692" y="246" width="20" height="34" rx="10" fill="#5b2ee5" stroke="#171321" stroke-width="3.5"/>'
+    +'<path d="M618 296 q-22 8-34 22" stroke="#171321" stroke-width="9" fill="none" stroke-linecap="round"/>'
+    +'</g>'
+    +'<g class="'+(watering?"g-can":"")+'" transform="translate(548 282) rotate('+(watering?-16:8)+')">'
+    +'<path d="M8 14 h44 l-6 38 h-32z" fill="#118ab2" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+    +'<path d="M10 22 L-26 4 l-4 12 L8 36z" fill="#0b7285" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+    +'<ellipse cx="-29" cy="10" rx="8" ry="6" fill="#ffd166" stroke="#171321" stroke-width="3" transform="rotate(-24 -29 10)"/>'
+    +'<path d="M50 18 q20 4 14 24" fill="none" stroke="#171321" stroke-width="5" stroke-linecap="round"/>'
+    +'<path d="M14 14 q16-14 32 0" fill="none" stroke="#171321" stroke-width="5" stroke-linecap="round"/></g>'
+    +drops
+    +(wilt===0?'<ellipse cx="566" cy="336" rx="34" ry="7" fill="#7dd3fc" opacity=".55"/><path class="g-sparkle" d="M520 250 l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#ffe45e" stroke="#171321" stroke-width="1.5"/>':"");
+  var label=lang==="es"
+    ?"Jardín animado de los últimos 14 días: cada planta crece de semilla a brote a flor con la práctica; Nori riega el jardín"+(wilt>=2?" y las plantas están marchitas porque se perdió la racha":"")
+    :"Animated garden of the last 14 days: each plant grows from seed to sprout to bloom with practice; Nori waters the garden"+(wilt>=2?" and the plants are wilted because the streak lapsed":"");
+  return '<div class="garden-scene'+(compact?" compact":"")+'"><svg viewBox="0 0 720 368" role="img" aria-label="'+label+'">'
+    +'<defs><linearGradient id="'+uid+'sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.sky1+'"/><stop offset="1" stop-color="'+pal.sky2+'"/></linearGradient>'
+    +'<linearGradient id="'+uid+'grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+pal.grass1+'"/><stop offset="1" stop-color="'+pal.grass2+'"/></linearGradient>'
+    +'<linearGradient id="'+uid+'nori" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+nc[0]+'"/><stop offset="1" stop-color="'+nc[1]+'"/></linearGradient></defs>'
+    +'<rect width="720" height="368" fill="url(#'+uid+'sky)"/>'
+    +'<g class="g-sunrays" opacity="'+(wilt>=2?0.45:0.95)+'">'+rays+'</g>'
+    +'<circle cx="82" cy="66" r="34" fill="'+pal.sun+'" stroke="#171321" stroke-width="3.5"/>'
+    +'<circle cx="70" cy="60" r="4" fill="#171321"/><circle cx="94" cy="60" r="4" fill="#171321"/><path d="M68 74 q14 '+(wilt>=2?-6:10)+' 28 0" stroke="#171321" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    +'<g class="g-cloud" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3"><ellipse cx="238" cy="58" rx="52" ry="24"/><ellipse cx="276" cy="46" rx="38" ry="22"/><ellipse cx="202" cy="48" rx="32" ry="19"/></g>'
+    +'<g class="g-cloud g-cloud2" fill="'+pal.cloud+'" stroke="#171321" stroke-width="3" opacity=".92"><ellipse cx="520" cy="44" rx="46" ry="21"/><ellipse cx="554" cy="34" rx="32" ry="18"/><ellipse cx="488" cy="36" rx="27" ry="16"/></g>'
+    +(wilt<2?'<path d="M372 84 q8-9 16 0 q8-9 16 0 M430 104 q7-8 14 0 q7-8 14 0" stroke="#171321" stroke-width="3.5" fill="none" stroke-linecap="round"/>':"")
+    +'<path d="M0 196 Q150 138 330 182 T720 176 V368 H0z" fill="'+pal.hill+'"/>'
+    +fence
+    +'<path d="M0 226 Q360 202 720 224 V368 H0z" fill="url(#'+uid+'grass)"/>'
+    +'<path d="M24 232 L606 218 L640 348 L8 352z" fill="'+pal.soil+'" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
+    +'<path d="M34 258 Q320 240 612 250 M26 292 Q330 274 626 288 M18 328 Q330 312 634 326" stroke="'+pal.soilD+'" stroke-width="7" fill="none" stroke-linecap="round" opacity=".65"/>'
+    +plots+nori
+    +(wilt===0?'<g class="g-butterfly"><ellipse cx="430" cy="150" rx="13" ry="8" fill="#c084fc" stroke="#171321" stroke-width="2" transform="rotate(-28 430 150)"/><ellipse cx="456" cy="150" rx="13" ry="8" fill="#f9a8d4" stroke="#171321" stroke-width="2" transform="rotate(28 456 150)"/><rect x="440" y="140" width="6" height="22" rx="3" fill="#171321"/></g>':"")
+    +'</svg></div>'}
+
 function gardenHtml(compact){
- const a=profile().attempts||[],byDay={},kinds={};
+ const a=profile().attempts||[],byDay={},kinds={},kindByDay={};
  a.forEach(x=>{const d=new Date(x.d);if(isNaN(d))return;
   const k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
-  byDay[k]=(byDay[k]||0)+1;kinds[x.kind||"lectura"]=1});
+  byDay[k]=(byDay[k]||0)+1;kinds[x.kind||"lectura"]=1;kindByDay[k]=x.kind||"lectura"});
  const total=a.length,activeDays=Object.keys(byDay).length;
  const species=GARDEN_SPECIES.filter(x=>total>=x[0]);
  const next=GARDEN_SPECIES.filter(x=>total<x[0])[0];
  const dayMs=86400000,today0=new Date();today0.setHours(0,0,0,0);
- const days=Object.keys(byDay).map(k=>{const q=k.split("-");return new Date(+q[0],+q[1]-1,+q[2]).getTime()}).sort((x,y)=>x-y);
- let best=0,run=0,prev=null;days.forEach(t=>{run=(prev!==null&&t-prev===dayMs)?run+1:1;if(run>best)best=run;prev=t});
- const last=days.length?days[days.length-1]:null;
+ const daysTs=Object.keys(byDay).map(k=>{const q=k.split("-");return new Date(+q[0],+q[1]-1,+q[2]).getTime()}).sort((x,y)=>x-y);
+ let best=0,run=0,prev=null;daysTs.forEach(t=>{run=(prev!==null&&t-prev===dayMs)?run+1:1;if(run>best)best=run;prev=t});
+ const last=daysTs.length?daysTs[daysTs.length-1]:null;
  const gap=last===null?null:Math.round((today0.getTime()-last)/dayMs);
- let streak=0;if(gap!==null&&gap<=1){streak=1;for(let i=days.length-1;i>0;i--){if(days[i]-days[i-1]===dayMs)streak++;else break}}
+ let streak=0;if(gap!==null&&gap<=1){streak=1;for(let i=daysTs.length-1;i>0;i--){if(daysTs[i]-daysTs[i-1]===dayMs)streak++;else break}}
  const wilt=gap===null?0:gap<=0?0:gap===1?1:gap===2?2:3;
- let flowerArr=a.slice(-48).map(x=>GARDEN_FLOWERS[x.kind]||"🌸");
- if(wilt>=2)flowerArr=flowerArr.map((f,i)=>i%(wilt===2?3:2)===0?"🥀":f);
- const flowers=flowerArr.join("");
- let strip="";const today=new Date();
+ const days=[],today=new Date();
  for(let i=13;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth(),today.getDate()-i);
   const k=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(),n=byDay[k]||0;
-  const missed=n===0&&i>0&&total>0;
-  strip+=`<div class="garden-day${n?"":missed?" missed":" rest"}" title="${d.toDateString()}">${n===0?(missed?"🥀":"🌙"):n===1?"🌱":n===2?"🌿":"🌻"}<small>${["Do","Lu","Ma","Mi","Ju","Vi","Sá"][d.getDay()]} ${d.getDate()}</small></div>`}
- return `<div class="card"><h3>🌻 Jardín de Sonidos</h3>
+  days.push({n:n,today:i===0,missed:n===0&&i>0&&total>0,kind:kindByDay[k]||null,
+   label:["Do","Lu","Ma","Mi","Ju","Vi","Sá"][d.getDay()]+" "+d.getDate(),
+   title:d.toDateString()+": "+(n?n+" práctica"+(n===1?"":"s"):i===0?"hoy, todavía no":"día perdido")})}
+ const noriCols={sunset:["#ff8a5c","#ff4d6d"],mint:["#5eead4","#14b8a6"],grape:["#c084fc","#7c3aed"],ocean:["#67e8f9","#2563eb"],berry:["#f9a8d4","#db2777"]};
+ const scene=gardenSceneHtml(days,wilt,total,compact,"es",noriCols[(profile().settings.nori||{}).color]||noriCols.sunset);
+ return `<div class="card"><h3>Jardín de Sonidos</h3>
  <p class="garden-streak">🔥 Racha de ${streak} día${streak===1?"":"s"}${best>streak?` · mejor ${best}`:""}${gap===0?" · hecho hoy ✓":streak?" · practica hoy para mantenerla":""}</p>
- <p>${wilt===0?"Tu jardín está fresco y floreciendo. 🌻":wilt===1?"Tus flores tienen un poco de sed: una práctica hoy mantiene tu racha y las anima. 💧":"Tus flores se han marchitado un poco mientras no estabas 🥀, sin problema: una práctica las revive y empieza una racha nueva. Tu progreso total nunca se reinicia."}</p>
- <div class="garden-bed wilt-${wilt}">${flowers||"🌱"}</div>
+ <p>${wilt===0?"Nori ha regado tu jardín: está fresco y floreciendo.":wilt===1?"Tus plantas tienen un poco de sed y empiezan a inclinarse: una práctica hoy mantiene tu racha y las anima.":"Tus plantas se han inclinado y se han puesto marrones mientras no estabas; sin problema: una práctica las riega, las revive y empieza una racha nueva. Tu progreso total nunca se reinicia."}</p>
+ ${scene}
  <p><strong>${total}</strong> prácticas · <strong>${activeDays}</strong> días de crecimiento · <strong>${Object.keys(kinds).length}</strong> tipos de práctica${species.length?" · desbloqueado: "+species.map(x=>x[1]).join(" "):""}${next?` · próxima especie ${next[1]} con ${next[0]} prácticas en total (sin fecha límite)`:""}</p>
- ${compact?"":`<div class="garden-strip">${strip}</div><p class="small">Últimos 14 días: 🌱 una práctica · 🌿 dos · 🌻 tres o más · 🥀 día perdido · 🌙 hoy, todavía no.</p>`}
+ ${compact?"":`<p class="small garden-legend">Últimos 14 días, una parcela por día: con una práctica brota una semilla, con dos crece un tallo con hojas y un capullo, y con tres o más florece. La tierra seca y agrietada es un día perdido; la semilla de hoy te está esperando.</p>`}
  </div>`}
 
 /* ---------- views ---------- */
