@@ -75,6 +75,10 @@ label.tog input{width:auto;transform:scale(1.5)}
 .g-sparkle{animation:gSparkle 1.8s ease-in-out infinite alternate}
 @keyframes gSparkle{from{opacity:.25}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.g-cloud,.g-sunrays,.g-plant,.g-nori,.g-can,.g-drop,.g-butterfly,.g-sparkle{animation:none}.g-drop{opacity:.85}}
+.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-sunrays,.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-butterfly,.garden-scene.g-live .g-sparkle{animation:none}
+.garden-scene.g-live .g-plant,.garden-scene.g-live .g-nori,.garden-scene.g-live .g-can,.garden-scene.g-live .g-drop,.garden-scene.g-live .g-cloud,.garden-scene.g-live .g-butterfly{will-change:transform}
+.garden-scene .g-can{transform-box:view-box;transform-origin:0 0}
+
 /* Sonoro ES vibrant bold (matches Sonoro EN direction: light, bold colour, big type) */
 :root{color-scheme:light;--red:#d62828;--orange:#f4600c;--yellow:#ffb703;--teal:#0b7285;--ink:#17202a;--cream:#fff8ec}
 body{background:linear-gradient(180deg,#fff3d6,#fff8ec 240px,#fffdf7);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -319,6 +323,86 @@ const GARDEN_SPECIES=[[1,"🌱 Primer brote"],[5,"🌼 Margaritas"],[10,"🌻 Gi
    with a bud, 3+ = bloom (flower type follows the practice kind).
    Missed days are cracked dry soil; a lapsed streak (wilt>=2) makes
    every plant droop and brown, and practising revives it (wilt 0). */
+
+/* Smooth garden engine: one requestAnimationFrame loop, spring physics
+   (semi-implicit Euler, sub-stepped), easing, gravity droplets.
+   Transform/opacity only -> 60fps, no layout. Pauses off-screen/hidden.
+   prefers-reduced-motion: final pose, no loop. CSS keyframes remain
+   as the no-JS fallback; .g-live disables them once JS takes over. */
+var __gardenEngine=(function(){
+  var scenes=[],raf=0,last=0,started=false;
+  var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function spring(s,target,k,c,dt){ /* s={x,v} */
+    var steps=Math.max(1,Math.ceil(dt/0.008)),h=dt/steps;
+    for(var i=0;i<steps;i++){var f=-k*(s.x-target)-c*s.v;s.v+=f*h;s.x+=s.v*h}
+    return s.x}
+  function easeOutBack(t){var c=1.70158;return 1+ (c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)}
+  function collect(root){
+    var q=function(sel){return Array.prototype.slice.call(root.querySelectorAll(sel))};
+    return {root:root,visible:true,t0:performance.now(),
+      plants:q(".g-plant").map(function(el,i){return{el:el,phase:parseFloat(el.getAttribute("data-phase")||i),
+        droop:parseFloat(el.getAttribute("data-droop")||0),
+        sway:{x:0,v:0},grow:{x:0.05,v:0},delay:i*90}}),
+      nori:q(".g-nori")[0]||null,can:q(".g-can")[0]||null,
+      canRot:q(".g-can")[0]?parseFloat(q(".g-can")[0].getAttribute("data-rot")||0):0,
+      drops:q(".g-drop").map(function(el,i){return{el:el,i:i,x:0,y:0,vx:0,vy:0,life:-i*0.16}}),
+      clouds:q(".g-cloud").map(function(el,i){return{el:el,i:i}}),
+      rays:q(".g-sunrays")[0]||null,butterfly:q(".g-butterfly")[0]||null,
+      sparkles:q(".g-sparkle")}}
+  function pose(sc,now,dt){
+    var t=(now-sc.t0)/1000;
+    sc.plants.forEach(function(p){
+      var gt=Math.min(1,Math.max(0,(now-sc.t0-p.delay)/900));
+      var grown=reduced?1:easeOutBack(gt);
+      /* wind gust target: layered sines, spring smooths it (no jitter) */
+      var wind=reduced?0:(Math.sin(t*1.4+p.phase)*1.6+Math.sin(t*0.53+p.phase*2.1)*1.1);
+      var sway=reduced?0:spring(p.sway,wind,26,7,dt);
+      p.el.style.transform="rotate("+(p.droop+sway).toFixed(3)+"deg) scale("+Math.max(0.05,grown).toFixed(4)+")"});
+    if(sc.nori){var bob=reduced?0:Math.sin(t*2.4)*3.2,tilt=reduced?0:Math.sin(t*2.4+0.6)*1.1;
+      sc.nori.style.transform="translateY("+bob.toFixed(2)+"px) rotate("+tilt.toFixed(3)+"deg)"}
+    if(sc.can){var pour=reduced?0:Math.sin(t*2.4+0.9)*4.5;
+      sc.can.style.transform="translate(548px,282px) rotate("+(sc.canRot+pour).toFixed(3)+"deg)"}
+    sc.drops.forEach(function(d){
+      if(reduced){d.el.style.opacity="0.85";return}
+      d.life+=dt;
+      if(d.life<0){d.el.style.opacity="0";return}
+      if(d.life>0.85||d.y>44){d.life=-(Math.random()*0.25);d.x=0;d.y=0;d.vx=-(14+Math.random()*16);d.vy=6}
+      d.vy+=340*dt; /* gravity px/s^2 in SVG units */
+      d.x+=d.vx*dt;d.y+=d.vy*dt;
+      d.el.style.transform="translate("+d.x.toFixed(1)+"px,"+d.y.toFixed(1)+"px)";
+      d.el.style.opacity=String(Math.max(0,Math.min(1,d.life*6,(44-d.y)/10)))});
+    sc.clouds.forEach(function(c){
+      var x=reduced?0:Math.sin(t*0.11+c.i*2.4)*16;
+      c.el.style.transform="translateX("+x.toFixed(2)+"px)"});
+    if(sc.rays&&!reduced)sc.rays.style.transform="rotate("+((t*4)%360).toFixed(2)+"deg)";
+    if(sc.butterfly&&!reduced){
+      var bx=Math.sin(t*0.7)*34,by=Math.sin(t*1.9)*10-6,br=Math.sin(t*3.1)*7;
+      sc.butterfly.style.transform="translate("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px) rotate("+br.toFixed(2)+"deg)"}
+    sc.sparkles.forEach(function(el,i){el.style.opacity=reduced?"0.9":String(0.35+0.6*Math.abs(Math.sin(t*1.8+i)))})}
+  function frame(now){
+    raf=0;
+    var dt=Math.min(0.05,Math.max(0.001,(now-last)/1000||0.016));last=now;
+    var any=false;
+    scenes=scenes.filter(function(sc){return document.contains(sc.root)});
+    scenes.forEach(function(sc){if(sc.visible&&!document.hidden){pose(sc,now,dt);any=true}});
+    if(any&&!reduced)raf=requestAnimationFrame(frame)}
+  function kick(){if(!raf&&!reduced){last=performance.now();raf=requestAnimationFrame(frame)}}
+  function scan(){
+    Array.prototype.forEach.call(document.querySelectorAll(".garden-scene:not(.g-live)"),function(root){
+      root.classList.add("g-live");
+      var sc=collect(root);scenes.push(sc);
+      if(reduced){pose(sc,performance.now()+2000,0.016);return}
+      if(window.IntersectionObserver){
+        new IntersectionObserver(function(es){es.forEach(function(e){sc.visible=e.isIntersecting;if(sc.visible)kick()})},{threshold:0.05}).observe(root)}
+      kick()})}
+  function start(){
+    if(started)return;started=true;
+    scan();
+    if(window.MutationObserver)new MutationObserver(function(){scan()}).observe(document.body,{childList:true,subtree:true});
+    document.addEventListener("visibilitychange",kick)}
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
+  return {scan:scan,spring:spring,easeOutBack:easeOutBack,reduced:reduced}})();
+
 function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
   var uid="gs"+Math.random().toString(36).slice(2,8);
   var pal=[
@@ -369,8 +453,8 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
       }
     }else{
       var h=n===1?30:n===2?50:64;
-      s+='<g class="g-plant" style="animation-delay:'+(-(i%7)*0.55)+'s">'
-        +'<g transform="rotate('+droop+' 0 0)">'
+      s+='<g class="g-plant" data-phase="'+(i*1.37)+'" data-droop="'+droop+'">'
+        +'<g>'
         +'<path d="M0 0 q'+(droop*0.35)+' '+(-h*0.55)+' '+(droop*0.8)+' '+(-h)+'" stroke="'+pal.stem+'" stroke-width="5" fill="none" stroke-linecap="round"/>'
         +'<path d="M0 '+(-h*0.38)+' q-20-4-24-20 q18-2 24 12z" fill="'+pal.leaf+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>'
         +'<path d="M1 '+(-h*0.58)+' q20-6 22-22 q-18 0-23 14z" fill="'+pal.leaf2+'" stroke="#171321" stroke-width="1.8" stroke-linejoin="round"/>';
@@ -418,7 +502,7 @@ function gardenSceneHtml(days,wilt,total,compact,lang,noriCols){
     +'<rect x="692" y="246" width="20" height="34" rx="10" fill="#5b2ee5" stroke="#171321" stroke-width="3.5"/>'
     +'<path d="M618 296 q-22 8-34 22" stroke="#171321" stroke-width="9" fill="none" stroke-linecap="round"/>'
     +'</g>'
-    +'<g class="'+(watering?"g-can":"")+'" transform="translate(548 282) rotate('+(watering?-16:8)+')">'
+    +'<g class="g-can" data-rot="'+(watering?-16:8)+'" transform="translate(548 282) rotate('+(watering?-16:8)+')">'
     +'<path d="M8 14 h44 l-6 38 h-32z" fill="#118ab2" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
     +'<path d="M10 22 L-26 4 l-4 12 L8 36z" fill="#0b7285" stroke="#171321" stroke-width="3.5" stroke-linejoin="round"/>'
     +'<ellipse cx="-29" cy="10" rx="8" ry="6" fill="#ffd166" stroke="#171321" stroke-width="3" transform="rotate(-24 -29 10)"/>'
