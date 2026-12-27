@@ -1,8 +1,8 @@
 # Sonoro ES 🇪🇸
 
-Spanish pronunciation practice for beginners (A1–A2, aiming B1), sister site to Sonoro EN.
+Spanish pronunciation practice for A1–C1 (beginner A1–A2 aiming B1, plus B2/C1), sister site to Sonoro EN.
 
-- 18 passages (A1/A2/B1) with pre-generated Kokoro Spanish neural voice (ef_dora / em_alex), sentence highlighting, English/Chinese captions toggle
+- 30 passages (A1/A2/B1/B2/C1, 6 each) with pre-generated Kokoro Spanish neural voice (ef_dora / em_alex), sentence highlighting, English/Chinese captions toggle
 - Word tap: isolated word audio + English/Chinese translation, manual add to Words (never auto-added)
 - Record whole passage or section by section; scoring via es-ES speech recognition + Spanish sound checks (ñ, ll/y, rr, j/g, c/z, silent h, b/v). No transcript = no score, nothing faked. This is recognition-based feedback, not an acoustic phoneme model like the English version.
 - Scenes: 6 everyday roleplays, drag-to-look visuals, neural NPC + learner lines, record your line
