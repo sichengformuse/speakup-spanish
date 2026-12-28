@@ -55,6 +55,12 @@ function esG2P(word,spain){
     if(c==="d"){out.push(i>0&&isV(w[i-1])&&isV(n)?"DH":"D");i++;continue}
     if(c==="y"){
       if(isV(n)){out.push("Y");i++;continue}
+      /* es-audit3: final -y after a vowel is a diphthong (hoy, rey, estoy), not a second vowel */
+      var prev=out[out.length-1];
+      if(prev==="AA"){out[out.length-1]="AY";i++;continue}
+      if(prev==="EH"){out[out.length-1]="EY";i++;continue}
+      if(prev==="OW"){out[out.length-1]="OY";i++;continue}
+      if(prev==="UW"){out[out.length-1]="W";out.push("IY");i++;continue}
       out.push("IY");i++;continue}
     if(c==="i"||c==="u"){
       /* glide before a strong vowel (diphthong onset), unless accented */
