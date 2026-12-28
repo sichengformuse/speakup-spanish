@@ -2960,7 +2960,7 @@ function zhWord(s){for(var k in ZH_WORDS)if(s.indexOf(k)>=0)return ZH_WORDS[k][E
 function helpPhrase(input){
   var s=String(input||"").trim();if(!s)return null;
   var low=s.toLowerCase(),w=zhWord(s);
-  function out(say,simple,note,unknown){return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
+  function out(say,simple,note,unknown){/* translator-guard-v1: partial phrase match leaving Chinese is UNKNOWN, never a translation */if(/[\u4e00-\u9fff]/.test(String(say||"")+" "+String(simple||"")))unknown=true;return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
   /* Chinese intentions */
   if(/[\u4e00-\u9fff]/.test(s)){
     if(/不知道怎么说|不会说/.test(s))return out(
@@ -4451,32 +4451,127 @@ var neural={worker:null,seq:0,pending:{},cache:{},inflight:{},queue:[],busy:fals
   ready:false,loading:false,audio:null,gen:0,failUntil:0,preloaded:false};
 function neuralWorker(){
   if(neural.worker)return neural.worker;
-  /* sonoro-neural-mt-v1: fp16 WebGPU / q8 WASM, adapter check,
-     silent-GPU peak check + WASM retry, priority queue. */
+  /* voice-quality-v2: WASM q8 only (fp16 WebGPU distorted on
+     Sicheng's Mac, 28 Dec), audio quality gate, priority queue. */
 var code=`import { KokoroTTS } from ${JSON.stringify("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js")};
 let loading=null,queue=[],busy=false,seq=0,device=null,dtype=null;
-async function load(forceWasm){
-  let dev="wasm";
-  if(!forceWasm){try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev="webgpu"}catch(e){}}
-  device=dev;dtype=dev==="webgpu"?"fp16":"q8";
+async function load(){
+  /* voice-quality-v2: WASM q8 ONLY. fp16 WebGPU on Sicheng's Mac
+     produced distorted "transformer" audio (28 Dec); quality beats
+     speed, so WebGPU is disabled for Kokoro until proven clean. */
+  device="wasm";dtype="q8";
   const prog=function(p){postMessage({type:"progress",progress:p})};
-  try{return await KokoroTTS.from_pretrained(${JSON.stringify("onnx-community/Kokoro-82M-v1.0-ONNX")},{dtype:dtype,device:dev,progress_callback:prog})}
-  catch(err){if(dev!=="webgpu")throw err;
-    postMessage({type:"progress",progress:{status:"WebGPU failed, retrying on WASM"}});
-    device="wasm";dtype="q8";
-    return KokoroTTS.from_pretrained(${JSON.stringify("onnx-community/Kokoro-82M-v1.0-ONNX")},{dtype:"q8",device:"wasm",progress_callback:prog});}
+  return KokoroTTS.from_pretrained(${JSON.stringify("onnx-community/Kokoro-82M-v1.0-ONNX")},{dtype:"q8",device:"wasm",progress_callback:prog});
 }
-function ensure(force){if(force||!loading)loading=load(force);return loading}
-function peak(audio){try{const a=audio.audio;let m=0;
-  for(let i=0;i<a.length;i+=7){const v=Math.abs(a[i]);if(!isFinite(v))return -1;if(v>m)m=v}
-  return m}catch(e){return 1}}
+function ensure(){if(!loading)loading=load();return loading}
+function audioStats(audio){
+  const a=audio.audio;let peak=0,sum=0,dc=0,clip=0,nonfin=0;
+  for(let i=0;i<a.length;i++){const v=a[i];
+    if(!isFinite(v)){nonfin++;continue}
+    const av=Math.abs(v);if(av>peak)peak=av;sum+=v*v;dc+=v;
+    if(av>=0.999)clip++;}
+  return {peak:peak,rms:Math.sqrt(sum/Math.max(1,a.length)),
+    dc:dc/Math.max(1,a.length),clipFrac:clip/Math.max(1,a.length),
+    nonfin:nonfin,samples:a.length,rate:audio.sampling_rate};
+}
+/* es-neural-voice-v3: Spanish G2P -> Kokoro phoneme alphabet.
+   kokoro-js 1.2.1 registers only English voices; ef_dora exists in the
+   base model and generate_from_ids() fetches its style vector without
+   the registry check. Spain espeak-style: c(e,i)/z=θ, ll/y=ʝ, ñ=ɲ,
+   rr/initial r = trill r, single r = tap ɾ, b/d/g soften to β/ð/ɣ,
+   j/g(e,i)=x, stress marked ˈ at the stressed syllable onset. */
+const ES_UNSTRESSED=new Set("el la los las un una unos unas de del al a en con por para que y o e u se me te le les nos mi tu su lo".split(" "));
+const ES_NUM={0:"cero",1:"uno",2:"dos",3:"tres",4:"cuatro",5:"cinco",6:"seis",7:"siete",8:"ocho",9:"nueve",10:"diez",11:"once",12:"doce",13:"trece",14:"catorce",15:"quince",16:"dieciséis",17:"diecisiete",18:"dieciocho",19:"diecinueve",20:"veinte",21:"veintiuno",22:"veintidós",23:"veintitrés",24:"veinticuatro",25:"veinticinco",26:"veintiséis",27:"veintisiete",28:"veintiocho",29:"veintinueve",30:"treinta",40:"cuarenta",50:"cincuenta",60:"sesenta",70:"setenta",80:"ochenta",90:"noventa",100:"cien",200:"doscientos",300:"trescientos",400:"cuatrocientos",500:"quinientos",600:"seiscientos",700:"setecientos",800:"ochocientos",900:"novecientos",1000:"mil"};
+function esNumWords(n){n=+n;if(ES_NUM[n])return ES_NUM[n];
+  if(n<100)return ES_NUM[Math.floor(n/10)*10]+" y "+ES_NUM[n%10];
+  if(n<1000){const h=Math.floor(n/100)*100;return (h===100?"ciento":ES_NUM[h])+" "+esNumWords(n%100)}
+  if(n<10000){const t=Math.floor(n/1000);return (t===1?"mil":ES_NUM[t]+" mil")+(n%1000?" "+esNumWords(n%1000):"")}
+  return String(n).split("").map(function(d){return ES_NUM[d]}).join(" ")}
+function esWordPhones(raw){
+  const w=String(raw||"").toLowerCase(),phones=[];
+  const VOW="aeiouáéíóúü",STRONG="aeoáéóíú";
+  const isV=function(c){return !!c&&VOW.indexOf(c)>=0};
+  const push=function(p,vowel,acc){phones.push({p:p,vowel:!!vowel,acc:!!acc})};
+  let i=0;
+  while(i<w.length){
+    const c=w[i],n=w[i+1]||"",n2=w[i+2]||"";
+    if(c==="c"&&n==="h"){push("ʧ");i+=2;continue}
+    if(c==="l"&&n==="l"){push("ʝ");i+=2;continue}
+    if(c==="r"&&n==="r"){push("r");i+=2;continue}
+    if(c==="q"&&n==="u"){push("k");i+=2;continue}
+    if(c==="g"&&n==="u"&&"eiéí".indexOf(n2)>=0){push(i>0&&isV(w[i-1])?"ɣ":"ɡ");i+=2;continue}
+    if(c==="g"&&n==="ü"){push(i>0&&isV(w[i-1])?"ɣ":"ɡ");push("w");i+=2;continue}
+    if(c==="h"){i++;continue}
+    if(c==="ñ"){push("ɲ");i++;continue}
+    if(c==="c"){push("eiéí".indexOf(n)>=0?"θ":"k");i++;continue}
+    if(c==="z"){push("θ");i++;continue}
+    if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||w[i-1]==="r"||w[i-1]==="l")?"ɣ":"ɡ"));i++;continue}
+    if(c==="j"){push("x");i++;continue}
+    if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else{push("k");push("s")}i++;continue}
+    if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
+    if(c==="d"){push(i>0&&w[i-1]!=="n"&&w[i-1]!=="l"?"ð":"d");i++;continue}
+    if(c==="y"){
+      if(isV(n)){push("ʝ");i++;continue}
+      const prev=phones[phones.length-1];
+      if(prev&&prev.vowel&&"aeou".indexOf(prev.p)>=0){prev.p+="ɪ";i++;continue}
+      push("i",true);i++;continue}
+    if(c==="i"||c==="u"){
+      if(isV(n)&&STRONG.indexOf(n)>=0){push(c==="i"?"j":"w");i++;continue}
+      push(c,true);i++;continue}
+    if(isV(c)){
+      const base="áéíóú".indexOf(c)>=0?"aeiou"["áéíóú".indexOf(c)]:(c==="ü"?"u":c);
+      if("aeo".indexOf(base)>=0&&(n==="i"||n==="u")){
+        push(base+(n==="i"?"ɪ":"ʊ"),true,"áéó".indexOf(c)>=0);i+=2;continue}
+      push(base,true,"áéíóú".indexOf(c)>=0);i++;continue}
+    if(c==="n"){push("kgcq".indexOf(n)>=0?"ŋ":("bpv".indexOf(n)>=0?"m":"n"));i++;continue}
+    if(c==="r"){push(i===0||"nls".indexOf(w[i-1])>=0?"r":"ɾ");i++;continue}
+    const single={p:"p",t:"t",k:"k",f:"f",s:"s",m:"m",l:"l",w:"w"};
+    if(single[c])push(single[c]);
+    i++;
+  }
+  if(!phones.length)return "";
+  const vowelIdx=phones.map(function(p,k){return p.vowel?k:-1}).filter(function(k){return k>=0});
+  if(vowelIdx.length&&!ES_UNSTRESSED.has(w)){
+    let stressed=vowelIdx[vowelIdx.length-1];
+    const acc=phones.findIndex(function(p){return p.acc});
+    if(acc>=0)stressed=acc;
+    else if(vowelIdx.length>1&&/[aeiouáéíóúns]$/.test(w))stressed=vowelIdx[vowelIdx.length-2];
+    let onset=stressed;
+    const prevVowel=vowelIdx[vowelIdx.indexOf(stressed)-1];
+    const start=prevVowel==null?0:prevVowel+1;
+    if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
+    else if(stressed-start>=1)onset=stressed-1;
+    phones.splice(onset,0,{p:"ˈ"});
+  }
+  return phones.map(function(p){return p.p}).join("");
+}
+function spanishPhonemes(text){
+  let t=String(text||"").replace(/\d+/g,function(m){return esNumWords(m)});
+  t=t.replace(/[¿¡]/g,"");
+  const parts=t.split(/(\s+|[.,;:!?…—()"«»“”]+)/);
+  return parts.map(function(part){
+    if(!part)return "";
+    if(/^\s+$/.test(part))return " ";
+    if(/^[.,;:!?…—()"«»“”]+$/.test(part))return part.replace(/[()«»“”]/g,'"');
+    return part.split("-").map(esWordPhones).join(" ");
+  }).join("").replace(/\s+([.,;:!?…])/g,"$1").replace(/\s+/g," ").trim();
+}
 async function gen(d){
-  let tts=await ensure(false);let t0=Date.now();
-  let audio=await tts.generate(d.text,{voice:d.voice||"ef_dora",speed:d.speed||1});
-  if(peak(audio)<=0.001&&device==="webgpu"){
-    postMessage({type:"progress",progress:{status:"GPU voice sounded wrong, retrying on WASM"}});
-    tts=await ensure(true);t0=Date.now();
-    audio=await tts.generate(d.text,{voice:d.voice||"ef_dora",speed:d.speed||1});}
+  const tts=await ensure();const t0=Date.now();
+  const voice=d.voice||"ef_dora";let audio;
+  if(voice.charAt(0)==="e"){
+    const phonemes=spanishPhonemes(d.text);
+    if(!phonemes)throw new Error("Nothing to say");
+    const input_ids=tts.tokenizer(phonemes,{truncation:true}).input_ids;
+    audio=await tts.generate_from_ids(input_ids,{voice:voice,speed:d.speed||1});
+  }else{
+    audio=await tts.generate(d.text,{voice:voice,speed:d.speed||1});
+  }
+  const st=audioStats(audio);
+  /* quality gate: never play silent/clipped/DC-shifted garbage */
+  if(st.nonfin||st.rate!==24000||st.samples<2400||st.peak<0.01
+     ||st.peak>1.5||st.rms<0.002||Math.abs(st.dc)>0.05||st.clipFrac>0.01)
+    throw new Error("Neural voice audio failed its quality check");
   return {blob:audio.toBlob(),ms:Date.now()-t0,device:device,dtype:dtype};
 }
 async function pump(){
@@ -4490,7 +4585,7 @@ async function pump(){
         postMessage({type:"ready",id:d.id,blob:r.blob,ms:r.ms,device:r.device,dtype:r.dtype});continue}
       const r=await gen(d);
       postMessage({type:"audio",id:d.id,blob:r.blob,ms:r.ms,device:r.device,dtype:r.dtype});
-    }catch(err){loading=null;
+    }catch(err){if(/fetch|load|network|model/i.test(String((err&&err.message)||err)))loading=null;
       postMessage({type:"error",id:d.id,message:String((err&&err.message)||err)});}
   }
   busy=false;
@@ -4529,16 +4624,18 @@ onmessage=function(e){
 function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el)el.textContent=msg;
   var el2=document.getElementById("voice-status");if(el2)el2.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
-function cacheKey(text,voice,speed){return voice+"|"+(speed||1)+"|"+String(text).trim();}
+function cacheKey(text,voice,speed){
+  return "kokoro-wasm-q8-v3-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
+try{if(typeof caches!=="undefined")caches.delete("sonoro-es-neural-v1");caches.delete("sonoro-es-neural-v2-wasm-q8");caches.delete("sonoro-neural-audio-v1")}catch(e){}
 function persistGet(key){
   if(typeof caches==="undefined")return Promise.resolve(null);
-  return caches.open("sonoro-es-neural-v1").then(function(c){
+  return caches.open("sonoro-es-neural-v3-wasm-q8").then(function(c){
     return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
   }).then(function(r){return r?r.blob():null}).catch(function(){return null});
 }
 function persistPut(key,blob){
   if(typeof caches==="undefined"||!blob)return;
-  caches.open("sonoro-es-neural-v1").then(function(c){
+  caches.open("sonoro-es-neural-v3-wasm-q8").then(function(c){
     return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
       new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
   }).catch(function(){});
@@ -4558,14 +4655,14 @@ function pumpNeural(){
     neural.pending[id]={resolve:function(b){clearTimeout(to);job.resolve(b)},
                         reject:function(e){clearTimeout(to);job.reject(e)}};
     if(!neural.ready&&!neural.loading){neural.loading=true;
-      setVoiceStatus(L("Loading neural voice (first time ~160 MB on GPU / 90 MB on CPU, then cached)…",
-        "Cargando voz neural (primera vez ~160 MB en GPU / 90 MB en CPU, luego queda guardada)…"));}
+      setVoiceStatus(L("Loading neural voice (first time ~90 MB, then cached)…",
+        "Cargando voz neural (primera vez ~90 MB, luego queda guardada)…"));}
     w.postMessage({id:id,text:job.text,voice:job.voice,speed:job.speed});
     return;
   }
 }
-function neuralGenerate(text,speed,token){
-  var voice=ES?"ef_dora":"bf_emma",key=cacheKey(text,voice,speed);
+function neuralGenerate(text,speed,token,voiceOverride){
+  var voice=voiceOverride||(ES?"ef_dora":"bf_emma"),key=cacheKey(text,voice,speed);
   if(neural.cache[key])return Promise.resolve(neural.cache[key]);
   if(neural.inflight[key])return neural.inflight[key];
   if(Date.now()<neural.failUntil)return Promise.reject(new Error("neural cooling down"));
@@ -4649,7 +4746,7 @@ function playBlob(blob,gen){
   return new Promise(function(resolve){
     if(gen!==neural.gen)return resolve(false);
     var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
-    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(neural.lastMs?" · "+(neural.lastMs/1000).toFixed(1)+"s · "+(neural.device||""):""))};
+    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(neural.lastMs?" · "+(neural.lastMs/1000).toFixed(1)+"s · "+(neural.device||"")+"/"+(neural.dtype||""):""))};
     var done=false,fin=function(v){if(done)return;done=true;clearInterval(iv);setTalking(false);URL.revokeObjectURL(url);resolve(v)};/* es-audit3 */
     var iv=setInterval(function(){if(gen!==neural.gen)fin(false)},200);
     a.onended=function(){fin(true)};
@@ -4657,7 +4754,7 @@ function playBlob(blob,gen){
     var pr=a.play();if(pr&&pr.catch)pr.catch(function(){fin(false)});
   });
 }
-function speak(text,force,speed){
+function speak(text,force,speed,voiceOverride){
   if(S&&!S.voice&&!force)return Promise.resolve(false);
   try{if(typeof AE!=="undefined"&&AE.kill)AE.kill();}catch(e){}
   var gen=++neural.gen;
@@ -4679,8 +4776,8 @@ function speak(text,force,speed){
   sents.forEach(function(sent,i){
     chain=chain.then(function(ok){
       if(gen!==neural.gen)return false;
-      var p=(nextP&&nextP.sent===sent)?nextP.p:neuralGenerate(sent,speed||1,gen);
-      if(i+1<sents.length){nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen)};nextP.p.catch(function(){});/* es-audit2-fix: prefetch rejection was unhandled when the chain never consumed it */}
+      var p=(nextP&&nextP.sent===sent)?nextP.p:neuralGenerate(sent,speed||1,gen,voiceOverride);
+      if(i+1<sents.length){nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen,voiceOverride)};nextP.p.catch(function(){});/* es-audit2-fix: prefetch rejection was unhandled when the chain never consumed it */}
       else nextP=null;
       return p.then(function(blob){
         if(gen!==neural.gen)return false;
@@ -4702,7 +4799,7 @@ function stopSpeak(){neural.gen++;setTalking(false);
   try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
 if(typeof window!=="undefined")window.SonoroNeuralFast={
   generate:neuralGenerate,preload:preloadNeural,split:splitSentences,
-  speakText:function(t,speed){return speak(t,true,speed)},stop:stopSpeak,
+  speakText:function(t,speed,voice){return speak(t,true,speed,voice)},stop:stopSpeak,
   ready:function(){return neural.ready}};
 
 function bubble(who,text){
@@ -5163,7 +5260,7 @@ function wire(){
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
     };
-    if(h.unknown&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
+    if((h.unknown||/如果|因为|所以|虽然|但是|然后|忘记/.test(inp.value)||inp.value.trim().length>16)&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
       out.innerHTML='<p class="small" id="ai-help-mt-status">⏳ '+
         L("Translating on your device… first time downloads the translation model (about 120 MB), then it is cached. Your words stay on this device.",
           "Traduciendo en tu dispositivo… la primera vez descarga los modelos de traducción (unos 240 MB en total: chino → inglés → español), luego quedan guardados. Tus palabras no salen de este dispositivo.")+"</p>";
@@ -5444,7 +5541,7 @@ function findNoun(s){
 function sosHelp(input){
   var s=String(input||"").trim();if(!s)return null;
   var low=s.toLowerCase(),n=findNoun(s);
-  function out(say,simple,note,unknown){return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
+  function out(say,simple,note,unknown){/* translator-guard-v1: partial phrase match leaving Chinese is UNKNOWN, never a translation */if(/[\u4e00-\u9fff]/.test(String(say||"")+" "+String(simple||"")))unknown=true;return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
   var zh=/[\u4e00-\u9fff]/.test(s);
   /* es-audit3: two clauses must not drop half the meaning */
   if(/头疼|头痛|headache/.test(low)&&/医生|doctor/.test(low))
@@ -5978,8 +6075,11 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       worker.postMessage({id:id,text:text,models:models});
     });
   }
+  var chromeTr={};
   function chromeTranslate(text,src,tgt,onProgress){
     if(!("Translator" in self))return Promise.reject(new Error("no Translator API"));
+    var pair=src+"-"+tgt;
+    if(chromeTr[pair])return chromeTr[pair].then(function(tr){return tr.translate(text)});
     var opts={sourceLanguage:src,targetLanguage:tgt};
     return Translator.availability(opts).then(function(av){
       if(av==="unavailable")throw new Error("pair unavailable");
@@ -5990,7 +6090,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
         monitor:function(m){try{m.addEventListener("downloadprogress",function(e){
           if(onProgress)onProgress(L("Downloading Chrome language pack… ",
             "Descargando paquete de idioma… ")+Math.round((e.loaded||0)*100)+"%")})}catch(err){}}}));
-    }).then(function(tr){return tr.translate(text)});
+    }).then(function(tr){chromeTr[pair]=Promise.resolve(tr);return tr.translate(text)});
   }
   function deeplProxy(text,src,tgt){
     var url="";try{url=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
@@ -6016,23 +6116,46 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     tgt=tgt||(ES?"es":"en");
     if(src===tgt)return Promise.resolve({text:polish(text),simple:polish(text),
       engine:"same",src:src,tgt:tgt});
-    /* instant scene phrases first (zh -> app language) */
-    if(src==="zh"&&((!ES&&tgt==="en")||(ES&&tgt==="es"))){
+    try{var hit=JSON.parse(localStorage.getItem("sonoro-tr-cache-v1")||"{}")[src+"|"+tgt+"|"+text];
+      if(hit&&hit.text&&!(tgt!=="zh"&&/[\u4e00-\u9fff]/.test(hit.text)))
+        return Promise.resolve(hit)}catch(e){}
+    /* translator-v2: Chrome/DeepL/OPUS primary. Phrase engine is
+       only a full-match fallback or simpler alternative — never a
+       partial intercept (sausage bug, 28 Dec). Conditional/causal
+       or long Chinese is arbitrary text, not a scene phrase. */
+    var phraseAlt=null;
+    if(src==="zh"&&((!ES&&tgt==="en")||(ES&&tgt==="es"))
+       &&!/如果|因为|所以|虽然|但是|然后|忘记/.test(text)&&text.length<=16){
       var h=null;
       try{h=ES?(window.SonoroSOS&&SonoroSOS.help(text))
               :(window.SonoroTalk&&SonoroTalk.helpPhrase(text))}catch(e){}
-      if(h&&!h.unknown&&h.say)return Promise.resolve({text:h.say,
-        simple:h.simple||h.say,engine:"phrase",src:src,tgt:tgt});
+      if(h&&!h.unknown&&h.say&&!/[\u4e00-\u9fff]/.test(h.say+" "+(h.simple||"")))
+        phraseAlt=h;
     }
     var chain=[["chrome",function(){return chromeTranslate(text,src,tgt,onProgress)}],
                ["deepl-proxy",function(){return deeplProxy(text,src,tgt)}],
-               ["opus",function(){return opus(text,src,tgt,onProgress)}]];
+               ["opus",function(){return opus(text,src,tgt,onProgress)}],
+               ["phrase",function(){
+                 if(!phraseAlt)throw new Error("no full phrase match");
+                 return Promise.resolve(phraseAlt.say)}]];
     var i=0,lastErr=null;
     function next(){
       if(i>=chain.length)throw lastErr||new Error("translation failed");
       var step=chain[i++];
       return step[1]().then(function(t){
-        return{text:polish(t),simple:polish(t),engine:step[0],src:src,tgt:tgt};
+        t=String(t||"").trim();
+        if(!t)throw new Error("empty translation");
+        if(tgt!=="zh"&&/[\u4e00-\u9fff]/.test(t))
+          throw new Error("translation still contains Chinese");
+        var r={text:polish(t),
+          simple:(phraseAlt&&phraseAlt.simple&&phraseAlt.simple!==polish(t))
+            ?phraseAlt.simple:polish(t),
+          engine:step[0],src:src,tgt:tgt};
+        try{var c=JSON.parse(localStorage.getItem("sonoro-tr-cache-v1")||"{}");
+          c[src+"|"+tgt+"|"+text]=r;var ks=Object.keys(c);
+          while(ks.length>80)delete c[ks.shift()];
+          localStorage.setItem("sonoro-tr-cache-v1",JSON.stringify(c))}catch(e){}
+        return r;
       }).catch(function(e){lastErr=e;return next()});
     }
     return next();
@@ -6062,7 +6185,8 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       +'<option value="auto">'+L("Auto-detect","Detectar")+"</option>"+langOptions("")
       +'</select><button type="button" class="sonoro-btn alt" id="st-swap" aria-label="Swap">⇄</button>'
       +'<select id="st-tgt" aria-label="To">'+langOptions(ES?"es":"en")+"</select>"
-      +'<span class="sonoro-note" id="st-count">0 / 500</span></div>'
+      +'<span class="sonoro-note" id="st-count">0 / 500</span>'
+      +'<span class="sonoro-note" id="st-detected"></span></div>'
       +'<textarea id="st-input" maxlength="500" placeholder="'
       +L("e.g. 我昨晚睡的太晚了","ej. 我昨晚睡的太晚了")+'"></textarea>'
       +'<div class="sonoro-row"><button type="button" class="sonoro-btn primary" id="st-go">'
@@ -6088,7 +6212,10 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     var q=function(id){return document.getElementById(id)};
     try{q("st-proxy").value=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
     if(prefill)q("st-input").value=prefill;
-    function count(){q("st-count").textContent=q("st-input").value.length+" / 500"}
+    function count(){q("st-count").textContent=q("st-input").value.length+" / 500";
+      var d=q("st-detected");if(d){var v=q("st-input").value.trim();
+        var names={zh:"中文",en:"English",es:"Español"};
+        d.textContent=v?(L("Detected: ","Detectado: ")+names[detect(v)]):""}}
     q("st-input").addEventListener("input",count);count();
     q("st-close").onclick=closeModal;
     wrap.addEventListener("click",function(e){if(e.target===wrap)closeModal()});
@@ -6104,13 +6231,19 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     q("st-proxy-save").onclick=function(){
       try{localStorage.setItem("sonoro-deepl-proxy-url",q("st-proxy").value.trim())}catch(e){}
       q("st-status").textContent=L("Proxy saved on this device.","Proxy guardado.")};
-    q("st-go").onclick=function(){
+    var trSeq=0,trBusy=false,trQueued=false;
+    function runTranslate(){
       var text=q("st-input").value.trim();if(!text)return;
+      if(trBusy){trQueued=true;return}
+      trBusy=true;var mySeq=++trSeq;
       q("st-status").textContent="⏳ "+L("Translating…","Traduciendo…");
-      q("st-out").textContent="";
       translate(text,q("st-src").value,q("st-tgt").value,function(msg){
-        q("st-status").textContent="⏳ "+msg;
+        if(mySeq===trSeq)q("st-status").textContent="⏳ "+msg;
       }).then(function(r){
+        trBusy=false;
+        if(trQueued){trQueued=false;
+          if(q("st-input").value.trim()!==text){runTranslate();return}}
+        if(mySeq!==trSeq)return;
         lastResult=r;q("st-out").textContent=r.text;
         q("st-simple").textContent=(r.simple&&r.simple!==r.text)
           ?L("Simpler: ","Más simple: ")+r.simple:"";
@@ -6118,11 +6251,31 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
           "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
       }).catch(function(e){
+        trBusy=false;
+        if(trQueued){trQueued=false;runTranslate();return}
+        if(mySeq!==trSeq)return;
         q("st-status").textContent="⚠️ "+L(
           "Translation could not run here. Check the connection and try again.",
           "La traducción no pudo funcionar aquí. Revisa la conexión e inténtalo otra vez.");
       });
-    };
+    }
+    q("st-go").onclick=runTranslate;
+    var trTimer=null;
+    function queueTranslate(){
+      /* translator-v2: never leave stale output/simper line visible */
+      lastResult=null;
+      q("st-out").textContent=q("st-input").value.trim()?"…":"";
+      q("st-simple").textContent="";
+      q("st-status").textContent=q("st-input").value.trim()
+        ?"⏳ "+L("Translating…","Traduciendo…"):"";
+      clearTimeout(trTimer);
+      trTimer=setTimeout(function(){
+        if(q("st-input").value.trim().length>=2)runTranslate();
+      },650);
+    }
+    q("st-input").addEventListener("input",queueTranslate);
+    q("st-src").addEventListener("change",queueTranslate);
+    q("st-tgt").addEventListener("change",queueTranslate);
     q("st-input").addEventListener("keydown",function(e){
       if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))q("st-go").click()});
     q("st-copy").onclick=function(){
@@ -6132,7 +6285,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     q("st-hear").onclick=function(){
       if(!lastResult)return;
       var t=lastResult.text,tgt=lastResult.tgt;
-      if(tgt!=="zh"&&window.SonoroNeuralFast&&ES){SonoroNeuralFast.speakText(t,1);return}
+      if((tgt==="es"||tgt==="en")&&window.SonoroNeuralFast&&ES){SonoroNeuralFast.speakText(t,1,tgt==="es"?"ef_dora":"bf_emma");return}
       if(tgt==="en"&&window.__SPEAKUP__&&__SPEAKUP__.kokoroGenerate){
         __SPEAKUP__.kokoroGenerate(t,1,{pri:2,tag:"translator"}).then(function(b){
           var a=new Audio(URL.createObjectURL(b));a.play()}).catch(function(){browserSay(t,"en-GB")});
