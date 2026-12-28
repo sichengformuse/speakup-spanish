@@ -406,9 +406,8 @@ function profile(){const all=allProfilesEs();
 function saveProfile(p){const all=allProfilesEs();
  const id=(typeof user==="string"&&user)?user:"guest";
  all[id]=normalizeProfileEs(p);return store.set("profiles",all)}
-function acctBar(){$("#acctbar").innerHTML=user?`👤 <b>${esc(user)}</b> <button class="alt" onclick="logout()">Salir</button>`
- :`<button class="alt" onclick="go('settings')">👤 Entrar / crear cuenta</button> <span class="small" style="color:#171321;font-weight:800">invitado</span>`}
-function logout(){user=null;store.set("session",null);acctBar();go("home")}
+function acctBar(){const el=$("#acctbar");if(el)el.innerHTML=""}
+function logout(){user=null;store.set("session",null);acctBar();go("profile")}
 /* ---------- scoring: es-ES recognition + Spanish sound checks (honest, not acoustic model) ---------- */
 function soundChecks(target,heard){
  const t=norm(target).join(" "),h=norm(heard).join(" "),out=[];
@@ -1564,12 +1563,12 @@ function liteHomeEs(){const p=profile(),pick=litePickTodayEs(),done=liteDoneToda
 
 /* ---------- views ---------- */
 let tab="home",cur=null,sceneState=null,diagState=null,drillState=null;
-const TABS=[["home","📖 Lecturas"],["scenes","🎭 Escenas"],["practice","🎯 Práctica"],["grammar","🧩 Gramática"],["words","📝 Palabras"],["progress","📊 Progreso"],["settings","⚙️ Ajustes"]];
+const TABS=[["home","📖 Lecturas"],["scenes","🎭 Escenas"],["practice","🎯 Práctica"],["grammar","🧩 Gramática"],["words","📝 Palabras"],["progress","📊 Progreso"],["profile","👤 Perfil"],["settings","⚙️ Ajustes"]];
 function go(t){tab=t;AE.kill();if(rec){rec.cancelled=true;rec.stop()}render()}
 function render(){
  $("#tabs").innerHTML=TABS.map(([id,l])=>`<button class="${tab===id?"on":""}" aria-current="${tab===id?"page":"false"}" onclick="go('${id}')">${l}</button>`).join("");
  acctBar();
- ({home:vHome,scenes:vScenes,practice:vPractice,grammar:vGrammar,words:vWords,progress:vProgress,settings:vSettings}[tab]||vHome)();
+ ({home:vHome,scenes:vScenes,practice:vPractice,grammar:vGrammar,words:vWords,progress:vProgress,profile:vProfile,settings:vSettings}[tab]||vHome)();
  window.scrollTo(0,0)}
 function renderKeep(){const y=window.scrollY||0;render();window.scrollTo(0,y)}
 function capHtml(en,zh){const c=profile().settings.cap;if(c==="none")return"";
@@ -2083,7 +2082,7 @@ function noriCustomHtml(){const s=profile().settings.nori||{};const sel=(k,opts)
  <label class="tog">Color ${sel("color",[["sunset","🌅 Sunset"],["mint","🌿 Mint"],["grape","🍇 Grape"],["ocean","🌊 Ocean"],["berry","🍓 Berry"]])}</label>
  <label class="tog">Accesorio ${sel("accessory",[["headphones","🎧 Auriculares"],["cap","🧢 Gorra"],["star","⭐ Estrella"],["bow","🎀 Lazo"],["none","Sin accesorio"]])}</label>
  <label class="tog">Expresión ${sel("expression",[["singing","🎵 Cantando"],["wink","😉 Guiño"],["cheering","🎉 Celebrando"],["calm","😌 Tranquilo"]])}</label></div>`}
-function vSettings(){const p=profile(),s=p.settings;
+function vSettings(){
  $("#app").innerHTML=`<h2>⚙️ Ajustes</h2>
  ${liteToggleHtmlEs()}
  <div class="card" data-no-i18n><h3>🌐 Idioma de la interfaz / Interface language</h3>
@@ -2091,40 +2090,48 @@ function vSettings(){const p=profile(),s=p.settings;
  <button data-uilang="es" onclick="setUiLang('es')">Español</button>
  <button data-uilang="en" onclick="setUiLang('en')">English</button>
  <button data-uilang="both" onclick="setUiLang('both')">Bilingüe · Bilingual</button></div>
- ${noriCustomHtml()}
  <div class="card"><h3>🎚️ Corrección / Scoring</h3>
  <p><strong>B (calibrada)</strong> entiende la fonética española: h muda, b=v, ll=y, c/z=s. <strong>A (clásica)</strong> es la corrección original. Cada informe muestra A, B y C de la misma grabación; C pesa más las palabras de contenido y castiga más pero/perro o niño/nino.</p>
- <button class="${s.calibration==="B"||!s.calibration?"big":"alt"}" onclick="setSetting('calibration','B');render()">B · Calibrada</button>
- <button class="${s.calibration==="C"?"big":"alt"}" onclick="setSetting('calibration','C');render()">C · Candidata</button>
- <button class="${s.calibration==="A"?"big":"alt"}" onclick="setSetting('calibration','A');render()">A · Clásica</button></div>
+ <button class="${profile().settings.calibration==="B"||!profile().settings.calibration?"big":"alt"}" onclick="setSetting('calibration','B');render()">B · Calibrada</button>
+ <button class="${profile().settings.calibration==="C"?"big":"alt"}" onclick="setSetting('calibration','C');render()">C · Candidata</button>
+ <button class="${profile().settings.calibration==="A"?"big":"alt"}" onclick="setSetting('calibration','A');render()">A · Clásica</button></div>
  <div class="card"><h3>Subtítulos / Captions / 字幕</h3>
  <label class="tog">Subtítulos bajo las frases
  <select id="cap" style="width:auto" onchange="setSetting('cap',this.value)">
- ${[["en","English"],["zh","中文"],["none","Sin subtítulos"]].map(([v,l])=>`<option value="${v}" ${s.cap===v?"selected":""}>${l}</option>`).join("")}</select></label>
+ ${[["en","English"],["zh","中文"],["none","Sin subtítulos"]].map(([v,l])=>`<option value="${v}" ${profile().settings.cap===v?"selected":""}>${l}</option>`).join("")}</select></label>
  <label class="tog">Traducción al tocar una palabra
  <select id="wtr" style="width:auto" onchange="setSetting('wordTr',this.value)">
- ${[["en","English"],["zh","中文"]].map(([v,l])=>`<option value="${v}" ${s.wordTr===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
- <div class="card"><h3>👤 Cuenta</h3>
+ ${[["en","English"],["zh","中文"]].map(([v,l])=>`<option value="${v}" ${profile().settings.wordTr===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
+ <div class="card"><h3>👤 Perfil</h3>
+ <p>Entrar, salir, la nube, exportar/importar y tu Nori están en Perfil. · Login, cloud, export/import and Nori live in Profile.</p>
+ <button class="big" onclick="go('profile')">Abrir Perfil / Open Profile</button></div>`}
+/* sonoro-profile-tab-v1: Perfil = cuenta local + nube + Nori. */
+function vProfile(){
+ $("#app").innerHTML=`<h2>👤 Perfil</h2>
+ <p class="small">Entrar, salir, la nube y tu Nori — todo en un sitio. · Login, cloud sync and your Nori, all in one place.</p>
+ <div class="card"><h3>👤 Cuenta local / Local account</h3>
  ${user?`<p>Has entrado como <b>${esc(user)}</b>. Tu progreso se guarda en este dispositivo.</p>
- <button class="alt" onclick="logout()">Salir</button>`
+ <button class="alt" onclick="logout()">Salir / Log out</button>`
  :`<input id="uname" placeholder="Nombre de usuario"><input id="upin" type="password" inputmode="numeric" placeholder="PIN (4–8 dígitos)">
  <button onclick="login()">Entrar / crear cuenta</button>
- <p class="small">Cuenta local en este dispositivo (PIN protegido con hash). Para otro dispositivo, exporta tus datos abajo.</p>`}
+ <p class="small">Cuenta local en este dispositivo (PIN protegido con hash). Tu perfil local se queda como copia sin conexión; la nube lo sincroniza.</p>`}
  <h4>☁️ Nube / Cloud login</h4>
- <p class="small">Entra con email o Google y sube tu progreso; en otro dispositivo, entra y bájalo. Sign in with email or Google, Push here, Pull on another device.</p>
- <input id="cloud-email-es" type="email" autocomplete="email" placeholder="Email">
+ ${cloudStatusHtmlEs()}
+ <p class="small">Entra con Google o email y sube tu progreso; en otro dispositivo, entra y bájalo. Sign in with Google or email, Push here, Pull on another device.</p>
+ <input id="cloud-email-es" type="email" autocomplete="email" placeholder="Email" value="${esc(typeof cloudEmailDraftEs!=="undefined"?cloudEmailDraftEs:"")}">
  <input id="cloud-pass-es" type="password" autocomplete="current-password" placeholder="Contraseña / Password (6+)">
- <button onclick="cloudAuthEs('in')">☁️ Entrar / Sign in</button>
+ <button onclick="cloudAuthEs('google')">Google</button>
+ <button class="alt" onclick="cloudAuthEs('in')">☁️ Entrar / Sign in</button>
  <button class="alt" onclick="cloudAuthEs('up')">Crear cuenta / Create</button>
- <button class="alt" onclick="cloudAuthEs('google')">Google</button>
  <button class="alt" onclick="cloudPushEs()">⬆ Subir / Push</button>
  <button class="alt" onclick="cloudPullEs()">⬇ Bajar / Pull</button>
  <button class="alt" onclick="cloudOutEs()">Salir de la nube / Sign out</button>
- <p class="small" id="cloud-msg-es" aria-live="polite"></p>
  <h4>Exportar / importar progreso</h4>
  <button class="alt" onclick="exportData()">📤 Exportar código</button>
  <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
- <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></div>`}
+ <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></div>
+ ${noriCustomHtml()}`;
+ checkCloudSessionEs()}
 function setSetting(k,v){const p=profile();p.settings[k]=v;
  if(saveProfile(p)&&k!=="speed")toast("Guardado ✓")}
 async function login(){const un=$("#uname"),up=$("#upin");if(!un||!up)return;
@@ -2200,38 +2207,96 @@ function cloudErrEs(err){const c=(err&&err.code)||"";
  if(c==="auth/popup-closed-by-user")return "Google se cerró antes de terminar.";
  if(c==="permission-denied")return "Faltan las reglas de Firestore (reglas en firebase-config.js).";
  return (err&&err.message)||"Error de nube. Revisa tu conexión e inténtalo otra vez. / Cloud error — check your connection and try again."}
-function cloudMsgEs(t){const el=document.getElementById("cloud-msg-es");if(el)el.textContent=t;toast(t)}
+let cloudStatusEs=null,cloudCheckedEs=false,cloudPromptLaterEs=false,
+ cloudBusyEs=false,cloudEmailDraftEs="";
+function cloudStatusHtmlEs(){
+ const st=cloudStatusEs;if(!st||!st.text)return "";
+ const bg=st.kind==="err"?"#ffe3e3":st.kind==="ok"?"#d3f9d8":"#fff3bf";
+ const icon=st.kind==="err"?"⚠️":st.kind==="ok"?"✅":"☁️";
+ let h=`<div role="status" aria-live="polite" style="background:${bg};border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:10px 0"><strong>${icon} ${esc(st.text)}</strong>`;
+ if(st.email)h+=`<div class="small">Sesión iniciada como / Signed in as <strong>${esc(st.email)}</strong></div>`;
+ if(st.prompt){
+  h+=`<p class="small" style="margin:8px 0">¿Y ahora? <strong>Subir</strong> guarda este dispositivo en la nube. <strong>Bajar</strong> trae la copia de la nube y reemplaza este perfil. · Push saves this device; Pull replaces this profile with the cloud copy.</p>
+  <button onclick="cloudPushEs()">⬆ Subir este dispositivo / Push</button>
+  <button class="alt" onclick="cloudPullEs()">⬇ Bajar de la nube / Pull</button>
+  <button class="alt" onclick="cloudPromptLaterEsFn()">Más tarde / Later</button>`;
+ }else{
+  h+=`<div style="margin-top:8px"><button class="alt" onclick="cloudDismissEs()">Cerrar / Dismiss</button></div>`;
+ }
+ return h+"</div>"}
+function cloudMsgEs(t,kind,email,prompt){
+ cloudStatusEs={kind:kind||"info",text:t,
+  email:email||(cloudStatusEs&&cloudStatusEs.email)||"",prompt:!!prompt};
+ if(tab==="profile")renderKeep();
+ toast(t)}
+function cloudPromptLaterEsFn(){cloudPromptLaterEs=true;
+ if(cloudStatusEs)cloudStatusEs.prompt=false;renderKeep()}
+function cloudDismissEs(){cloudStatusEs=null;renderKeep()}
+function checkCloudSessionEs(){
+ if(cloudCheckedEs||!fbConfiguredEs())return;
+ cloudCheckedEs=true;
+ loadFirebaseEs().then(fb=>{
+  const u=fb.auth.currentUser;
+  if(u&&u.email&&!(cloudStatusEs&&cloudStatusEs.email)){
+   cloudStatusEs={kind:"ok",text:"Sesión de nube iniciada. / Signed in to cloud.",
+    email:u.email,prompt:!cloudPromptLaterEs};
+   if(tab==="profile")renderKeep()}
+ }).catch(()=>{})}
 async function cloudAuthEs(kind){
+ if(cloudBusyEs)return;
+ let email="",pass="";
+ if(kind!=="google"){
+  email=(($("#cloud-email-es")||{}).value||"").trim();
+  pass=($("#cloud-pass-es")||{}).value||"";
+  cloudEmailDraftEs=email;
+  if(!email||!pass)return cloudMsgEs("Escribe email y contraseña. / Enter email and password.","err");
+ }
+ cloudBusyEs=true;
+ cloudMsgEs(kind==="google"?"Abriendo Google… / Opening Google sign-in…"
+  :kind==="up"?"Creando cuenta… / Creating cloud account…"
+  :"Entrando… / Signing in…","info");
  try{const fb=await loadFirebaseEs();let cred;
   if(kind==="google")cred=await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-  else{const email=($("#cloud-email-es")||{}).value||"",pass=($("#cloud-pass-es")||{}).value||"";
-   if(!email||!pass)return cloudMsgEs("Escribe email y contraseña. / Enter email and password.");
-   cred=kind==="up"?await fb.auth.createUserWithEmailAndPassword(email,pass)
-                   :await fb.auth.signInWithEmailAndPassword(email,pass)}
-  cloudMsgEs("☁️ " + ((cred.user&&cred.user.email)||"") + " — ahora Subir o Bajar. / Now Push or Pull.")}
- catch(e){cloudMsgEs(cloudErrEs(e))}}
+  else cred=kind==="up"?await fb.auth.createUserWithEmailAndPassword(email,pass)
+                   :await fb.auth.signInWithEmailAndPassword(email,pass);
+  cloudBusyEs=false;cloudPromptLaterEs=false;
+  cloudMsgEs(kind==="google"?"Google: sesión iniciada. / Google sign-in successful."
+   :"Sesión de nube iniciada. / Signed in to cloud.","ok",
+   (cred.user&&cred.user.email)||email,true)}
+ catch(e){cloudBusyEs=false;
+  cloudMsgEs((kind==="google"?"Google falló / Google sign-in failed: "
+   :"La nube falló / Cloud failed: ")+cloudErrEs(e),"err")}}
 async function cloudPushEs(){
+ if(cloudBusyEs)return;cloudBusyEs=true;
  try{const fb=await loadFirebaseEs();const u=fb.auth.currentUser;
-  if(!u)return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.");
+  if(!u){cloudBusyEs=false;return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.","err")}
   const t=new Date().toISOString();
   await fb.db.collection("sonoro-es").doc(u.uid).set({username:(typeof user==="string"&&user)?user:"guest",updatedAt:t,data:profile()});
-  cloudMsgEs("⬆ Guardado en la nube / Pushed " + t)}
- catch(e){cloudMsgEs(cloudErrEs(e))}}
+  cloudBusyEs=false;
+  cloudMsgEs("⬆ Guardado en la nube / Pushed "+t,"ok",u.email||"")}
+ catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
 async function cloudPullEs(){
+ if(cloudBusyEs)return;cloudBusyEs=true;
  try{const fb=await loadFirebaseEs();const u=fb.auth.currentUser;
-  if(!u)return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.");
+  if(!u){cloudBusyEs=false;return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.","err")}
   const doc=await fb.db.collection("sonoro-es").doc(u.uid).get();
-  if(!doc.exists)return cloudMsgEs("Aún no hay copia en la nube; sube primero. / No cloud copy yet — push first.");
+  if(!doc.exists){cloudBusyEs=false;return cloudMsgEs("Aún no hay copia en la nube; sube primero. / No cloud copy yet — push first.","err",u.email||"")}
   const payload=doc.data();
-  if(!payload||!payload.data||typeof payload.data!=="object")return cloudMsgEs("Copia en la nube no válida.");
-  if(!confirm("Bajar reemplaza el progreso de este perfil. ¿Seguir? / Pull replaces this profile. Continue?"))return;
+  if(!payload||!payload.data||typeof payload.data!=="object"){cloudBusyEs=false;return cloudMsgEs("Copia en la nube no válida.","err",u.email||"")}
+  if(!confirm("Bajar reemplaza el progreso de este perfil. ¿Seguir? / Pull replaces this profile. Continue?")){
+   cloudBusyEs=false;return cloudMsgEs("Bajada cancelada; tu progreso no cambió. / Pull cancelled — local progress unchanged.","info",u.email||"")}
   const p=Object.assign({attempts:[],words:[],custom:[],customPlans:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]},payload.data);
   if(!p.settings||typeof p.settings!=="object")p.settings={cap:"en",wordTr:"en",uiLang:"es"};
-  if(saveProfile(p)){cloudMsgEs("⬇ Progreso bajado / Pulled " + (payload.updatedAt||""));render()}}
- catch(e){cloudMsgEs(cloudErrEs(e))}}
+  cloudBusyEs=false;
+  if(saveProfile(p))cloudMsgEs("⬇ Progreso bajado / Pulled "+(payload.updatedAt||""),"ok",u.email||"")}
+ catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
 async function cloudOutEs(){
- try{const fb=await loadFirebaseEs();await fb.auth.signOut();cloudMsgEs("Sesión de nube cerrada. / Cloud signed out.")}
- catch(e){cloudMsgEs(cloudErrEs(e))}}
+ if(cloudBusyEs)return;cloudBusyEs=true;
+ try{const fb=await loadFirebaseEs();await fb.auth.signOut();
+  cloudBusyEs=false;cloudCheckedEs=true;
+  cloudStatusEs={kind:"info",text:"Sesión de nube cerrada. / Cloud signed out.",email:"",prompt:false};
+  if(tab==="profile")renderKeep();toast(cloudStatusEs.text)}
+ catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
 
 render();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
@@ -3155,33 +3220,8 @@ function wireTalk(){
     var open=opener(S.brain);S.turns.push({who:"nori",text:open});
     renderTalk();speakText(open)};
 }
-function openTalk(){
-  if(!S){S={brain:newBrain("day"),turns:[],listening:false,interim:"",
-    finalText:"",voice:true,status:"",report:null,speakSecs:0,sr:null};
-    var open=opener(S.brain);S.turns.push({who:"nori",text:open});
-    S.status=L("Your turn — say anything!","Tu turno: ¡di lo que quieras!")}
-  renderTalk();
-  if(!S._opened){S._opened=true;
-    if(S.turns.length===1)speakText(S.turns[0].text)}
-  document.querySelectorAll("#tabs button").forEach(function(b){
-    b.classList.toggle("on",b.id==="talk-tab")});
-  window.scrollTo(0,0);
-}
-function ensureTab(){
-  var tabs=document.getElementById("tabs");if(!tabs)return;
-  if(document.getElementById("talk-tab"))return;
-  var b=document.createElement("button");
-  b.id="talk-tab";b.type="button";
-  b.textContent="💬 "+L("Talk","Hablar");
-  b.setAttribute("aria-label",L("Small talk with Nori","Charla libre con Nori"));
-  b.onclick=function(e){e.preventDefault();e.stopPropagation();openTalk()};
-  /* after Scenes/Escenas if present, else append */
-  var kids=tabs.children,inserted=false;
-  for(var i=0;i<kids.length;i++){
-    if(/Scenes|Escenas/.test(kids[i].textContent)){
-      tabs.insertBefore(b,kids[i+1]||null);inserted=true;break}}
-  if(!inserted)tabs.appendChild(b);
-}
+function openTalk(){/* Talk page removed 28 Dec: history/data kept, engine kept for AI Scenes help/corrections. */}
+function ensureTab(){var b=document.getElementById("talk-tab");if(b)b.remove()}
 if(typeof document!=="undefined"){
   /* other tabs re-render #tabs: keep our button, stop mic/voice */
   document.addEventListener("click",function(e){
@@ -3232,7 +3272,7 @@ var D={
 "Pronunciación A1 → C1 · voz neural · escenas · gramática":"Pronunciation A1 → C1 · neural voice · scenes · grammar",
 "📖 Lecturas":"📖 Readings","🎭 Escenas":"🎭 Scenes","🎯 Práctica":"🎯 Practice",
 "🧩 Gramática":"🧩 Grammar","📝 Palabras":"📝 Words","📊 Progreso":"📊 Progress",
-"⚙️ Ajustes":"⚙️ Settings","💬 Hablar":"💬 Talk","Salir":"Log out",
+"⚙️ Ajustes":"⚙️ Settings","👤 Perfil":"👤 Profile","Perfil":"Profile","💬 Hablar":"💬 Talk","Salir":"Log out",
 "👤 Entrar / crear cuenta":"👤 Log in / create account","invitado":"guest",
 "👋 ¡Hola! A1 → C1":"👋 ¡Hola! A1 → C1",
 "Lee, escucha la voz neural, grábate y recibe corrección palabra por palabra.":
