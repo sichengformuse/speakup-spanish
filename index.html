@@ -589,7 +589,7 @@ function wireRecorder(id){
    if(sc&&onScore)onScore(sc,target);
    /* es-audit2-fix: silence/too-short used to be reported as «modelo no
       disponible»; say the real reason. */
-   out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio>`+(sc?reportHtml(target,sc):`<p class="small">${esc(upErr&&upErr.message?upErr.message:"No se pudo corregir el audio subido (modelo no disponible). Escúchalo y compáralo, o usa Grabar.")}</p>`);
+   out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio>`+(sc?reportHtml(target,sc,f):`<p class="small">${esc(upErr&&upErr.message?upErr.message:"No se pudo corregir el audio subido (modelo no disponible). Escúchalo y compáralo, o usa Grabar.")}</p>`);
    const db=out.querySelector(".discard-run");
    delete root.dataset.scoring;/* es-audit3 */
    if(db)db.onclick=()=>{if(discardLastAttempt())out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,`<p class="small">🗑 Eliminado — este intento ya no cuenta.</p>`)}};
@@ -655,7 +655,7 @@ function wireRecorder(id){
      if(sc&&onScore)onScore(sc,target);delete root.dataset.scoring;
      msg.textContent=sc?"Corrección lista. Pulsa grabar para intentarlo otra vez."
        :"Sin nota esta vez: no se reconoció voz clara.";
-     out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc):`<p class="small">No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin audio claro no hay nota (nada inventado).</p>`);
+     out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc,blob):`<p class="small">No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin audio claro no hay nota (nada inventado).</p>`);
      const db=out.querySelector(".discard-run");
      if(db)db.onclick=()=>{if(discardLastAttempt())
        out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,
@@ -694,7 +694,8 @@ async function phonemeScoreES(blob,target,msgEl){
  const rep=await Promise.race([eng.assessBlob(blob,target,p=>{
   if(msgEl&&p&&p.message)msgEl.textContent=p.message+(p.stage==="model"&&p.totalBytes?" "+Math.round(100*(p.loadedBytes||0)/p.totalBytes)+"%":"")}),
   new Promise((_,rej)=>setTimeout(()=>rej(new Error("corrección por fonemas: tiempo agotado")),120000))]);
- const words=rep.words.map(w=>({w:w.display,s:w.score,ipa:w.ipa,
+ const words=rep.words.map(w=>({w:w.display,s:w.score,ipa:w.ipa,heard:w.heard||"",
+  status:w.status||"",diagnosis:w.diagnosis||null,startMs:w.startMs,endMs:w.endMs,
   phonemes:(w.phonemes||[]).map(ph=>({ipa:ph.ipa,s:ph.score,competing:ph.competingIpa,deleted:ph.deleted}))}));
  const checks=(rep.soundScores||[]).filter(s=>s.score<80).slice(0,4)
   .map(s=>[s.label,s.score+"/100 · "+s.weak+" de "+s.attempts+" sonidos flojos"]);
@@ -703,13 +704,13 @@ async function phonemeScoreES(blob,target,msgEl){
   calibration:rep.calibration,method:"phoneme",methodNote:rep.methodNote,
   accuracy:rep.accuracy,completeness:rep.completeness,mismatch:rep.mismatch}}
 window.SonoroPhonemeES={load:loadPhonemeES,score:phonemeScoreES};
-function reportHtml(target,sc){
+function reportHtml(target,sc,blob){
  const col=s=>s>=80?"word-good":s>=45?"word-ok":"word-bad";
  return `<div class="score">${sc.overall}<span class="small">/100</span></div>
  <p class="small">Escuché: «${esc(sc.heard)}»</p>
  ${sc.calibration?`<p class="small">Corrección ${sc.calibration.variant} · A ${sc.calibration.overallA} / B ${sc.calibration.overallB}${sc.calibration.overallC!=null?` / C ${sc.calibration.overallC}`:""} (misma grabación; cambia en Ajustes)</p>` :""}
- <div class="sent">${sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100" onclick="AE.playSprite(${arg(x.w)})">${esc(x.w)}</span>`).join(" ")}</div>
- <p class="small">Toca una palabra para oírla. Verde bien · amarillo casi · rojo practicar.</p>
+ <div class="sent">${window.SonoroEsWordDetail?SonoroEsWordDetail.colouredWords(sc.words,blob||null,target):sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100">${esc(x.w)}</span>`).join(" ")}</div>
+ <p class="small">Toca una palabra: nota, sonidos, tu voz y la muestra. Verde bien · amarillo casi · rojo practicar.</p>
  ${sc.method==="phoneme"?`<p class="small">🎯 ${esc(sc.methodNote||"Corrección por fonemas en este dispositivo.")}</p>`:`<p class="small">Corrección por reconocimiento de voz (el modelo de fonemas no cargó esta vez).</p>`}
  ${sc.words.some(x=>x.phonemes&&x.phonemes.length)?`<div class="sent" style="font-size:15px">${sc.words.map(x=>`<span style="display:inline-block;margin:2px 6px 2px 0"><b>${esc(x.w)}</b> ${esc(x.ipa||"")} ${(x.phonemes||[]).map(ph=>`<span class="${col(ph.s)}" title="${ph.s}/100${ph.deleted?" · no se oyó":ph.s<80&&ph.competing?" · sonó como /"+esc(ph.competing)+"/":""}" style="border:2px solid #171321;border-radius:999px;padding:0 7px;font-weight:800">/${esc(ph.ipa)}/ ${ph.s}</span>`).join(" ")}</span>`).join("")}</div>`:``}
  ${sc.checks.map(c=>`<p>🔊 <b>${esc(c[0])}</b>: ${esc(c[1])}</p>`).join("")}
@@ -5122,8 +5123,11 @@ function diagHtml(){
     if(d.status==="measured"){
       h+='<div>Nota de fonemas: <b>'+d.overall+'/100</b>'+
         (d.calibration?' <span class="small">(corrección '+esc(d.calibration.variant||"B")+')</span>':"")+"</div>"+
-        '<div class="small" data-no-i18n>'+(d.words||[]).map(function(w){
-          return esc(w.w)+" "+w.s;}).join(" · ")+"</div>"+
+        '<div data-no-i18n>'+(window.SonoroEsWordDetail
+          ?SonoroEsWordDetail.colouredWords(d.words||[],
+             (S.turns.filter(function(t){return t.who==="user"})[i]||{}).audio||null,d.text)
+          :(d.words||[]).map(function(w){return esc(w.w)+" "+w.s;}).join(" · "))+"</div>"+
+        '<div class="small">Toca una palabra: nota, sonidos, tu voz y la muestra.</div>'+
         (d.checks&&d.checks.length?d.checks.map(function(c){
           return '<div class="small">🔊 <b>'+esc(c[0])+"</b>: "+esc(c[1])+"</div>"}).join(""):"");
     }else if(d.status==="scoring"||d.status==="pending"){
@@ -7342,5 +7346,179 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 <!-- /sonoro-tutorial-reminders-v1 -->
+
+
+<!-- sonoro-es-word-detail-v1 -->
+<style id="sonoro-es-word-detail-v1-css">
+.es-diag-word{cursor:pointer;font:inherit;border:2px solid #171321;border-radius:10px;padding:2px 8px;margin:2px 1px;font-weight:800;color:#171321}
+.es-diag-word:focus-visible{outline:3px solid #5b2ee5;outline-offset:2px}
+#es-word-detail{position:fixed;inset:0;z-index:99998;background:rgba(20,20,30,.58);display:none;align-items:center;justify-content:center;padding:16px}
+#es-word-detail.on{display:flex}
+#es-word-detail .sheet{background:#fff;color:#171321;max-width:560px;width:100%;max-height:88vh;overflow:auto;border:3px solid #171321;border-radius:24px;padding:20px;box-shadow:6px 6px 0 #171321}
+#es-word-detail .x{float:right}
+#es-word-detail .analytics{background:#f3efff;border-radius:14px;padding:12px 14px;margin:10px 0}
+#es-word-detail .ctx{background:#fff7ed;border-radius:14px;padding:10px 12px;margin:10px 0}
+#es-word-detail .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#es-word-detail .chip{border:2px solid #171321;border-radius:10px;padding:4px 8px;font-weight:800}
+#es-word-detail .chip small{display:block;font-weight:600}
+#es-word-detail .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#es-word-detail .row button{flex:1;min-height:52px}
+</style>
+<script>
+(function(){
+"use strict";
+var registry={},seq=0;
+var PHRASES={"por favor":["please","请"],"muchas gracias":["thank you very much","非常感谢"],
+ "buenos días":["good morning","早上好"],"buenas tardes":["good afternoon","下午好"],
+ "buenas noches":["good night / good evening","晚上好"],"de nada":["you're welcome","不客气"],
+ "hasta luego":["see you later","回头见"],"me llamo":["my name is","我叫"],
+ "tengo hambre":["I am hungry","我饿了"],"tengo sed":["I am thirsty","我渴了"],
+ "por supuesto":["of course","当然"],"sin embargo":["however","然而"],
+ "en cambio":["on the other hand","相反"],"a veces":["sometimes","有时候"],
+ "de vez en cuando":["from time to time","偶尔"],"en seguida":["right away","马上"],
+ "cuánto cuesta":["how much does it cost","多少钱"],"dónde está":["where is","在哪里"]};
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+ .replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function col(s){return s>=80?"word-good":s>=45?"word-ok":"word-bad"}
+function clean(w){return String(w||"").toLowerCase().replace(/^[¿¡"'«(]+|[.,;:!?%"'»)]+$/g,"")}
+function phraseAt(words,i){
+  function pair(a,b){return clean(a)+" "+clean(b)}
+  if(i+1<words.length&&PHRASES[pair(words[i].w,words[i+1].w)])
+    return{phrase:pair(words[i].w,words[i+1].w),entry:PHRASES[pair(words[i].w,words[i+1].w)]};
+  if(i>0&&PHRASES[pair(words[i-1].w,words[i].w)])
+    return{phrase:pair(words[i-1].w,words[i].w),entry:PHRASES[pair(words[i-1].w,words[i].w)]};
+  return null;
+}
+function colouredWords(words,blob,sentence){
+  words=words||[];
+  return words.map(function(w,i){
+    var id="esd"+(++seq);
+    registry[id]={w:w,blob:blob||null,sentence:sentence||"",phrase:phraseAt(words,i)};
+    var s=isFinite(+w.s)?Math.round(+w.s):null;
+    return '<button type="button" class="es-diag-word '+col(s==null?0:s)+'" data-es-diag="'+id+'"'+
+      ' title="'+(s==null?"":s+"/100 · ")+'toca para ver el detalle" aria-label="Palabra: '+esc(w.w)+
+      (s==null?"":", "+s+" de 100")+'">'+esc(w.w)+'</button>';
+  }).join(" ");
+}
+function meaningFor(entry){
+  var word=clean(entry.w.w),ph=entry.phrase;
+  if(ph)return{title:ph.phrase,en:ph.entry[0],zh:ph.entry[1],phrase:true};
+  var d=null;
+  try{d=(typeof DATA!=="undefined"&&DATA.dict&&(DATA.dict[word]||DATA.dict[entry.w.w]))||null;
+    if(!d&&typeof DICT_NORM!=="undefined"&&typeof norm==="function")
+      d=DICT_NORM[norm(word)[0]||word]||null;}catch(e){}
+  return{title:entry.w.w,en:d?d[0]:"",zh:d?d[1]:"",phrase:false};
+}
+function playMine(entry){
+  var w=entry.w;
+  if(!entry.blob){if(typeof toast==="function")toast("Tu grabación de esta palabra no está disponible en esta sesión.");return}
+  try{
+    if(typeof AE!=="undefined"&&AE.kill)AE.kill();
+    var url=URL.createObjectURL(entry.blob),au=new Audio(url);
+    var hasSlice=w.startMs!=null&&w.endMs!=null&&w.endMs>w.startMs;
+    if(hasSlice)au.currentTime=Math.max(0,w.startMs/1000-0.08);
+    else if(typeof toast==="function")toast("Sin tiempos por palabra: suena tu frase completa.");
+    au.play();
+    if(hasSlice)setTimeout(function(){try{au.pause();URL.revokeObjectURL(url)}catch(e){}},
+      Math.max(300,w.endMs-w.startMs+220));
+    else au.onended=function(){try{URL.revokeObjectURL(url)}catch(e){}};
+  }catch(e){if(typeof toast==="function")toast("No se pudo reproducir tu grabación.")}
+}
+function playSample(entry,m){
+  var text=m.phrase?m.title:entry.w.w;
+  try{
+    /* word sprite slice when recorded; AE.playSprite falls back to
+       AE.tts, which the neural module overrides with ef_dora. */
+    if(typeof AE!=="undefined"&&AE.playSprite&&!m.phrase){AE.playSprite(text);return}
+    if(window.SonoroNeuralFast&&window.SonoroNeuralFast.speakText){
+      window.SonoroNeuralFast.speakText(text,1,"ef_dora");return}
+    if(typeof AE!=="undefined"&&AE.tts){AE.tts(text,1);return}
+  }catch(e){}
+  if(typeof toast==="function")toast("Audio de muestra no disponible.");
+}
+function openDetail(id){
+  var entry=registry[id];if(!entry)return;
+  var w=entry.w,m=meaningFor(entry);
+  var pop=document.getElementById("es-word-detail");
+  if(!pop){pop=document.createElement("div");pop.id="es-word-detail";
+    document.body.appendChild(pop);}
+  var s=isFinite(+w.s)?Math.round(+w.s):null;
+  var chips=(w.phonemes&&w.phonemes.length)
+    ?'<div class="chips">'+w.phonemes.map(function(ph){
+        var bg=ph.s>=80?"#dcfce7":ph.s>=45?"#fef9c3":"#fee2e2";
+        return '<span class="chip" style="background:'+bg+'">/'+esc(ph.ipa)+'/<small>'+
+          Math.round(+ph.s||0)+(ph.deleted?" · no se oyó":
+            ph.s<80&&ph.competing?" · sonó como /"+esc(ph.competing)+"/":"")+"</small></span>";
+      }).join("")+"</div>":"";
+  var analytics="";
+  if(s!=null||chips){
+    analytics='<div class="analytics"><div style="font-weight:900;font-size:20px">'+esc(w.w)+
+      (w.ipa?' <span style="color:#5a6f73;font-weight:700">'+esc(w.ipa)+"</span>":"")+
+      (s!=null?" · "+s+"/100":"")+"</div>"+
+      (w.heard&&w.status!=="correct"?'<p style="margin:4px 0">Se oyó: «'+esc(w.heard)+'».</p>':"")+
+      chips+
+      '<p style="margin:4px 0">'+esc(w.diagnosis&&w.diagnosis.message?w.diagnosis.message:
+        chips?"¡Bien dicho! Sigue así.":
+        "Nota por reconocimiento de voz: el modelo de fonemas no midió esta palabra.")+"</p></div>";
+  }
+  pop.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Palabra '+esc(m.title)+'">'+
+    '<button type="button" class="alt x" id="eswd-close" aria-label="Cerrar">✕</button>'+
+    '<h3 style="margin-top:0">'+esc(m.title)+"</h3>"+
+    (m.phrase?'<div class="small">Frase · tocaste: '+esc(w.w)+"</div>":"")+
+    (entry.sentence?'<div class="ctx"><b>En esta frase:</b> «'+esc(entry.sentence)+'»'+
+      '<div style="margin-top:4px"><b>English:</b> <span id="eswd-en">'+
+      (m.en?esc(m.en):"Translating…")+'</span> · <b>中文：</b><span id="eswd-zh">'+
+      (m.zh?esc(m.zh):"正在翻译…")+"</span></div></div>":
+      '<div class="ctx"><b>English:</b> <span id="eswd-en">'+(m.en?esc(m.en):"Translating…")+
+      '</span> · <b>中文：</b><span id="eswd-zh">'+(m.zh?esc(m.zh):"正在翻译…")+"</span></div>")+
+    analytics+
+    '<div class="row">'+
+    '<button type="button" id="eswd-sample">▶ Muestra</button>'+
+    '<button type="button" class="alt" id="eswd-mine">▶ Mi voz</button>'+
+    '<button type="button" class="alt" id="eswd-add">＋ Añadir a Palabras</button>'+
+    "</div></div>";
+  pop.classList.add("on");
+  (function(){
+    function fill(elId,tgt){
+      var el=document.getElementById(elId);if(!el)return;
+      var base=clean(m.title);
+      var ck="sonoro-word-meaning-v1|es|"+tgt+"|"+base;
+      try{var hit=localStorage.getItem(ck);if(hit){el.textContent=hit;return}}catch(e){}
+      if(!window.SonoroTranslate){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Traducir 试试。":"Translation unavailable — try 🌐 Traducir.";return}
+      window.SonoroTranslate.translate(base,"es",tgt).then(function(r){
+        var t=String(r.text||"").replace(/[。.]$/,"").trim();
+        if(!t)throw new Error("empty");
+        el.textContent=t;try{localStorage.setItem(ck,t)}catch(e){}
+      }).catch(function(){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Traducir 试试。":"Translation unavailable — try 🌐 Traducir."});
+    }
+    if(!m.en)fill("eswd-en","en");
+    if(!m.zh)fill("eswd-zh","zh");
+  })();
+  document.getElementById("eswd-close").onclick=closeDetail;
+  document.getElementById("eswd-sample").onclick=function(){playSample(entry,m)};
+  document.getElementById("eswd-mine").onclick=function(){playMine(entry)};
+  document.getElementById("eswd-add").onclick=function(){
+    if(typeof addWord==="function")addWord(m.phrase?clean(w.w):w.w);
+    this.textContent="✓ En Palabras";};
+  pop.onclick=function(e){if(e.target===pop)closeDetail()};
+}
+function closeDetail(){
+  var pop=document.getElementById("es-word-detail");
+  if(pop)pop.classList.remove("on");
+}
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("[data-es-diag]"):null;
+  if(b){e.preventDefault();e.stopPropagation();openDetail(b.dataset.esDiag);}
+},true);
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape")closeDetail();
+});
+window.SonoroEsWordDetail={colouredWords:colouredWords,open:openDetail,
+  registry:function(){return registry}};
+})();
+</script>
+<!-- /sonoro-es-word-detail-v1 -->
 
 </body></html>
