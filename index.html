@@ -3618,7 +3618,7 @@ add();
 </script>
 <!-- sonoro-ai-scenes-v1 -->
 <script>
-/* sonoro-ai-scenes-v1: FREE AI scenes (EN + ES parity).
+/* sonoro-scenes-redesign-v2 sonoro-ai-scenes-v1: FREE AI scenes (EN + ES parity).
    No fixed lines, no choices to pick: the user says anything (voice or
    typed), the NPC answers in character and keeps the conversation inside
    the scenario. Guardrails: unsafe / rude / personal-data / off-topic
@@ -3804,17 +3804,78 @@ function answerQ(S,t,cat){
 
 /* ---------- state / UI ---------- */
 var S=null,rec=null;
-function speak(text){
-  if(!S||!S.voice)return;
-  try{ if(!("speechSynthesis" in window))return;
+/* --- neural NPC voice: Kokoro (bf_emma EN / ef_dora ES), browser TTS only as fallback --- */
+var neural={worker:null,seq:0,pending:{},cache:{},ready:false,loading:false,audio:null,gen:0};
+function neuralWorker(){
+  if(neural.worker)return neural.worker;
+  var code="import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';\n"
+   +"let loading=null;\n"
+   +"async function ensure(){if(!loading){const dev=(typeof navigator!=='undefined'&&navigator.gpu)?'webgpu':'wasm';"
+   +"loading=KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:dev==='webgpu'?'q8f16':'q8',device:dev,"
+   +"progress_callback:function(p){postMessage({type:'progress',progress:p})}})"
+   +".catch(function(e){if(dev!=='webgpu')throw e;return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:function(p){postMessage({type:'progress',progress:p})}})});}"
+   +"return loading;}\n"
+   +"onmessage=async function(e){const d=e.data||{};try{const tts=await ensure();"
+   +"const audio=await tts.generate(d.text,{voice:d.voice,speed:1});"
+   +"postMessage({type:'audio',id:d.id,blob:audio.toBlob()});}"
+   +"catch(err){loading=null;postMessage({type:'error',id:d.id,message:String((err&&err.message)||err)});}};";
+  var w=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})),{type:"module"});
+  neural.worker=w;
+  w.onmessage=function(e){var d=e.data||{};
+    if(d.type==="progress"){var p=d.progress||{};
+      var pct=(p.total&&p.loaded!=null)?Math.round(100*p.loaded/p.total):null;
+      setVoiceStatus(L("Loading neural voice… ","Cargando voz neural… ")+(pct!=null?pct+"%":""));return;}
+    var pend=neural.pending[d.id];if(!pend)return;delete neural.pending[d.id];
+    if(d.type==="audio"){neural.ready=true;neural.loading=false;pend.resolve(d.blob);}
+    else pend.reject(new Error(d.message||"neural voice failed"));};
+  w.onerror=function(err){neural.loading=false;
+    Object.keys(neural.pending).forEach(function(id){neural.pending[id].reject(new Error("neural worker failed"));delete neural.pending[id];});
+    try{w.terminate()}catch(e){} neural.worker=null;};
+  return w;
+}
+function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el)el.textContent=msg;}
+function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
+function neuralGenerate(text){
+  var voice=ES?"ef_dora":"bf_emma",key=voice+"|"+text;
+  if(neural.cache[key])return Promise.resolve(neural.cache[key]);
+  return new Promise(function(resolve,reject){
+    var w;try{w=neuralWorker()}catch(e){reject(e);return}
+    var id=++neural.seq;
+    neural.pending[id]={resolve:function(b){if(b)neural.cache[key]=b;resolve(b)},reject:reject};
+    if(!neural.ready&&!neural.loading){neural.loading=true;
+      setVoiceStatus(L("Loading neural voice (first time ~92 MB, then cached)…","Cargando voz neural (primera vez ~92 MB, luego queda guardada)…"));}
+    w.postMessage({id:id,text:text,voice:voice});
+  });
+}
+function browserSpeak(text){
+  try{if(!("speechSynthesis" in window))return;
     speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);
     u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
-    var v=speechSynthesis.getVoices().find(function(x){
-      return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
-    if(v)u.voice=v;speechSynthesis.speak(u);
-  }catch(e){}}
-function stopSpeak(){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
+    var v=speechSynthesis.getVoices().find(function(x){return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
+    if(v)u.voice=v;
+    u.onstart=function(){setTalking(true)};u.onend=u.onerror=function(){setTalking(false)};
+    speechSynthesis.speak(u);}catch(e){}
+}
+function speak(text){
+  if(!S||!S.voice)return;
+  stopSpeak();var gen=++neural.gen;
+  setVoiceStatus(L("🎙️ Neural voice…","🎙️ Voz neural…"));
+  neuralGenerate(text).then(function(blob){
+    if(gen!==neural.gen||!S||!S.voice)return;
+    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
+    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
+    a.onended=a.onerror=function(){setTalking(false);URL.revokeObjectURL(url)};
+    return a.play();
+  }).catch(function(){
+    if(gen!==neural.gen)return;
+    setVoiceStatus(L("Neural voice unavailable here — browser voice","Voz neural no disponible aquí — voz del navegador"));
+    browserSpeak(text);
+  });
+}
+function stopSpeak(){neural.gen++;setTalking(false);
+  if(neural.audio){try{neural.audio.pause()}catch(e){}neural.audio=null}
+  try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
 function bubble(who,text){
   return '<div style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
    ';margin:8px 0"><div style="max-width:84%;padding:12px 16px;border:2.5px solid #171321;'+
@@ -3822,48 +3883,77 @@ function bubble(who,text){
    (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
    (who==="npc"?esc(S.npc)+" · ":"")+esc(text)+"</div></div>"}
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n</style>';
 function render(){
   var app=document.getElementById("app");if(!app||!S)return;
   var cat=CAT[S.cat]||CAT.daily;
+  var grad={food:"linear-gradient(160deg,#ff8a5c,#e03131 55%,#7b2d8b)",
+    school:"linear-gradient(160deg,#4dabf7,#5b2ee5 60%,#171321)",
+    shop:"linear-gradient(160deg,#f783ac,#a61e4d 55%,#5b2ee5)",
+    travel:"linear-gradient(160deg,#3bc9db,#1971c2 55%,#0b2a5b)",
+    health:"linear-gradient(160deg,#63e6be,#0ca678 55%,#065f46)",
+    directions:"linear-gradient(160deg,#ffd43b,#f08c00 55%,#a61e4d)",
+    work:"linear-gradient(160deg,#748ffc,#364fc7 55%,#171321)",
+    business:"linear-gradient(160deg,#9775fa,#5b2ee5 55%,#12082e)",
+    daily:"linear-gradient(160deg,#ffa94d,#e8590c 55%,#862e9c)"}[S.cat]||
+    "linear-gradient(160deg,#ffa94d,#e8590c 55%,#862e9c)";
+  var lastNpc="";for(var i=S.turns.length-1;i>=0;i--){if(S.turns[i].who==="npc"){lastNpc=S.turns[i].text;break}}
+  var motes="";for(var m=0;m<16;m++){motes+='<span class="ai-mote" style="left:'+(4+m*6)+'%;bottom:'+(8+(m*13)%55)+'%;animation-delay:'+(m*0.35)+'s"></span>'}
   app.innerHTML=
-   '<button type="button" class="alt" id="ai-back">← '+
-     L("All scenes","Todas las escenas")+'</button>'+
-   '<h1 style="margin:10px 0 4px">'+cat.emo+" "+esc(S.title)+
-     ' <span class="chip">🤖 AI</span></h1>'+
-   '<p class="small" style="font-size:16px">🎯 <b>'+L("Your goal:","Tu objetivo:")+
-     "</b> "+esc(cat.goal[ES?1:0])+"<br>"+
-     L("Say anything — there are no fixed lines. "+S.npc+" will answer and keep you in the scene. Pause any time; you will never be interrupted.",
-       "Di lo que quieras: no hay frases fijas. "+S.npc+" te responderá y te mantendrá en la escena. Haz pausas cuando quieras; nunca te interrumpirá.")+
-     '<br><span class="small">'+L("Small on-device AI NPC (not a cloud AI). Keep sentences simple.",
-       "NPC de IA pequeño en tu dispositivo (no es IA en la nube). Usa frases simples.")+"</span></p>"+
-   '<div id="ai-log" style="background:linear-gradient(180deg,#fff7e6,#fff);'+
-   'border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;'+
-   'padding:16px;min-height:240px;max-height:50vh;overflow:auto">'+
-   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+
-   (S.listening?bubble("user",S.interim||L("🎤 Listening… take your time, pauses are fine.",
-     "🎤 Escuchando… tómate tu tiempo, las pausas están bien.")):"")+
-   "</div>"+
-   '<div class="small" style="margin:10px 2px;font-size:15px;font-weight:700">'+esc(S.status)+"</div>"+
-   '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+
+   AI_CSS+
+   '<button type="button" class="alt ai-bigbtn" id="ai-back">← '+
+     L("All scenes · 返回","Todas las escenas · 返回")+'</button>'+
+   '<div class="ai-stage" id="ai-stage" style="background:'+grad+'">'+motes+
+     '<span class="ai-blob" style="width:180px;height:180px;left:-50px;top:-40px;background:#fff"></span>'+
+     '<span class="ai-blob" style="width:130px;height:130px;right:-30px;bottom:20px;background:#ffe066;animation-delay:1.2s"></span>'+
+     '<div style="position:relative;z-index:2;font-weight:900;letter-spacing:.14em;text-transform:uppercase;font-size:14px;opacity:.92">'+
+       esc(S.title)+' · 🤖 AI</div>'+
+     '<div class="ai-npc">'+cat.emo+'<span class="ai-ring"></span><span class="ai-ring r2"></span></div>'+
+     '<div class="ai-npcname">'+esc(S.npc)+'</div>'+
+     '<div class="ai-line">'+esc(lastNpc)+'</div>'+
+     '<div><span class="ai-goal">🎯 '+esc(cat.goal[ES?1:0])+'</span></div>'+
+   '</div>'+
+   '<div class="ai-steps"><span>① '+L("听 Listen","听 Escucha")+'</span><span>② '+
+     L("说 Say anything","说 Di lo que quieras")+'</span><span>③ 🆘 '+
+     L("需要帮助 Help me out","Ayuda Help me out")+'</span></div>'+
+   '<p class="small" style="font-size:16px;text-align:center;margin:6px 0">'+
+     L("Say anything — no fixed lines. You will never be interrupted; pause any time. Small on-device AI NPC, neural voice.",
+       "Di lo que quieras — sin frases fijas. Nunca te interrumpirá; pausa cuando quieras. NPC de IA en tu dispositivo, voz neural.")+
+     ' <span id="ai-voicestatus" style="font-weight:800"></span></p>'+
+   '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:8px">'+
    (S.listening
-     ?'<button type="button" id="ai-done" class="big" style="background:#e03131;color:#fff">■ '+
-       L("Done — your turn","Listo — tu turno")+"</button>"
-     :'<button type="button" id="ai-mic" class="big">🎤 '+
-       L("Start speaking","Empezar a hablar")+"</button>")+
-   '<button type="button" id="ai-help-open" class="alt" style="font-size:18px">🆘 '+
+     ?'<button type="button" id="ai-done" class="big ai-bigbtn" style="background:#e03131;color:#fff">■ '+
+       L("Done — your turn · 说完了","Listo — tu turno · 说完了")+"</button>"
+     :'<button type="button" id="ai-mic" class="big ai-bigbtn">🎤 '+
+       L("Start speaking · 开始说","Empezar a hablar · 开始说")+"</button>")+
+   '<button type="button" id="ai-help-open" class="alt ai-bigbtn">🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
-   '<button type="button" id="ai-voice" class="alt">'+
-     (S.voice?L("🔊 NPC voice on","🔊 Voz sí"):L("🔇 NPC voice off","🔇 Voz no"))+"</button>"+
-   '<button type="button" id="ai-end" class="alt">🏁 '+
+   '<button type="button" id="ai-voice" class="alt ai-bigbtn">'+
+     (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
+   '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
      L("End & report","Terminar e informe")+"</button></div>"+
-   '<div style="display:flex;gap:8px;margin-top:14px">'+
+   '<div class="small" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
+   (S.listening?'<div class="ai-line" style="border-style:dashed">'+esc(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo."))+"</div>":"")+
+   '<div style="display:flex;gap:8px;margin-top:12px">'+
    '<input id="ai-input" type="text" placeholder="'+
      L("…or type what you want to say","…o escribe lo que quieres decir")+
-     '" style="flex:1;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
-   '<button type="button" id="ai-send">'+L("Send","Enviar")+"</button></div>"+
+     '" style="flex:1;padding:15px 18px;border:2.5px solid #171321;border-radius:999px;font-size:18px;min-height:56px">'+
+   '<button type="button" id="ai-send" class="ai-bigbtn">'+L("Send","Enviar")+"</button></div>"+
    (S.helpOpen?helpHtml():"")+
-   (S.report?reportHtml():"");
+   (S.report?reportHtml():"")+
+   '<div class="ai-log2" id="ai-log">'+
+   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+"</div>";
   wire();
+  var stage=document.getElementById("ai-stage");
+  if(stage&&!stage.dataset.parallax){stage.dataset.parallax="1";
+    stage.addEventListener("pointermove",function(e){
+      var r=stage.getBoundingClientRect();
+      var dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;
+      stage.querySelectorAll(".ai-blob").forEach(function(b,i){
+        b.style.translate=(dx*(i?-26:34))+"px "+(dy*(i?-18:22))+"px";});
+      var npc=stage.querySelector(".ai-npc");
+      if(npc)npc.style.translate=(dx*12)+"px "+(dy*8)+"px";
+    });}
   var log=document.getElementById("ai-log");if(log)log.scrollTop=log.scrollHeight;
 }
 function helpHtml(){
