@@ -69,7 +69,11 @@ function esG2P(word,spain){
       out.push(ES_VOWEL[c]);i++;continue}
     var single={p:"P",t:"T",k:"K",f:"F",s:"S",m:"M",l:"L",w:"W",
       n:(n==="k"||n==="g"||n==="c"||n==="q")?"NG":"N",r:"R"};
-    if(single[c])out.push(single[c]);
+    /* es-audit2-fix: word-initial r (rápido) and r after n/l/s is the
+       trill, like rr; the engine used to expect a tap there while the
+       rr drill taught the trill. */
+    if(c==="r"&&(i===0||"nls".indexOf(w[i-1])>=0))out.push("R","R");
+    else if(single[c])out.push(single[c]);
     i++;
   }
   if(!out.length)return["AA0"];
