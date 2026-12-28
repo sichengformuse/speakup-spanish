@@ -8256,4 +8256,308 @@ document.addEventListener("DOMContentLoaded",inject);inject();
 }
 </style>
 <!-- /sonoro-mobile-welcome-nav-v1 -->
+
+
+
+
+
+<!-- sonoro-flashcards-v1 -->
+<style id="sonoro-flashcards-v1-css">
+#sn-fc{margin:14px 0;padding:16px;border:3px solid #171321;border-radius:20px;background:linear-gradient(135deg,#fff7d6,#ffe3ef);box-shadow:4px 4px 0 #171321;color:#171321}
+#sn-fc h2{margin:0 0 4px;font-size:22px}#sn-fc .sn-sub{margin:0 0 10px;opacity:.8;font-size:14px}
+#sn-fc .sn-modes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#sn-fc button{font:inherit;font-weight:800;border:2.5px solid #171321;border-radius:999px;padding:9px 14px;background:#fff;cursor:pointer;min-height:44px}
+#sn-fc button.on{background:#171321;color:#ffe45e}#sn-fc button:disabled{opacity:.55;cursor:default}
+#sn-fc .sn-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;margin:8px 0}
+#sn-fc .sn-meta span{background:#fff;border:2px solid #171321;border-radius:999px;padding:3px 10px}
+#sn-fc .sn-stage{perspective:900px;margin:12px 0}
+#sn-fc .sn-card{position:relative;min-height:210px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.2,.7,.3,1.2);cursor:pointer;outline:none}
+#sn-fc .sn-card.flip{transform:rotateY(180deg)}
+#sn-fc .sn-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:3px solid #171321;border-radius:18px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;overflow:auto}
+#sn-fc .sn-back{transform:rotateY(180deg);background:#e8fbff}
+#sn-fc .sn-word{font-size:40px;font-weight:900;overflow-wrap:anywhere}
+#sn-fc .sn-ipa{font-size:18px;opacity:.75}#sn-fc .sn-meaning{font-size:24px;font-weight:800;overflow-wrap:anywhere}
+#sn-fc .sn-ex{font-style:italic;opacity:.85;max-width:560px}
+#sn-fc .sn-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+#sn-fc .sn-know{background:#b8f3c9!important}#sn-fc .sn-learn{background:#ffd6d6!important}
+#sn-fc .sn-opts{display:grid;gap:8px;margin:12px 0}
+#sn-fc .sn-opt{text-align:left;border-radius:14px;white-space:normal}
+#sn-fc .sn-opt.right{background:#b8f3c9}#sn-fc .sn-opt.wrong{background:#ffd6d6}
+#sn-fc input[type=text]{font:inherit;font-size:20px;padding:12px;border:2.5px solid #171321;border-radius:14px;width:min(420px,100%);box-sizing:border-box;text-align:center}
+#sn-fc .sn-feed{min-height:28px;font-weight:800;text-align:center;margin:8px 0}
+#sn-fc .sn-nori{text-align:center;font-weight:700}
+@media(max-width:430px){#sn-fc .sn-word{font-size:32px}#sn-fc .sn-card{min-height:190px}}
+@media(prefers-reduced-motion:reduce){#sn-fc .sn-card{transition:none}}
+</style>
+<script>
+(function(){
+"use strict";
+var ES = "es" === "es";
+var INTERVALS=[0,1,3,7,14,30];
+var session={mode:"flash",deck:[],idx:0,flip:false,answered:false,done:0,right:0,started:false,opts:[]};
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function uiLang(){
+  try{
+    if(ES){var p=(typeof profile==="function")?profile():null;return (p&&p.settings&&p.settings.uiLang)||"es"}
+    var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
+    return (st&&st.prefs&&st.prefs.uiLang)||"en";
+  }catch(e){return ES?"es":"en"}
+}
+/* L(primary, secondary): EN primary=English secondary=Chinese; ES primary=Spanish secondary=English */
+function L(a,b){
+  var m=uiLang();
+  if(ES){ if(m==="en")return b; if(m==="both")return a+" / "+b; return a; }
+  if(m==="zh")return b; if(m==="both")return a+" / "+b; return a;
+}
+function accountId(){
+  try{
+    if(ES){
+      if(typeof unifiedGetEs==="function"){var u=unifiedGetEs();if(u&&(u.uid||u.username||u.email))return String(u.uid||u.username||u.email)}
+      if(typeof user==="string"&&user)return user;
+      return "guest";
+    }
+    var st=window.__SPEAKUP__&&window.__SPEAKUP__.state;
+    return (st&&st.accountId)||"guest";
+  }catch(e){return "guest"}
+}
+function storeKey(){return "sonoro.flashcards."+(ES?"es":"en")+"."+accountId()}
+function loadSrs(){try{var v=JSON.parse(localStorage.getItem(storeKey())||"{}");return (v&&typeof v==="object"&&!Array.isArray(v))?v:{}}catch(e){return{}}}
+function saveSrs(s){try{localStorage.setItem(storeKey(),JSON.stringify(s))}catch(e){}}
+function srsFor(srs,w){var r=srs[w];if(!r||typeof r!=="object")r={box:0,due:0,seen:0,right:0};
+  r.box=Math.max(0,Math.min(5,Math.round(+r.box)||0));r.due=+r.due||0;r.seen=+r.seen||0;r.right=+r.right||0;return r}
+function grade(word,ok){
+  var srs=loadSrs(),r=srsFor(srs,word);
+  r.seen++; if(ok){r.right++;r.box=Math.min(5,r.box+1)}else{r.box=Math.max(0,r.box-1)}
+  r.due=Date.now()+(ok?INTERVALS[r.box]*864e5:10*60e3);
+  r.last=Date.now(); srs[word]=r; saveSrs(srs); return r;
+}
+function exampleFor(word,saved){
+  if(saved&&saved.example)return saved.example;
+  try{
+    var texts=[];
+    if(ES){(DATA.passages||[]).forEach(function(p){(p.sents||p.sentences||[]).forEach(function(sn){texts.push(Array.isArray(sn)?sn[0]:String(sn||""))});
+      if(p.text)texts.push(p.text);(p.paragraphs||[]).forEach(function(x){texts.push(x)})})}
+    else{((window.PracticeEngine&&window.PracticeEngine.PASSAGES)||[]).forEach(function(p){
+      (p.paragraphs||[]).forEach(function(x){texts.push(x)});if(p.text)texts.push(p.text)})}
+    var re=new RegExp("(^|[^A-Za-zÀ-ÿ])"+word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^A-Za-zÀ-ÿ]|$)","i");
+    for(var i=0;i<texts.length;i++){
+      var parts=String(texts[i]).split(/(?<=[.!?。！？])\s+/);
+      for(var j=0;j<parts.length;j++)if(re.test(parts[j])&&parts[j].length<220)return parts[j].trim();
+    }
+  }catch(e){}
+  return "";
+}
+function cards(){
+  var out=[];
+  try{
+    if(ES){
+      var p=profile();
+      (p.words||[]).forEach(function(w){
+        var d=null;try{d=DATA.dict[w]||DICT_NORM[norm(w)[0]]}catch(e){}
+        var ip="";try{ip=ipa(w)}catch(e){}
+        out.push({word:w,ipa:ip,meaning:d?d[0]:"",zh:d?d[1]:"",example:exampleFor(w,null)});
+      });
+    }else{
+      var st=window.__SPEAKUP__.state;
+      Object.keys(st.vocab||{}).forEach(function(k){
+        var v=st.vocab[k]||{},w=v.word||k,lk={};
+        try{lk=window.SonoroWordTap.lookup(w)||{}}catch(e){}
+        var meaning=v.meaning||lk.en||"",zh=lk.zh||"";
+        if(/[\u4e00-\u9fff]/.test(meaning)&&!zh){zh=meaning;meaning=lk.en||""}
+        out.push({word:w,ipa:v.phonetic||lk.ipa||"",meaning:meaning,zh:zh,example:exampleFor(w,v)});
+      });
+    }
+  }catch(e){}
+  return out.filter(function(c){return c.word});
+}
+function meaningText(c){
+  if(ES)return [c.meaning,c.zh].filter(Boolean).join(" · ");
+  return [c.meaning,c.zh].filter(Boolean).join(" · ");
+}
+function primaryMeaning(c){return c.meaning||c.zh||""}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function buildDeck(shuffled){
+  var all=cards(),srs=loadSrs(),now=Date.now();
+  var due=all.filter(function(c){return srsFor(srs,c.word).due<=now});
+  var rest=all.filter(function(c){return srsFor(srs,c.word).due>now});
+  due.sort(function(a,b){return srsFor(srs,a.word).due-srsFor(srs,b.word).due});
+  session.deck=shuffled?shuffle(all):due.concat(rest);
+  session.idx=0;session.flip=false;session.answered=false;session.done=0;session.right=0;session.started=true;
+  makeOpts();
+}
+function distractors(c){
+  var pool=cards().filter(function(x){return x.word!==c.word&&primaryMeaning(x)&&primaryMeaning(x)!==primaryMeaning(c)})
+    .map(primaryMeaning);
+  if(pool.length<3){
+    try{
+      if(ES){Object.keys(DATA.dict).forEach(function(k){var m=DATA.dict[k]&&DATA.dict[k][0];if(m&&m!==primaryMeaning(c))pool.push(m)})}
+      else{["happy","quickly","a place to sleep","to begin","very big","a small animal","to speak quietly","full of light"]
+        .forEach(function(m){if(m!==primaryMeaning(c))pool.push(m)})}
+    }catch(e){}
+  }
+  var uniq=[];pool.forEach(function(m){if(uniq.indexOf(m)<0)uniq.push(m)});
+  return shuffle(uniq).slice(0,3);
+}
+function makeOpts(){
+  var c=session.deck[session.idx];
+  session.opts=c?shuffle([primaryMeaning(c)].concat(distractors(c))):[];
+}
+function hear(word){
+  try{
+    if(ES){AE.playSprite(word);return}
+    if(typeof speakWord==="function"){speakWord(word,false);return}
+  }catch(e){}
+  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(word);u.lang=ES?"es-ES":"en-GB";speechSynthesis.speak(u)}catch(e){}
+}
+function noriLine(){
+  var lines=ES?["🌱 Nori: ¡Tú puedes!","🌱 Nori: Poco a poco, palabra a palabra.","🌱 Nori: ¡Buen ritmo! Sigue así."]
+              :["🌱 Nori: You’ve got this! 加油！","🌱 Nori: One word at a time. 一次一个词。","🌱 Nori: Great rhythm — keep going!"];
+  return lines[session.done%lines.length];
+}
+function panel(){return document.getElementById("sn-fc")}
+function render(){
+  var el=panel();if(!el)return;
+  var all=cards(),srs=loadSrs(),now=Date.now();
+  var due=all.filter(function(c){return srsFor(srs,c.word).due<=now}).length;
+  var known=all.filter(function(c){return srsFor(srs,c.word).box>=3}).length;
+  var title=ES?L("🃏 Tarjetas y tests","🃏 Flashcards & tests"):L("🃏 Flashcards & tests","🃏 单词卡与小测");
+  var h="<h2>"+esc(title)+"</h2><p class='sn-sub'>"+
+    esc(ES?L("Repasa tus palabras guardadas. Los resultados ajustan cuándo vuelve cada palabra.","Review your saved words. Results set when each word comes back.")
+          :L("Review your saved words. Results set when each word comes back.","复习你收藏的单词，结果会决定每个词下次出现的时间。"))+"</p>";
+  h+="<div class='sn-modes' role='tablist'>"+
+    [["flash",ES?L("Tarjetas","Flashcards"):L("Flashcards","单词卡")],
+     ["mcq",ES?L("Significado","Meaning MCQ"):L("Meaning MCQ","意思选择题")],
+     ["spell",ES?L("Ortografía","Spelling"):L("Spelling","拼写")]].map(function(m){
+      return "<button type='button' data-fc-mode='"+m[0]+"' class='"+(session.mode===m[0]?"on":"")+"'>"+esc(m[1])+"</button>"}).join("")+
+    "<button type='button' data-fc-shuffle>🔀 "+esc(ES?L("Mezclar","Shuffle"):L("Shuffle","打乱"))+"</button></div>";
+  h+="<div class='sn-meta'><span>"+esc(ES?L("Palabras","Words"):L("Words","单词"))+": "+all.length+"</span>"+
+     "<span>"+esc(ES?L("Para hoy","Due"):L("Due","待复习"))+": "+due+"</span>"+
+     "<span>"+esc(ES?L("Dominadas","Known"):L("Known","已掌握"))+": "+known+"</span>"+
+     (session.started?"<span>"+Math.min(session.done,session.deck.length)+" / "+session.deck.length+"</span>":"")+"</div>";
+  if(!all.length){
+    h+="<p class='sn-feed'>"+esc(ES?L("Todavía no hay palabras. Añade una arriba o toca una palabra en una lectura.","No words yet. Add one above or tap a word in a reading.")
+      :L("No words yet. Add one above, or tap a word in a passage and choose Add to Words.","还没有单词。在上方添加，或点文章里的词加入单词表。"))+"</p>";
+    el.innerHTML=h;bind(el);return;
+  }
+  if(!session.started)buildDeck(false);
+  if(session.idx>=session.deck.length){
+    h+="<p class='sn-feed'>🎉 "+esc(ES?L("¡Sesión terminada!","Session complete!"):L("Session complete!","本轮完成！"))+
+       " "+session.right+" / "+session.deck.length+"</p><p class='sn-nori'>"+esc(noriLine())+"</p>"+
+       "<div class='sn-row'><button type='button' data-fc-restart>↻ "+esc(ES?L("Otra ronda","Again"):L("Again","再来一轮"))+"</button></div>";
+    el.innerHTML=h;bind(el);return;
+  }
+  var c=session.deck[session.idx],r=srsFor(srs,c.word);
+  h+="<div class='sn-meta'><span>"+(session.idx+1)+" / "+session.deck.length+"</span><span>"+
+     esc(ES?L("Caja","Box"):L("Box","盒子"))+" "+r.box+"/5</span></div>";
+  if(session.mode==="flash"){
+    h+="<div class='sn-stage'><div class='sn-card"+(session.flip?" flip":"")+"' data-fc-card tabindex='0' role='button' aria-label='"+
+       esc(ES?L("Toca para girar","Tap to flip"):L("Tap to flip","点按翻卡"))+"'>"+
+       "<div class='sn-face'><div class='sn-word'>"+esc(c.word)+"</div>"+
+       (c.ipa?"<div class='sn-ipa'>"+esc(c.ipa)+"</div>":"")+
+       "<div>"+esc(ES?L("Toca para ver el significado","Tap to see the meaning"):L("Tap to see the meaning","点按看意思"))+"</div></div>"+
+       "<div class='sn-face sn-back'><div class='sn-word' style='font-size:30px'>"+esc(c.word)+"</div>"+
+       "<div class='sn-meaning'>"+esc(meaningText(c)||(ES?L("Sin significado guardado","No meaning saved"):L("No meaning saved yet","还没有保存意思")))+"</div>"+
+       (c.example?"<div class='sn-ex'>“"+esc(c.example)+"”</div>":"")+"</div></div></div>"+
+       "<div class='sn-row'><button type='button' data-fc-hear>▶ "+esc(ES?L("Oír","Hear"):L("Hear","听发音"))+"</button>"+
+       "<button type='button' class='sn-learn' data-fc-grade='0'>↩ "+esc(ES?L("Aún aprendo","Still learning"):L("Still learning","还在学"))+"</button>"+
+       "<button type='button' class='sn-know' data-fc-grade='1'>✓ "+esc(ES?L("Lo sé","Know it"):L("Know it","我会了"))+"</button></div>";
+  }else if(session.mode==="mcq"){
+    h+="<div class='sn-stage'><div class='sn-face' style='position:static;min-height:150px'><div class='sn-word'>"+esc(c.word)+"</div>"+
+       (c.ipa?"<div class='sn-ipa'>"+esc(c.ipa)+"</div>":"")+
+       "<div>"+esc(ES?L("¿Qué significa?","What does it mean?"):L("What does it mean?","它是什么意思？"))+"</div></div></div>"+
+       "<div class='sn-row'><button type='button' data-fc-hear>▶ "+esc(ES?L("Oír","Hear"):L("Hear","听发音"))+"</button></div>"+
+       "<div class='sn-opts'>"+session.opts.map(function(o,i){
+         return "<button type='button' class='sn-opt' data-fc-opt='"+i+"'>"+(i+1)+". "+esc(o)+"</button>"}).join("")+"</div>"+
+       "<div class='sn-feed' data-fc-feed></div>"+
+       (session.answered?"<div class='sn-row'><button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button></div>":"");
+  }else{
+    h+="<div class='sn-stage'><div class='sn-face' style='position:static;min-height:150px'>"+
+       "<div class='sn-meaning'>"+esc(meaningText(c)||"—")+"</div>"+
+       (c.ipa?"<div class='sn-ipa'>"+esc(c.ipa)+"</div>":"")+
+       "<div>"+esc(ES?L("Escucha y escribe la palabra (con acentos).","Listen and type the word (with accents).")
+                     :L("Listen and type the word.","听一听，拼出这个词。"))+"</div></div></div>"+
+       "<div class='sn-row'><button type='button' data-fc-hear>▶ "+esc(ES?L("Oír","Hear"):L("Hear","听发音"))+"</button></div>"+
+       "<div class='sn-row'><input type='text' data-fc-input autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='"+
+       esc(ES?L("Escribe aquí…","Type here…"):L("Type here…","在这里输入…"))+"' "+(session.answered?"disabled":"")+">"+
+       (session.answered?"<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>"
+                        :"<button type='button' data-fc-check>"+esc(ES?L("Comprobar","Check"):L("Check","检查"))+"</button>")+"</div>"+
+       "<div class='sn-feed' data-fc-feed></div>";
+  }
+  h+="<p class='sn-nori'>"+esc(noriLine())+"</p>";
+  el.innerHTML=h;bind(el);
+  var inp=el.querySelector("[data-fc-input]");if(inp&&!session.answered)inp.focus();
+}
+function next(){session.idx++;session.flip=false;session.answered=false;makeOpts();render()}
+function feed(msg){var f=panel()&&panel().querySelector("[data-fc-feed]");if(f)f.textContent=msg}
+function stripAccents(s){return s.replace(/ñ/g,"\uE000").normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function checkSpelling(){
+  var c=session.deck[session.idx],inp=panel().querySelector("[data-fc-input]");
+  var got=(inp?inp.value:"").trim().toLowerCase(),want=c.word.toLowerCase();
+  if(!got){feed(ES?L("Escribe la palabra primero.","Type the word first."):L("Type the word first.","先输入单词。"));return}
+  session.answered=true;session.done++;
+  var exact=got===want;
+  var accentOnly=ES&&!exact&&stripAccents(got)===stripAccents(want);
+  if(exact)session.right++;
+  grade(c.word,exact);
+  render();
+  feed(exact?(ES?L("✅ ¡Correcto!","✅ Correct!"):L("✅ Correct!","✅ 拼对了！"))
+    :accentOnly?L("Casi: falta el acento. Es «"+c.word+"».","Almost — watch the accent: “"+c.word+"”.")
+    :(ES?L("❌ Es «"+c.word+"».","❌ It is “"+c.word+"”."):L("❌ It is “"+c.word+"”.","❌ 正确拼写是 “"+c.word+"”。")));
+}
+function bind(el){
+  el.querySelectorAll("[data-fc-mode]").forEach(function(b){b.onclick=function(){
+    session.mode=b.dataset.fcMode;buildDeck(false);render()}});
+  var sh=el.querySelector("[data-fc-shuffle]");if(sh)sh.onclick=function(){buildDeck(true);render()};
+  var rs=el.querySelector("[data-fc-restart]");if(rs)rs.onclick=function(){buildDeck(false);render()};
+  var card=el.querySelector("[data-fc-card]");
+  if(card){card.onclick=function(){session.flip=!session.flip;render()};
+    card.onkeydown=function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();session.flip=!session.flip;render()}}}
+  var hb=el.querySelector("[data-fc-hear]");if(hb)hb.onclick=function(e){e.stopPropagation();hear(session.deck[session.idx].word)};
+  el.querySelectorAll("[data-fc-grade]").forEach(function(b){b.onclick=function(){
+    var ok=b.dataset.fcGrade==="1";session.done++;if(ok)session.right++;
+    grade(session.deck[session.idx].word,ok);next()}});
+  el.querySelectorAll("[data-fc-opt]").forEach(function(b){b.onclick=function(){
+    if(session.answered)return;session.answered=true;session.done++;
+    var c=session.deck[session.idx],ok=session.opts[+b.dataset.fcOpt]===primaryMeaning(c);
+    if(ok)session.right++;grade(c.word,ok);
+    el.querySelectorAll("[data-fc-opt]").forEach(function(x){
+      x.disabled=true;
+      if(session.opts[+x.dataset.fcOpt]===primaryMeaning(c))x.classList.add("right");
+      else if(x===b)x.classList.add("wrong")});
+    feed(ok?(ES?L("✅ ¡Correcto!","✅ Correct!"):L("✅ Correct!","✅ 答对了！"))
+           :(ES?L("❌ Significa: ","❌ It means: ")+meaningText(c):L("❌ It means: ","❌ 意思是：")+meaningText(c)));
+    var row=document.createElement("div");row.className="sn-row";
+    row.innerHTML="<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>";
+    el.appendChild(row);row.querySelector("button").onclick=next;row.querySelector("button").focus();
+  }});
+  var chk=el.querySelector("[data-fc-check]");if(chk)chk.onclick=checkSpelling;
+  var inp=el.querySelector("[data-fc-input]");
+  if(inp)inp.onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();checkSpelling()}};
+  var nx=el.querySelector("[data-fc-next]");if(nx)nx.onclick=next;
+}
+document.addEventListener("keydown",function(e){
+  var el=panel();if(!el||session.mode!=="mcq"||session.answered)return;
+  if(/^[1-4]$/.test(e.key)){var b=el.querySelector("[data-fc-opt='"+(+e.key-1)+"']");if(b)b.click()}
+});
+function isWordsView(){
+  var app=document.getElementById("app");if(!app)return false;
+  if(ES)return !!app.querySelector("#newword")&&/Mis palabras|My words/.test(app.textContent||"");
+  return !!app.querySelector("#wq")&&!!app.querySelector("#addword");
+}
+function inject(){
+  if(!isWordsView())return;
+  if(panel())return;
+  var app=document.getElementById("app");
+  var sec=document.createElement("section");sec.id="sn-fc";sec.setAttribute("aria-label","Flashcards");
+  var head=app.querySelector("h1,h2");
+  if(head&&head.nextSibling)app.insertBefore(sec,head.nextSibling);else app.insertBefore(sec,app.firstChild);
+  session.started=false;render();
+}
+try{new MutationObserver(function(){inject()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+inject();
+window.SonoroFlashcards={cards:cards,grade:grade,loadSrs:loadSrs,buildDeck:buildDeck,render:render,session:session};
+})();
+</script>
+<!-- /sonoro-flashcards-v1 -->
+
 </body></html>
