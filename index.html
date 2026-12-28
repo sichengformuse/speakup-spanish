@@ -4682,7 +4682,7 @@ function neuralGenerate(text,speed,token,voiceOverride,pri){
   p.then(function(){delete neural.inflight[key]},function(){delete neural.inflight[key]});
   return p;
 }
-function preloadNeural(reason){
+function preloadNeural(reason){npcLoad();
   if(neural.preloaded||neural.ready||neural.loading)return;
   try{var c=navigator.connection;
     if(reason==="idle"&&c&&(c.saveData||/2g/.test(c.effectiveType||"")))return;}catch(e){}
@@ -4769,6 +4769,74 @@ function playAckEs(ack){
   setTalking(true);
   AE.playSlice("ack",hit[0],hit[1]-hit[0],1).catch(function(){ackUntil=0});
 }
+
+/* sonoro-npc-sprite-v1: pre-recorded NPC clause sprite — instant reply audio.
+   Greedy longest-clause match against manifest; dynamic sentences
+   generate in parallel while sprite clauses play. */
+var NPC_MANIFEST={"Abrimos a las nueve y cerramos a las ocho.":[0.0,2.468],"Buena pregunta: sí, creo que sí.":[2.718,2.199],"Claro, gracias por pedirlo tan educadamente.":[5.167,2.912],"Claro.":[8.329,0.553],"Cuesta unos cinco euros.":[9.131,1.625],"Cuéntame un poco más de eso.":[11.007,1.901],"Di gracias y hasta luego cuando quieras.":[13.158,2.394],"En Singapur, Samaritans of Singapore es gratis en el 1767 (24 h), o llama al 995/999 si crees que podrías hacerte daño.":[15.802,12.437],"Entendido.":[28.489,0.751],"Gracias, ha sido una respuesta muy completa.":[29.49,2.669],"Has terminado la escena muy bien.":[32.409,2.279],"Importas: cuéntaselo ahora a un adulto de confianza.":[34.938,3.085],"Ja, no nos vayamos por las ramas: seguimos aquí juntos.":[38.274,3.219],"Justo allí, a la derecha, no tiene pérdida.":[41.742,2.769],"La próxima vez terminamos el objetivo juntos.":[44.762,2.844],"Mantengamos esta escena segura y amable.":[47.856,2.81],"Me alegra mucho que me lo digas.":[50.916,1.977],"Muy bien.":[53.143,0.778],"No hay problema, no te preocupes.":[54.171,2.161],"No necesitas compartir datos privados conmigo.":[56.581,3.011],"Pausamos la escena aquí; me quedo contigo.":[59.842,2.478],"Perfecto.":[62.57,0.721],"Seamos educados, eso también te ayuda en la vida real.":[63.542,3.276],"Siento oír eso.":[67.068,1.232],"Sin problema.":[68.55,1.061],"Sí, claro que puedes.":[69.861,1.436],"Vuelve cuando quieras.":[71.547,1.437],"Ya has hecho todo en esta escena.":[73.234,2.119],"¡De nada!":[75.603,0.689],"¡Hasta luego!":[76.542,0.898],"¿A dónde quieres ir?":[77.69,1.31],"¿Acordamos el próximo paso y el plazo?":[79.25,2.536],"¿Algo más antes de despedirnos?":[82.036,2.026],"¿Confirmamos todo y nos despedimos?":[84.312,2.299],"¿Cuál es el mayor riesgo y cómo lo reducimos?":[86.86,2.819],"¿Cuál es el mayor riesgo, y cómo lo reducimos?":[89.929,2.823],"¿Cuándo empezó, y va mejor o peor?":[93.002,2.126],"¿Cuántas noches te quedas con nosotros?":[95.378,2.373],"¿Cómo te sientes con eso?":[98.001,1.625],"¿Cómo trabajas con otras personas en un equipo?":[99.876,2.768],"¿Desde cuándo te sientes así?":[102.894,1.919],"¿Duermes y bebes agua?":[105.063,1.5],"¿Duermes y bebes suficiente agua?":[106.813,2.111],"¿Entiendes el consejo, o te lo repito más despacio?":[109.174,3.137],"¿Eso entra en tu presupuesto?":[112.561,1.802],"¿Está todo bien con tu pedido?":[114.613,2.194],"¿Has tomado alguna medicina?":[117.057,1.806],"¿Hay algo más que quieras preguntarme?":[119.112,2.118],"¿Necesitas desayuno o que te despertemos?":[121.48,2.67],"¿Pagas en efectivo o con tarjeta?":[124.4,2.144],"¿Prefieres ventana o pasillo?":[126.794,1.89],"¿Puedes contarme un poco más de eso?":[128.934,2.269],"¿Puedes darme un ejemplo real de eso?":[131.453,2.418],"¿Quieres algo más o eso es todo?":[134.121,1.992],"¿Quieres preguntar el precio o pedir algo más?":[136.362,2.648],"¿Quieres preguntar por el horario, el desayuno o las maletas?":[139.26,3.469],"¿Quieres probártelo o te enseño otro?":[142.979,2.24],"¿Quieres probártelo?":[145.469,1.287],"¿Qué datos apoyan esa cifra?":[147.006,1.964],"¿Qué datos apoyan esa idea?":[149.22,2.024],"¿Qué estás buscando hoy?":[151.495,1.601],"¿Qué harás antes de la clase de mañana?":[153.345,2.311],"¿Qué harás después?":[155.906,1.099],"¿Qué necesitas del resto del equipo?":[157.255,2.124],"¿Qué parte es la más difícil para ti?":[159.63,2.299],"¿Qué quieres beber con eso?":[162.179,1.674],"¿Qué quieres tomar?":[164.102,1.166],"¿Qué talla o color buscas?":[165.518,1.702],"¿Qué talla o color prefieres?":[167.47,1.851],"¿Qué te gustaría aprender en este puesto?":[169.571,2.394],"¿Repito la última parte más despacio?":[172.215,2.438],"¿Sabes el nombre de la calle?":[174.903,1.844],"¿Te ayudaría un mapa?":[176.997,1.452],"¿Te explico qué hacer si no mejora?":[178.698,2.216],"¿Te lo envuelvo o lo pagas así?":[181.164,2.115],"¿Te lo envuelvo?":[183.529,1.028],"¿Terminamos con educación?":[184.808,1.598],"¿Tienes alguna pregunta para mí?":[186.655,1.935],"¿Tienes una reserva o necesitas un billete?":[188.84,2.763],"¿Vas andando o en autobús?":[191.853,1.825],"¿Viajas con maletas hoy?":[193.928,1.575],"¿Y qué pasó después?":[195.753,1.411],"¿Ya sabes el camino, o miramos el mapa otra vez?":[197.414,3.019],"Claro, más despacio:":[200.683,1.411],"Volvamos a lo nuestro:":[202.344,1.385],"Entonces,":[203.979,0.767],"Sigamos en nuestra escena:":[204.996,1.746],"Claro:":[206.992,0.546],"anotado.":[207.788,0.695],"cuesta unos cinco euros.":[208.733,1.625],"¿Quieres algo más con tu":[210.608,1.451],"o eso es todo?":[212.309,1.097],"Sin problema, sin":[213.657,1.362],"Vale, buscas":[215.269,1.075],"De acuerdo:":[216.594,0.746],"agua":[217.59,0.476],"arroz":[218.316,0.539],"bag":[219.105,0.468],"billete":[219.823,0.734],"bocadillo":[220.807,0.863],"book":[221.92,0.494],"cafe":[222.665,0.567],"cake":[223.482,0.566],"camisa":[224.298,0.671],"chaqueta":[225.218,0.676],"chocolate":[226.145,0.789],"clase":[227.183,0.568],"coffee":[228.001,0.633],"cuenta":[228.884,0.662],"ensalada":[229.796,0.762],"examen":[230.808,0.697],"fruta":[231.755,0.636],"habitacion":[232.641,0.768],"hamburguesa":[233.659,0.819],"huevo":[234.728,0.542],"juice":[235.519,0.642],"key":[236.411,0.438],"leche":[237.099,0.54],"libro":[237.889,0.547],"llave":[238.686,0.537],"maleta":[239.473,0.667],"mapa":[240.39,0.567],"medicina":[241.207,0.75],"medicine":[242.206,0.766],"menu":[243.222,0.492],"mesa":[243.964,0.56],"pan":[244.774,0.447],"pantalon":[245.471,0.665],"pastel":[246.386,0.605],"pizza":[247.241,0.663],"pollo":[248.154,0.564],"queso":[248.968,0.523],"regalo":[249.741,0.674],"room":[250.664,0.541],"sandwich":[251.456,0.621],"shirt":[252.326,0.562],"shoes":[253.138,0.519],"sopa":[253.907,0.588],"table":[254.744,0.609],"tarea":[255.604,0.562],"tarjeta":[256.416,0.639],"te":[257.305,0.302],"tea":[257.857,0.44],"ticket":[258.546,0.667],"vestido":[259.464,0.723],"water":[260.437,0.563],"zapatos":[261.251,0.675],"zumo":[262.176,0.562],"el agua":[262.988,0.651],"el arroz":[263.889,0.677],"el billete":[264.816,0.863],"el bocadillo":[265.929,1.011],"el café":[267.191,0.725],"el chocolate":[268.165,0.949],"el examen":[269.365,0.842],"el huevo":[270.457,0.672],"el libro":[271.379,0.672],"el mapa":[272.301,0.702],"el menú":[273.253,0.645],"el pan":[274.148,0.636],"el pantalón":[275.034,0.864],"el pastel":[276.148,0.734],"el pollo":[277.132,0.702],"el queso":[278.084,0.707],"el regalo":[279.041,0.782],"el té":[280.073,0.611],"el vestido":[280.934,0.824],"el zumo":[282.008,0.674],"la camisa":[282.932,0.788],"la chaqueta":[283.97,0.84],"la clase":[285.06,0.734],"la cuenta":[286.045,0.752],"la ensalada":[287.047,0.838],"la fruta":[288.135,0.731],"la habitación":[289.115,0.887],"la hamburguesa":[290.253,0.912],"la leche":[291.415,0.683],"la llave":[292.348,0.695],"la maleta":[293.292,0.791],"la medicina":[294.333,0.864],"la mesa":[295.447,0.641],"la pizza":[296.338,0.756],"la sopa":[297.345,0.734],"la tarea":[298.329,0.742],"la tarjeta":[299.321,0.839],"los zapatos":[300.41,0.854],"Perfecto, pagas con tarjeta.":[301.514,1.9],"Perfecto, pagas con efectivo.":[303.663,1.924],"Bag":[219.105,0.468],"Book":[221.92,0.494],"Cake":[223.482,0.566],"Coffee":[228.001,0.633],"El agua":[262.988,0.651],"El arroz":[263.889,0.677],"El billete":[264.816,0.863],"El bocadillo":[265.929,1.011],"El café":[267.191,0.725],"El chocolate":[268.165,0.949],"El examen":[269.365,0.842],"El huevo":[270.457,0.672],"El libro":[271.379,0.672],"El mapa":[272.301,0.702],"El menú":[273.253,0.645],"El pan":[274.148,0.636],"El pantalón":[275.034,0.864],"El pastel":[276.148,0.734],"El pollo":[277.132,0.702],"El queso":[278.084,0.707],"El regalo":[279.041,0.782],"El té":[280.073,0.611],"El vestido":[280.934,0.824],"El zumo":[282.008,0.674],"Juice":[235.519,0.642],"Key":[236.411,0.438],"La camisa":[282.932,0.788],"La chaqueta":[283.97,0.84],"La clase":[285.06,0.734],"La cuenta":[286.045,0.752],"La ensalada":[287.047,0.838],"La fruta":[288.135,0.731],"La habitación":[289.115,0.887],"La hamburguesa":[290.253,0.912],"La leche":[291.415,0.683],"La llave":[292.348,0.695],"La maleta":[293.292,0.791],"La medicina":[294.333,0.864],"La mesa":[295.447,0.641],"La pizza":[296.338,0.756],"La sopa":[297.345,0.734],"La tarea":[298.329,0.742],"La tarjeta":[299.321,0.839],"Los zapatos":[300.41,0.854],"Medicine":[242.206,0.766],"Room":[250.664,0.541],"Sandwich":[251.456,0.621],"Shirt":[252.326,0.562],"Shoes":[253.138,0.519],"Table":[254.744,0.609],"Tea":[257.857,0.44],"Ticket":[258.546,0.667],"Water":[260.437,0.563]};
+var NPC_KEYS=Object.keys(NPC_MANIFEST).sort(function(a,b){return b.length-a.length});
+var npcBuf=null,npcBufPromise=null,npcCtx=null,npcSrc=null,npcLastStart=0;
+function npcLoad(){
+  if(npcBuf)return Promise.resolve(npcBuf);
+  if(npcBufPromise)return npcBufPromise;
+  npcBufPromise=fetch("assets/audio/npc-sprite.m4a?v=1")
+    .then(function(r){if(!r.ok)throw new Error("sprite "+r.status);return r.arrayBuffer()})
+    .then(function(ab){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)throw new Error("no AudioContext");
+      if(!npcCtx)npcCtx=new AC();
+      return npcCtx.decodeAudioData(ab);
+    }).then(function(b){npcBuf=b;return b})
+    .catch(function(){npcBufPromise=null;return null});
+  return npcBufPromise;
+}
+function npcResolve(text){
+  var rest=String(text||"").trim(),plan=[];
+  while(rest){
+    var hit=null;
+    for(var i=0;i<NPC_KEYS.length;i++){
+      var k=NPC_KEYS[i];
+      if(rest===k){hit=k;rest="";break}
+      if(rest.indexOf(k)===0&&/^[\s,;.]/.test(rest.slice(k.length))){
+        hit=k;rest=rest.slice(k.length).replace(/^[\s,;.]+/,"");break}
+    }
+    if(hit){plan.push({clip:hit});continue}
+    /* capitalised variant (early-closing lowercased ask, ES price) */
+    var cap=rest.charAt(0).toUpperCase()+rest.slice(1),hit2=null;
+    for(var j=0;j<NPC_KEYS.length;j++){
+      var k2=NPC_KEYS[j];
+      if(cap===k2){hit2=k2;rest="";break}
+      if(cap.indexOf(k2)===0&&/^[\s,;.]/.test(cap.slice(k2.length))){
+        hit2=k2;rest=cap.slice(k2.length).replace(/^[\s,;.]+/,"");break}
+    }
+    if(hit2){plan.push({clip:hit2});continue}
+    var m=rest.match(/^[^.!?…]+(?:[.!?…]+["”»)]*)?/);
+    var sent=(m?m[0]:rest).trim();
+    if(!sent)sent=rest;
+    plan.push({dynamic:sent});
+    rest=rest.slice(sent.length).trim();
+  }
+  return plan;
+}
+function npcPlayClip(text,gen){
+  return npcLoad().then(function(buf){
+    return new Promise(function(resolve){
+      var hit=NPC_MANIFEST[text];
+      if(!buf||!hit||gen!==neural.gen)return resolve(false);
+      try{
+        if(npcCtx.state==="suspended")npcCtx.resume();
+        var src=npcCtx.createBufferSource();
+        src.buffer=buf;src.connect(npcCtx.destination);npcSrc=src;
+        setTalking(true);npcLastStart=performance.now();
+        var done=false,fin=function(){if(!done){done=true;resolve(true)}};
+        src.onended=fin;
+        src.start(0,hit[0],hit[1]+0.04);
+        setTimeout(fin,(hit[1]+0.35)*1000);
+      }catch(e){resolve(false)}
+    });
+  });
+}
+function npcStopClip(){if(npcSrc){try{npcSrc.stop()}catch(e){}npcSrc=null}}
 function speak(text,force,speed,voiceOverride){
   if(S&&!S.voice&&!force)return Promise.resolve(false);
   try{if(typeof AE!=="undefined"&&AE.kill)AE.kill();}catch(e){}
@@ -4783,26 +4851,43 @@ function speak(text,force,speed,voiceOverride){
      (DATA.words[text.toLowerCase()]||DATA.words[text])){
     return AE.playSprite(text.toLowerCase());
   }
-  /* latency-root: recorded ack now, dynamic chunks generate behind it */
-  var spoken=text,ack=null;
-  var firstSent=(text.match(/^[^.!?…]+[.!?…]/)||[""])[0].trim();
-  if(ACK_ES[firstSent]&&text.length>firstSent.length+4){
-    ack=firstSent;spoken=text.slice(firstSent.length).trim();
-  }else if(text.length>30&&!(neural.cache&&neural.cache[cacheKey(chunkText(text)[0],voiceOverride||"ef_dora",speed||1)])){
-    var acks=Object.keys(ACK_ES);ack=acks[ackIdx++%acks.length];
-    if(text.indexOf(ack)===0)ack=acks[ackIdx++%acks.length];
+  /* npc-sprite: clause sprite instant (speed 1, ef_dora);
+     dynamic segments generate in parallel from now */
+  var spriteOk=((speed||1)===1&&(!voiceOverride||voiceOverride==="ef_dora"));
+  var plan=spriteOk?npcResolve(text):[{dynamic:text}];
+  plan.forEach(function(seg){
+    if(seg.dynamic)chunkText(seg.dynamic).forEach(function(c){
+      neuralGenerate(c,speed||1,gen,voiceOverride,1).catch(function(){});});
+  });
+  if(plan.length&&plan[0].dynamic&&text.length>30&&
+     !(neural.cache&&neural.cache[cacheKey(chunkText(text)[0],voiceOverride||"ef_dora",speed||1)])){
+    var acks=Object.keys(ACK_ES);
+    playAckEs(acks[ackIdx++%acks.length]);
   }
-  if(ack)playAckEs(ack);
-  var sents=chunkText(spoken);
+  var sents=[];
+  plan.forEach(function(seg){
+    if(seg.clip)sents.push({clip:seg.clip});
+    else chunkText(seg.dynamic).forEach(function(c){sents.push({chunk:c})});
+  });
   setVoiceStatus(neural.ready?L("🎙️ Neural voice…","🎙️ Voz neural…"):
     L("🎙️ Preparing neural voice… first time takes a while, then it is cached.",
       "🎙️ Preparando la voz neural… la primera vez tarda; luego queda guardada."));
   var chain=Promise.resolve(true),nextP=null;
-  sents.forEach(function(sent,i){
+  sents.forEach(function(entry,i){
     chain=chain.then(function(ok){
       if(gen!==neural.gen)return false;
+      if(entry.clip){
+        setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"));
+        return npcPlayClip(entry.clip,gen).then(function(played){
+          if(played||gen!==neural.gen)return played;
+          return neuralGenerate(entry.clip,speed||1,gen,voiceOverride)
+            .then(function(blob){return playBlob(blob,gen)});
+        });
+      }
+      var sent=entry.chunk;
       var p=(nextP&&nextP.sent===sent)?nextP.p:neuralGenerate(sent,speed||1,gen,voiceOverride);
-      if(i+1<sents.length){nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen,voiceOverride,1)};nextP.p.catch(function(){});/* es-audit2-fix: prefetch rejection was unhandled when the chain never consumed it */}
+      var nxt=sents[i+1];
+      if(nxt&&nxt.chunk){nextP={sent:nxt.chunk,p:neuralGenerate(nxt.chunk,speed||1,gen,voiceOverride,1)};nextP.p.catch(function(){});}
       else nextP=null;
       return p.then(function(blob){
         if(gen!==neural.gen)return false;
@@ -4817,13 +4902,23 @@ function speak(text,force,speed,voiceOverride){
   });
   return chain;
 }
-function stopSpeak(){neural.gen++;setTalking(false);
+function stopSpeak(){neural.gen++;setTalking(false);npcStopClip();
   neural.queue=neural.queue.filter(function(j){
     if(j.token!=null){j.reject(new Error("stale"));return false;}return true;});
   if(neural.audio){try{neural.audio.pause()}catch(e){}neural.audio=null}
   try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
+function npcPregenEs(text){
+  npcLoad();
+  npcResolve(text).forEach(function(seg){
+    if(seg.dynamic)chunkText(seg.dynamic).forEach(function(c){
+      neuralGenerate(c,1,null,null,1).catch(function(){});});
+  });
+}
+if(typeof window!=="undefined")window.SonoroNpcSprite={
+  resolve:npcResolve,load:npcLoad,play:function(t){return npcPlayClip(t,neural.gen)},pregen:npcPregenEs,
+  lastStart:function(){return npcLastStart}};
 if(typeof window!=="undefined")window.SonoroNeuralFast={
-  generate:neuralGenerate,preload:preloadNeural,split:splitSentences,
+  generate:neuralGenerate,preload:preloadNeural,split:splitSentences,pregen:npcPregenEs,
   speakText:function(t,speed,voice){return speak(t,true,speed,voice)},stop:stopSpeak,
   ready:function(){return neural.ready}};
 
@@ -5282,6 +5377,7 @@ function wire(){
      '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
      '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
      '<button type="button" id="ai-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button></div>";
+    npcPregenEs(h.say);
     q("ai-help-hear").onclick=function(){speak(h.say,true)};
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
@@ -5848,7 +5944,7 @@ try{
   }
 }catch(e){}
 /* idle warm-up (not on save-data/2g; scenes list also preloads) */
-function idleWarm(){if(window.SonoroNeuralFast)window.SonoroNeuralFast.preload("idle")}
+function idleWarm(){if(window.SonoroNeuralFast)window.SonoroNeuralFast.preload("idle");if(window.SonoroNpcSprite)SonoroNpcSprite.load()}
 setTimeout(idleWarm,700); /* sonoro-neural-mt-v1 */
 document.addEventListener("pointerdown",function(e){
   if(e.target.closest&&e.target.closest(".pcard,#listenbtn,[data-audio]"))idleWarm();
@@ -6296,6 +6392,11 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
         lastResult=r;q("st-out").textContent=r.text;
         q("st-simple").textContent=(r.simple&&r.simple!==r.text)
           ?L("Simpler: ","Más simple: ")+r.simple:"";
+        try{
+          if(r.tgt==="es"&&window.SonoroNeuralFast&&SonoroNeuralFast.pregen)
+            SonoroNeuralFast.pregen(r.text);
+          if(window.SonoroNpcSprite)SonoroNpcSprite.load();
+        }catch(e){}
         q("st-status").textContent="✓ "+({phrase:L("instant phrase","frase instantánea"),
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
           "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
