@@ -1603,7 +1603,7 @@ function passageHtml(x,audioUrl,times){
  <button data-audio class="alt" onclick="loopSent(${arg(x.id)})">🔁 Repetir frases ×3</button>
  <button class="alt" onclick="micCheck()">🎤 Probar micrófono</button><span id="micmsg" class="small"></span>${!DATA.times[x.id]?`<button class="alt" style="color:#b00020" onclick="deleteCustom(${arg(x.id)})">🗑 Eliminar texto propio</button>`:""}</details>
  ${x.sents.map((sn,i)=>`<div class="sent" id="sent-${i}">${sn[0].split(" ").map(w=>{
-   const clean=norm(w)[0]||"";return `<button type="button" class="w" aria-label="Oír ${esc(clean)}" onclick="wordTap(${arg(clean)})">${esc(w)}</button>`}).join(" ")}
+   const clean=norm(w)[0]||"";return `<button type="button" class="w" aria-label="Palabra: ${esc(w)}" onclick="wordTap(${arg(w)})">${esc(w)}</button>`}).join(" ")}
    <button data-audio class="alt" style="padding:4px 10px;font-size:14px" onclick="playSent(${arg(x.id)},${i})">▶ frase</button></div>
    ${capHtml(sn[1],sn[2])}`).join("")}
  <div id="wordbox"></div></div>
@@ -1669,7 +1669,8 @@ function addWord(w){w=norm(w)[0]||"";
  if(!w)return toast("Escribe una palabra en español.");
  const p=profile();
  if(p.words.length>=1000&&!p.words.includes(w))return toast("Ya tienes 1000 palabras guardadas.");
- if(!p.words.includes(w)){p.words.push(w);if(!saveProfile(p))return}
+ if(p.words.includes(w))return toast("«"+w+"» ya está en Palabras ✓");
+ p.words.push(w);if(!saveProfile(p))return;
  toast("«"+w+"» guardada en Palabras ✓")}
 /* scenes */
 function vScenes(){
@@ -2108,30 +2109,10 @@ function vSettings(){
 /* sonoro-profile-tab-v1: Perfil = cuenta local + nube + Nori. */
 function vProfile(){
  $("#app").innerHTML=`<h2>👤 Perfil</h2>
- <p class="small">Entrar, salir, la nube y tu Nori — todo en un sitio. · Login, cloud sync and your Nori, all in one place.</p>
- <div class="card"><h3>👤 Cuenta local / Local account</h3>
- ${user?`<p>Has entrado como <b>${esc(user)}</b>. Tu progreso se guarda en este dispositivo.</p>
- <button class="alt" onclick="logout()">Salir / Log out</button>`
- :`<input id="uname" placeholder="Nombre de usuario"><input id="upin" type="password" inputmode="numeric" placeholder="PIN (4–8 dígitos)">
- <button onclick="login()">Entrar / crear cuenta</button>
- <p class="small">Cuenta local en este dispositivo (PIN protegido con hash). Tu perfil local se queda como copia sin conexión; la nube lo sincroniza.</p>`}
- <h4>☁️ Nube / Cloud login</h4>
- ${cloudStatusHtmlEs()}
- <p class="small">Entra con Google o email y sube tu progreso; en otro dispositivo, entra y bájalo. Sign in with Google or email, Push here, Pull on another device.</p>
- <input id="cloud-email-es" type="email" autocomplete="email" placeholder="Email" value="${esc(typeof cloudEmailDraftEs!=="undefined"?cloudEmailDraftEs:"")}">
- <input id="cloud-pass-es" type="password" autocomplete="current-password" placeholder="Contraseña / Password (6+)">
- <button onclick="cloudAuthEs('google')">Google</button>
- <button class="alt" onclick="cloudAuthEs('in')">☁️ Entrar / Sign in</button>
- <button class="alt" onclick="cloudAuthEs('up')">Crear cuenta / Create</button>
- <button class="alt" onclick="cloudPushEs()">⬆ Subir / Push</button>
- <button class="alt" onclick="cloudPullEs()">⬇ Bajar / Pull</button>
- <button class="alt" onclick="cloudOutEs()">Salir de la nube / Sign out</button>
- <h4>Exportar / importar progreso</h4>
- <button class="alt" onclick="exportData()">📤 Exportar código</button>
- <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
- <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></div>
+ <p class="small">Tu cuenta y tu Nori — un solo inicio de sesión, progreso sincronizado. · Your account and Nori, one sign-in.</p>
+ ${unifiedHtmlEs()}
  ${noriCustomHtml()}`;
- checkCloudSessionEs()}
+ unifiedCheckSessionEs()}
 function setSetting(k,v){const p=profile();p.settings[k]=v;
  if(saveProfile(p)&&k!=="speed")toast("Guardado ✓")}
 async function login(){const un=$("#uname"),up=$("#upin");if(!un||!up)return;
@@ -2298,6 +2279,221 @@ async function cloudOutEs(){
   if(tab==="profile")renderKeep();toast(cloudStatusEs.text)}
  catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
 
+/* sonoro-unified-account-v1:start — UNA cuenta: usuario/email+contraseña
+   o Google. Local + nube fusionados; progreso se sincroniza solo. */
+let unifiedStatusEs=null,unifiedBusyEs=false,unifiedCheckedEs=false;
+function unifiedGetEs(){const u=store.get("unified",null);
+ return (u&&typeof u==="object"&&u.uid)?u:null}
+function unifiedSetEs(u){store.set("unified",u||null)}
+function unifiedStatusHtmlEs(){const st=unifiedStatusEs;
+ if(!st||!st.text)return "";
+ const bg=st.kind==="err"?"#ffe3e3":st.kind==="ok"?"#d3f9d8":"#fff3bf";
+ const icon=st.kind==="err"?"⚠️":st.kind==="ok"?"✅":"⏳";
+ return `<div role="status" aria-live="polite" style="background:${bg};border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:10px 0"><strong>${icon} ${esc(st.text)}</strong></div>`}
+function setUnifiedStatusEs(kind,text){unifiedStatusEs={kind,text};
+ if(tab==="profile")renderKeep();toast(text)}
+function unifiedIsEmailEs(v){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)}
+function unifiedFbPasswordEs(pass,isUsername){
+ return (isUsername&&String(pass).length<6)?String(pass)+"-sonoro":String(pass)}
+function unifiedUnionEs(a,b,c,keyFn,cap){
+ const seen={},out=[];
+ [a,b,c].forEach(list=>{(Array.isArray(list)?list:[]).forEach(x=>{
+  if(!x||typeof x!=="object")return;
+  let k;try{k=keyFn(x)}catch(e){k=null}
+  if(!k){try{k=JSON.stringify(x)}catch(e){return}}
+  if(seen[k])return;seen[k]=1;out.push(x)})});
+ return cap?out.slice(-cap):out}
+function unifiedMergeEs(current,target,cloud){
+ const a=normalizeProfileEs(current),b=normalizeProfileEs(target),
+       c=normalizeProfileEs(cloud);
+ const attempts=unifiedUnionEs(a.attempts,b.attempts,c.attempts,
+   x=>x.id||JSON.stringify([x.kind,x.title,x.d,x.score]),2000);
+ attempts.sort((x,y)=>(+x.d||0)-(+y.d||0));
+ const diag=[a.diag,b.diag,c.diag].filter(Boolean)
+   .sort((x,y)=>(+y.d||0)-(+x.d||0))[0]||null;
+ return normalizeProfileEs({
+  attempts,
+  words:[...new Set([...(a.words||[]),...(b.words||[]),...(c.words||[])])].slice(0,1000),
+  custom:unifiedUnionEs(a.custom,b.custom,c.custom,x=>x.id||x.title,100),
+  customPlans:unifiedUnionEs(a.customPlans,b.customPlans,c.customPlans,
+    x=>x.id||JSON.stringify(x),30),
+  talkReports:unifiedUnionEs(a.talkReports,b.talkReports,c.talkReports,
+    x=>JSON.stringify([x.d,x.topic,x.score]),50),
+  grammarDone:[...new Set([...(a.grammarDone||[]),...(b.grammarDone||[]),
+    ...(c.grammarDone||[])])].slice(0,100),
+  diag,
+  settings:Object.assign({},a.settings,b.settings,c.settings,
+    {uiLang:a.settings.uiLang,pageMode:a.settings.pageMode})})}
+async function unifiedPushEs(fb,uid,display){
+ const t=new Date().toISOString();
+ await fb.db.collection("sonoro-es").doc(uid).set(
+   {username:display,updatedAt:t,data:profile()});
+ const u=unifiedGetEs();
+ if(u&&u.uid===uid){u.lastSyncedAt=t;unifiedSetEs(u)}
+ return t}
+async function unifiedAdoptEs(fb,fbUser,opts){
+ opts=opts||{};
+ const uid=fbUser.uid,email=fbUser.email||opts.email||"";
+ let username=opts.username||"";
+ if(!username&&/@users\.sonoro\.app$/i.test(email))username=email.split("@")[0];
+ const provider=opts.provider||"password";
+ const display=username||(email?email.split("@")[0]:"Sonoro");
+ const currentProfile=profile();
+ const wasGuest=!user;
+ const targetId=username||("cloud-"+String(uid).replace(/[^A-Za-z0-9_-]/g,"").slice(0,60));
+ const all=allProfilesEs();
+ const targetProfile=all[targetId]||null;
+ let cloudProfile=null;
+ const doc=await fb.db.collection("sonoro-es").doc(uid).get();
+ if(doc&&doc.exists){const p=doc.data()||{};
+  if(p.data&&typeof p.data==="object")cloudProfile=p.data}
+ const merged=unifiedMergeEs(currentProfile,targetProfile,cloudProfile);
+ all[targetId]=merged;
+ if(wasGuest&&targetId!=="guest")delete all.guest;
+ store.set("profiles",all);
+ user=targetId;store.set("session",user);
+ unifiedSetEs({uid,email,username,provider,profileId:targetId,
+   display,lastSyncedAt:null});
+ tab="profile";renderKeep();
+ try{await unifiedPushEs(fb,uid,display);
+  setUnifiedStatusEs("ok","Sesión iniciada como "+display
+   +". Progreso fusionado y sincronizado ✓ / Signed in, merged and synced ✓");
+ }catch(e){
+  setUnifiedStatusEs("err","Sesión iniciada como "+display
+   +", pero la sincronización falló: "+cloudErrEs(e))}}
+async function unifiedAuthEs(mode){
+ if(unifiedBusyEs)return;
+ const ident=mode==="google"?""
+   :String((($("#uni-user-es")||{}).value)||"").trim().toLowerCase();
+ const pass=mode==="google"?"":String((($("#uni-pass-es")||{}).value)||"");
+ const isEmail=unifiedIsEmailEs(ident);
+ const username=isEmail?"":ident;
+ if(mode!=="google"){
+  if(!ident||!pass)return setUnifiedStatusEs("err",
+   "Escribe usuario o email y contraseña. / Enter username or email and password.");
+  if(!isEmail&&!/^[a-z0-9_-]{2,24}$/.test(username))
+   return setUnifiedStatusEs("err",
+    "Usuario: 2–24 letras/números. O usa tu email. / Username 2–24 characters, or use email.");
+  if(pass.length<4)return setUnifiedStatusEs("err",
+   "Contraseña: mínimo 4 caracteres. / Password at least 4 characters.");
+  if(isEmail&&pass.length<6)return setUnifiedStatusEs("err",
+   "Contraseña de email: mínimo 6. / Email password at least 6 characters.");
+ }
+ unifiedBusyEs=true;
+ setUnifiedStatusEs("info",mode==="google"?"Abriendo Google… / Opening Google…"
+  :mode==="create"?"Creando tu cuenta… / Creating your account…"
+  :"Entrando… / Signing in…");
+ try{
+  let localVerified=false,localExists=false;
+  if(username){
+   let accts=store.get("accounts",{});
+   if(!accts||typeof accts!=="object"||Array.isArray(accts))accts={};
+   const rec=accts[username];
+   localExists=!!(rec&&rec.salt&&rec.hash);
+   if(localExists&&/^\d{4,8}$/.test(pass)&&window.crypto&&crypto.subtle)
+    localVerified=(await hashPin(pass,rec.salt))===rec.hash;
+   if(mode==="create"&&localExists&&!localVerified)
+    throw new Error("Ese usuario ya existe en este dispositivo con otro PIN/contraseña. Entra con el PIN antiguo. / That username exists here with a different PIN.");
+  }
+  const fb=await loadFirebaseEs();let cred,provider="password",email=ident;
+  if(mode==="google"){
+   provider="google";
+   cred=await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+  }else{
+   email=isEmail?ident:username+"@users.sonoro.app";
+   const fbPass=unifiedFbPasswordEs(pass,!isEmail);
+   if(mode==="create"){
+    try{cred=await fb.auth.createUserWithEmailAndPassword(email,fbPass)}
+    catch(e){if(e&&e.code==="auth/email-already-in-use")
+      cred=await fb.auth.signInWithEmailAndPassword(email,fbPass);
+     else throw e}
+   }else{
+    try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}
+    catch(e){const code=e&&e.code;
+     if(localVerified&&(code==="auth/user-not-found"||code==="auth/invalid-credential"))
+      cred=await fb.auth.createUserWithEmailAndPassword(email,fbPass);
+     else if(code==="auth/user-not-found"||code==="auth/invalid-credential")
+      throw new Error(localExists
+       ?"Contraseña/PIN incorrecto. / Wrong password/PIN."
+       :"Cuenta no encontrada. Revisa o pulsa Crear cuenta. / No account found — check or tap Create account.");
+     else throw e}
+   }
+  }
+  await unifiedAdoptEs(fb,cred.user,{username,email,provider});
+ }catch(e){
+  setUnifiedStatusEs("err",(mode==="google"?"Google falló / Google failed: ":"")
+   +cloudErrEs(e));
+ }finally{unifiedBusyEs=false}}
+async function unifiedForgotEs(){
+ const ident=String((($("#uni-user-es")||{}).value)||"").trim().toLowerCase();
+ if(!unifiedIsEmailEs(ident))
+  return setUnifiedStatusEs("err",
+   "El restablecimiento es para cuentas de email: escribe tu email arriba. / Password reset needs an email account.");
+ try{const fb=await loadFirebaseEs();
+  await fb.auth.sendPasswordResetEmail(ident);
+  setUnifiedStatusEs("ok","Email de restablecimiento enviado a "+ident+".");
+ }catch(e){setUnifiedStatusEs("err",cloudErrEs(e))}}
+async function unifiedSyncNowEs(quiet){
+ const u=unifiedGetEs();if(!u)return false;
+ try{const fb=await loadFirebaseEs();const cu=fb.auth.currentUser;
+  if(!cu||cu.uid!==u.uid)throw new Error("Sesión caducada: entra otra vez. / Session expired — sign in again.");
+  await unifiedPushEs(fb,u.uid,u.display||user||"Sonoro");
+  if(!quiet)setUnifiedStatusEs("ok","Sincronizado ✓ / Synced ✓");
+  return true;
+ }catch(e){if(!quiet)setUnifiedStatusEs("err",
+   "Sincronización falló / Sync failed: "+cloudErrEs(e));return false}}
+async function unifiedSignOutEs(){
+ if(unifiedBusyEs)return;unifiedBusyEs=true;
+ try{const fb=await loadFirebaseEs();await fb.auth.signOut()}catch(e){}
+ unifiedBusyEs=false;unifiedSetEs(null);
+ user=null;store.set("session",null);
+ unifiedStatusEs={kind:"info",
+  text:"Sesión cerrada. Tu progreso está guardado en tu cuenta. / Signed out."};
+ tab="profile";renderKeep()}
+function unifiedCheckSessionEs(){
+ if(unifiedCheckedEs||!fbConfiguredEs())return;
+ unifiedCheckedEs=true;
+ loadFirebaseEs().then(fb=>{
+  const cu=fb.auth.currentUser;if(!cu)return;
+  const u=unifiedGetEs();if(u&&u.uid===cu.uid)return;
+  unifiedAdoptEs(fb,cu,{provider:"google"}).catch(()=>{});
+ }).catch(()=>{})}
+function unifiedHtmlEs(){
+ const u=unifiedGetEs();
+ const localOnly=!u&&!!user;
+ let h=`<div class="card"><h3>👤 Tu cuenta / Your account</h3>${unifiedStatusHtmlEs()}`;
+ if(u){
+  h+=`<p style="font-size:19px">Sesión iniciada como <b>${esc(u.display||u.username||u.email||user||"")}</b></p>`
+   +(u.email&&!/@users\.sonoro\.app$/i.test(u.email)
+     ?`<p class="small">${esc(u.email)}</p>`:"")
+   +`<p class="small">✅ Una cuenta en todas partes. El progreso se guarda aquí y se sincroniza solo${u.lastSyncedAt?" · última sincronización "+esc(String(u.lastSyncedAt).slice(0,16).replace("T"," ")):""}. / One account everywhere, auto-sync on.</p>
+   <button onclick="unifiedSyncNowEs(false)">☁️ Sincronizar / Sync now</button>
+   <button class="alt" onclick="unifiedSignOutEs()">Salir / Sign out</button>`;
+ }else{
+  h+=localOnly
+   ?`<p class="small"><b>Perfil antiguo: ${esc(user)}.</b> Escribe tu PIN/contraseña antiguo una vez (o usa Google) y todo se fusiona en una cuenta. Nada se pierde. / Old profile found — enter old PIN once to merge.</p>`
+   :`<p class="small">Un solo inicio de sesión para todo. El progreso de invitado se fusiona. / One sign-in for everything; guest progress merges in.</p>`;
+  h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o email / Username or email" value="${esc(localOnly?user:"")}">
+   <input id="uni-pass-es" type="password" autocomplete="current-password" placeholder="Contraseña (el PIN antiguo vale) / Password (old PIN works)">
+   <button onclick="unifiedAuthEs('signin')">Entrar / Sign in</button>
+   <button class="alt" onclick="unifiedAuthEs('create')">Crear cuenta / Create account</button>
+   <button class="alt" onclick="unifiedAuthEs('google')">Continuar con Google</button>
+   <button class="alt" onclick="unifiedForgotEs()">¿Olvidaste tu contraseña? / Forgot password?</button>`;
+ }
+ h+=`<details style="margin-top:14px"><summary class="small">Copia de seguridad / Backup</summary>
+  <button class="alt" onclick="exportData()">📤 Exportar código</button>
+  <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
+  <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></details></div>`;
+ return h}
+/* auto-sync after every save (debounced, quiet) */
+(function(){const orig=saveProfile;let t=null;
+ saveProfile=function(p){const ok=orig(p);
+  try{const u=unifiedGetEs();
+   if(u&&user===u.profileId){clearTimeout(t);
+    t=setTimeout(()=>unifiedSyncNowEs(true),2500)}}catch(e){}
+  return ok};
+})();
+/* sonoro-unified-account-v1:end */
 render();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
  window.addEventListener("load",()=>setTimeout(()=>navigator.serviceWorker.register("sw.js").catch(()=>{}),800));
@@ -3024,6 +3220,35 @@ function addTurn(who,text){
     renderTalk();speakText(reply);
   }else renderTalk();
 }
+
+function startCapture(){
+  if(!S||S._cap||!navigator.mediaDevices||typeof MediaRecorder==="undefined")return;
+  var cap={chunks:[],mr:null,stream:null,blob:null,done:null};
+  cap.done=new Promise(function(res){cap._res=res});
+  S._cap=cap;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
+   .then(function(stream){
+     if(!S||S._cap!==cap){stream.getTracks().forEach(function(t){t.stop()});cap._res(null);return;}
+     cap.stream=stream;
+     try{cap.mr=new MediaRecorder(stream);}catch(e){cap._res(null);return;}
+     cap.mr.ondataavailable=function(e){if(e.data&&e.data.size)cap.chunks.push(e.data)};
+     cap.mr.onstop=function(){
+       try{cap.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+       cap._res(cap.chunks.length?new Blob(cap.chunks,{type:cap.mr.mimeType||"audio/webm"}):null);};
+     try{cap.mr.start()}catch(e){cap._res(null)}
+   }).catch(function(){cap._res(null)});
+}
+function stopCapture(keep){
+  if(!S||!S._cap)return Promise.resolve(null);
+  var cap=S._cap;S._cap=null;
+  if(!keep){try{if(cap.mr&&cap.mr.state!=="inactive")cap.mr.stop()}catch(e){}
+    try{if(cap.stream)cap.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+    return Promise.resolve(null);}
+  try{if(cap.mr&&cap.mr.state!=="inactive")cap.mr.stop();
+      else if(cap.stream)cap.stream.getTracks().forEach(function(t){t.stop()});}catch(e){}
+  return Promise.race([cap.done,new Promise(function(res){setTimeout(function(){res(null)},2500)})]);
+}
+
 function startListening(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   stopVoice(); /* user takes the floor: Nori stops talking */
@@ -3917,6 +4142,18 @@ var IDCAT={cafe:"food",restaurant:"food",restaurante:"food",school:"school",
  negotiation:"business",negociacion:"business",presentation:"business",
  presentacion:"business"};
 IDCAT.direcciones="directions";
+/* sonoro-es-words-sos-latency-v1: goal steps per category (shown as a
+   compact checklist; NPC advances them from detected intent). */
+var STEPS={
+ food:[["Pedir algo","Order something"],["Preguntar algo","Ask a question"],["Pagar y despedirse","Pay and say goodbye"]],
+ school:[["Explicar tu situación","Explain your situation"],["Pedir ayuda","Ask for help"],["Acordar el siguiente paso","Agree the next step"]],
+ shop:[["Decir qué buscas","Say what you need"],["Preguntar talla/color/precio","Ask size/colour/price"],["Decidir y pagar","Decide and pay"]],
+ travel:[["Registrarse / pedir tu billete","Check in / get your ticket"],["Preguntar horarios o maletas","Ask about times or bags"],["Confirmar y despedirse","Confirm and say goodbye"]],
+ health:[["Describir cómo te sientes","Describe how you feel"],["Responder preguntas","Answer questions"],["Entender el consejo","Understand the advice"]],
+ directions:[["Preguntar el camino","Ask the way"],["Comprobar los detalles","Check the details"],["Confirmar que entiendes","Confirm you understand"]],
+ work:[["Presentarte","Introduce yourself"],["Dar un ejemplo","Give an example"],["Hacer una pregunta","Ask a question"]],
+ business:[["Presentar tu idea","Present your point"],["Responder preguntas","Answer questions"],["Acordar próximos pasos","Agree next steps"]],
+ daily:[["Saludar y contar algo","Say hello and share something"],["Hacer una pregunta","Ask a question"],["Despedirse bien","End politely"]]};
 
 /* ---------- guardrails ---------- */
 var UNSAFE="kill murder bomb weapon gun knife suicide sex sexual naked porn drugs cocaine heroin steal rob password matar asesinar bomba arma pistola cuchillo suicidio sexo desnudo porno drogas cocaina heroina robar contrasena";
@@ -3933,9 +4170,135 @@ function guard(text){
 }
 
 /* ---------- NPC brain ---------- */
+/* sonoro-es-words-sos-latency-v1 brain: context memory, intent
+   detection, goal-step progression, adaptive follow-ups, completion.
+   Guardrails/free speech unchanged and checked first. */
+function sceneInit(S){if(!S.memory){S.memory={items:[],prefs:[],facts:{},intents:[],stage:0,done:[false,false,false],askedStage:{}};}return S.memory}
+function detectIntent(t){
+  var low=norm(t);
+  if(/adios|hasta luego|bye|goodbye|see you|eso es todo|that is all|nada mas|gracias por todo/.test(low))return "closing";
+  if(/repetir|despacio|otra vez|repeat|slowly|no entiendo|no comprendo|dont understand|do not understand/.test(low))return "repeat";
+  if(/cuanto|cuesta|precio|how much|price|cost/.test(low))return "price";
+  if(/donde|where|como llego|how do i get|how to get/.test(low))return "where";
+  if(/cuando|a que hora|when|what time|horario/.test(low))return "when";
+  if(/pagar|tarjeta|efectivo|cuenta|pay|card|cash|bill/.test(low))return "payment";
+  if(/duele|dolor|fiebre|\btos\b|enferm|maread|\bpain\b|\bhurt\b|\bsick\b|fever|cough|headache/.test(low))return "problem";
+  if(/problema|perdi|perdido|\btarde\b|\broto\b|no funciona|problem|\blost\b|\blate\b|broken|doesnt work/.test(low))return "problem";
+  if(/no quiero|no me gusta|sin |no puedo|dont want|do not want|dont like|no gracias/.test(low))return "negation";
+  if(/me gusta|me encanta|prefiero|i like|i love|i prefer/.test(low))return "preference";
+  if(/quisiera|quiero|necesito|puedo pedir|me das|me pone|para mi|i want|i would like|can i have|i need|busco|looking for/.test(low))return "request";
+  if(/\?/.test(t)||/^(que|como|cuando|donde|cuanto|puedo|hay|what|where|when|how|can|is there|do you)/.test(low))return "question";
+  if(/hola|buenos dias|buenas tardes|hello|hi\b/.test(low))return "greeting";
+  if(/ayer|yesterday|la semana pasada|last week/.test(low))return "past";
+  if(/manana|tomorrow|voy a|quiero ir|next/.test(low))return "plan";
+  return "statement";
+}
+var MEM_NOUNS=["cafe","te","chocolate","zumo","agua","leche","pastel","bocadillo","queso","pollo","arroz","ensalada","sopa","fruta","pan","huevo","pizza","hamburguesa","zapatos","camisa","vestido","pantalon","chaqueta","regalo","libro","billete","habitacion","llave","maleta","mapa","medicina","mesa","menu","cuenta","tarjeta","examen","tarea","clase","coffee","tea","cake","sandwich","water","juice","shoes","shirt","ticket","room","key","bag","medicine","table","book"];
+function remember(S,t,intent){
+  var m=sceneInit(S),low=norm(t);
+  m.intents.push(intent);if(m.intents.length>24)m.intents.shift();
+  MEM_NOUNS.forEach(function(n){if(has(low,n)&&m.items.indexOf(n)<0)m.items.push(n)});
+  if(m.items.length>8)m.items=m.items.slice(-8);
+  var q=low.match(/\b(un|una|uno|dos|tres|cuatro|cinco|one|two|three)\b/);
+  if(q&&intent==="request")m.facts.qty=q[1];
+  if(/tarjeta|card/.test(low))m.facts.pay="tarjeta";
+  if(/efectivo|cash/.test(low))m.facts.pay="efectivo";
+  var sz=low.match(/talla\s*(\d{2}|[smlx]{1,3})\b/);if(sz)m.facts.size=sz[1].toUpperCase();
+  var col=low.match(/\b(rojos?|rojas?|azul(?:es)?|verdes?|negros?|negras?|blancos?|blancas?|amarillos?|rosas?|red|blue|green|black|white)\b/);
+  if(col)m.facts.colour=col[1];
+  var dest=low.match(/(?:ir a|voy a|going to)\s+(?:la |el |los |las )?([a-zñ]{3,20})/);
+  if(dest)m.facts.dest=dest[1];
+  var when=low.match(/\b(hoy|manana|ayer|esta noche|today|tomorrow|yesterday)\b/);
+  if(when)m.facts.when=when[1];
+  if(intent==="preference"&&m.items.length)m.prefs.push(m.items[m.items.length-1]);
+  if(/sin azucar|no sugar/.test(low))m.facts.sin="azúcar";
+  if(/sin hielo|no ice/.test(low))m.facts.sin="hielo";
+  if(/picante|spicy/.test(low))m.facts.picante=/no|sin/.test(low)?"no":"sí";
+  return m;
+}
+function advanceSteps(S,intent,t){
+  var m=sceneInit(S),cat=S.cat||"daily",low=norm(t);
+  var q=intent==="question"||intent==="price"||intent==="where"||intent==="when";
+  if(cat==="food"||cat==="shop"||cat==="travel"){
+    if(intent==="request"||intent==="preference")m.done[0]=true;
+    if(q)m.done[1]=true;
+    if(intent==="payment"||intent==="closing")m.done[2]=true;
+  }else if(cat==="health"){
+    if(intent==="problem"||intent==="statement")m.done[0]=true;
+    if(S.turn>=2&&(intent==="statement"||intent==="negation"||intent==="preference"))m.done[1]=true;
+    if(/entiendo|vale|gracias|de acuerdo|ok/.test(low)||intent==="closing")m.done[2]=true;
+  }else if(cat==="directions"){
+    if(intent==="where"||intent==="question")m.done[0]=true;
+    if(intent==="repeat"||q&&m.done[0])m.done[1]=true;
+    if(/entiendo|vale|gracias|perfecto/.test(low)||intent==="closing")m.done[2]=true;
+  }else if(cat==="work"||cat==="business"){
+    if(intent==="statement"||intent==="greeting"||intent==="preference")m.done[0]=true;
+    if(t.split(/\s+/).length>=7||intent==="past"||intent==="plan")m.done[1]=true;
+    if(q||intent==="closing")m.done[2]=true;
+  }else if(cat==="school"){
+    if(intent==="statement"||intent==="problem")m.done[0]=true;
+    if(intent==="request"||q)m.done[1]=true;
+    if(/vale|de acuerdo|manana|gracias/.test(low)||intent==="closing")m.done[2]=true;
+  }else{
+    if(intent!=="greeting")m.done[0]=true;
+    if(q)m.done[1]=true;
+    if(intent==="closing")m.done[2]=true;
+  }
+  m.stage=m.done.indexOf(false);if(m.stage<0)m.stage=3;
+  if(m.done.every(Boolean)&&intent==="closing")S.goalDone=true;
+  return m;
+}
+function goalStepsHtml(S){
+  var m=sceneInit(S),steps=STEPS[S.cat]||STEPS.daily;
+  return '<div class="ai-goalsteps" aria-label="'+L("Goal steps","Pasos del objetivo")+'">'+
+   steps.map(function(st,i){
+     var cls=m.done[i]?"done":(i===m.stage?"now":"");
+     return '<span class="ai-gstep '+cls+'">'+(m.done[i]?"✓":(i+1))+" "+esc(st[ES?0:1])+"</span>"}).join("")+"</div>";
+}
+var MEM_ART={cafe:"el café",te:"el té",chocolate:"el chocolate",zumo:"el zumo",agua:"el agua",leche:"la leche",pastel:"el pastel",bocadillo:"el bocadillo",queso:"el queso",pollo:"el pollo",arroz:"el arroz",ensalada:"la ensalada",sopa:"la sopa",fruta:"la fruta",pan:"el pan",huevo:"el huevo",pizza:"la pizza",hamburguesa:"la hamburguesa",zapatos:"los zapatos",camisa:"la camisa",vestido:"el vestido",pantalon:"el pantalón",chaqueta:"la chaqueta",regalo:"el regalo",libro:"el libro",billete:"el billete",habitacion:"la habitación",llave:"la llave",maleta:"la maleta",mapa:"el mapa",medicina:"la medicina",mesa:"la mesa",menu:"el menú",cuenta:"la cuenta",tarjeta:"la tarjeta",examen:"el examen",tarea:"la tarea",clase:"la clase"};
+function memRef(S){
+  var m=sceneInit(S);
+  if(m.items.length)return m.items[0];
+  return "";
+}
+function memArt(S){var it=memRef(S);return MEM_ART[it]||it}
+function adaptiveAsk(S,cat,intent){
+  var m=sceneInit(S),item=memRef(S),stage=m.stage;
+  var byCat={
+   food:[item?("¿Quieres algo más con tu "+item+", o eso es todo?"):"¿Qué quieres tomar?",
+         "¿Quieres preguntar el precio o pedir algo más?",
+         m.facts.pay?("Perfecto, pagas con "+m.facts.pay+". ¿Algo más antes de despedirnos?"):"¿Pagas en efectivo o con tarjeta?"],
+   shop:[item?("Vale, buscas "+item+". ¿Qué talla o color prefieres?"):"¿Qué estás buscando hoy?",
+         m.facts.size?("Talla "+m.facts.size+", anotado. ¿Quieres probártelo?"):"¿Qué talla o color buscas?",
+         "¿Te lo envuelvo o lo pagas así?"],
+   travel:[item?("De acuerdo: "+item+". ¿Viajas con maletas hoy?"):"¿Tienes una reserva o necesitas un billete?",
+         "¿Quieres preguntar por el horario, el desayuno o las maletas?",
+         "¿Confirmamos todo y nos despedimos?"],
+   health:["¿Desde cuándo te sientes así?",
+         "¿Has tomado alguna medicina? ¿Duermes y bebes agua?",
+         "¿Entiendes el consejo, o te lo repito más despacio?"],
+   directions:[m.facts.dest?("Vas a "+m.facts.dest+". ¿Vas andando o en autobús?"):"¿A dónde quieres ir?",
+         "¿Repito la última parte más despacio?",
+         "¿Ya sabes el camino, o miramos el mapa otra vez?"],
+   school:["¿Puedes contarme un poco más de eso?",
+         "¿Qué parte es la más difícil para ti?",
+         "¿Qué harás antes de la clase de mañana?"],
+   work:["¿Puedes darme un ejemplo real de eso?",
+         "¿Cómo trabajas con otras personas en un equipo?",
+         "¿Tienes alguna pregunta para mí?"],
+   business:["¿Qué datos apoyan esa idea?",
+         "¿Cuál es el mayor riesgo, y cómo lo reducimos?",
+         "¿Acordamos el próximo paso y el plazo?"],
+   daily:["Cuéntame un poco más de eso.","¿Y qué pasó después?","¿Qué harás después?"]};
+  var arr=byCat[S.cat]||byCat.daily;
+  var q=arr[Math.min(stage,2)];
+  if(S.asked[q]){ /* fall back to rotating category asks, never repeat */
+    return pickAsk(S,cat);}
+  S.asked[q]=1;return q;
+}
 function npcReply(S,text){
   var cat=CAT[S.cat]||CAT.daily, t=String(text||"").trim();
-  S.turn++;
+  S.turn++;sceneInit(S);
   var g=guard(t);
   if(g==="selfharm")return L(
     "I'm really glad you told me. You matter — please tell a trusted adult right now. In Singapore, Samaritans of Singapore is free on 1767 (24h), or call 995/999 if you might act on these feelings. We can pause the scene here; I'm staying with you.",
@@ -3949,20 +4312,38 @@ function npcReply(S,text){
   if(g==="personal")return L(
     "You don't need to share private details with me. Let's stay in our scene — "+pickAsk(S,cat),
     "No necesitas compartir datos privados conmigo. Sigamos en nuestra escena: "+pickAsk(S,cat));
-  var low=norm(t);
-  var closing=has(low,"bye goodbye adios")||/see you|that is all|eso es todo|hasta luego|muchas gracias.*adios|thank you.*bye|gracias por todo/.test(low);
-  var question=/\?/.test(t)||has(low,"how much how many where when what why can i could i do you is there cuanto cuanta donde cuando que porque puedo hay");
-  var onTopic=has(low,ES?cat.claves:cat.keys)||has(low,"yes no please gracias por favor si vale ok okay sure claro how much many where when what why cuanto donde cuando");
-  if(closing&&S.turn>=2){S.goalDone=true;return L(
-    "You're very welcome! You did that really well. Come back any time — goodbye!",
-    "¡De nada! Lo has hecho muy bien. Vuelve cuando quieras. ¡Hasta luego!")}
+  var low=norm(t),intent=detectIntent(t);
+  var m=remember(S,t,intent);advanceSteps(S,intent,t);
+  var onTopic=has(low,ES?cat.claves:cat.keys)||intent!=="statement"||
+    has(low,"yes no please gracias por favor si vale ok okay sure claro");
+  if(intent==="closing"&&S.turn>=2){
+    if(m.done[0]||m.done[1]){m.done[2]=true;m.stage=3;S.goalDone=true;}
+    return S.goalDone?L(
+      "You're very welcome! You finished the scene really well. Come back any time — goodbye!",
+      "¡De nada! Has terminado la escena muy bien. Vuelve cuando quieras. ¡Hasta luego!"):L(
+      "Goodbye for now! Next time we can finish the goal together.",
+      "¡Hasta luego! La próxima vez terminamos el objetivo juntos.");}
+  if(intent==="repeat")return L(
+    "Of course, more slowly: "+adaptiveAsk(S,cat,intent),
+    "Claro, más despacio: "+adaptiveAsk(S,cat,intent));
   if(!onTopic&&S.turn>1&&t.split(/\s+/).length>3){
     S.redirects++;
-    return L("Ha, let's not wander off — we're still here together. "+cap(pickAsk(S,cat)),
-             "Ja, no nos vayamos por las ramas: seguimos aquí juntos. "+cap(pickAsk(S,cat)))}
-  var ack=ackFor(S,t);
-  if(question&&!/^(could|can) i (have|get|order)|^puedo (pedir|tomar)/.test(low))return ack+" "+answerQ(S,t,cat);
-  return ack+" "+cap(pickAsk(S,cat));
+    return L("Ha, let's not wander off — we're still here together. "+cap(adaptiveAsk(S,cat,intent)),
+             "Ja, no nos vayamos por las ramas: seguimos aquí juntos. "+cap(adaptiveAsk(S,cat,intent)))}
+  var ack=ackFor(S,t,intent);
+  if(intent==="price"||intent==="where"||intent==="when"||intent==="question")
+    return ack+" "+answerQ(S,t,cat,intent);
+  if(intent==="negation"){
+    var it=memRef(S);
+    return L("No problem"+(it?(", no "+it):"")+". "+cap(adaptiveAsk(S,cat,intent)),
+             "Sin problema"+(it?(", sin "+it):"")+". "+cap(adaptiveAsk(S,cat,intent)));}
+  if(intent==="problem"&&(S.cat==="health"))
+    return ack+" "+L("I'm sorry to hear that. "+cap(adaptiveAsk(S,cat,intent)),
+                     "Siento oír eso. "+cap(adaptiveAsk(S,cat,intent)));
+  if(m.stage>=3&&!S.goalDone){
+    return ack+" "+L("You've done everything in this scene — shall we finish politely? Say thank you and goodbye when you're ready.",
+                     "Ya has hecho todo en esta escena. ¿Terminamos con educación? Di gracias y hasta luego cuando quieras.");}
+  return ack+" "+cap(adaptiveAsk(S,cat,intent));
 }
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 function pickAsk(S,cat){
@@ -3971,39 +4352,48 @@ function pickAsk(S,cat){
     if(!S.asked[q]){S.asked[q]=1;return q}}
   S.asked={};return pickAsk(S,cat);
 }
-function ackFor(S,t){
-  var low=norm(t);
+function ackFor(S,t,intent){
+  var low=norm(t),m=sceneInit(S),item=memRef(S);
+  if(intent==="request"&&item)return L("Of course — "+item+", noted.",
+    "Claro: "+item+", anotado.");
   if(has(low,"please por favor"))return L("Of course, thank you for asking so politely.",
     "Claro, gracias por pedirlo tan educadamente.");
   if(has(low,"sorry perdon disculpe"))return L("No problem at all, don't worry.",
     "No hay problema, no te preocupes.");
   if(has(low,"yes si claro sure okay vale"))return L("Great.","Perfecto.");
-  if(has(low,"no gracias no thank"))return L("No problem.","Sin problema.");
   if(t.split(/\s+/).length>=10)return L("Thank you, that was a nice full answer.",
     "Gracias, ha sido una respuesta muy completa.");
   var a=ES?["Entendido.","Muy bien.","Claro.","Perfecto."]:
            ["I see.","Lovely.","Of course.","Perfect."];
   return a[S.turn%a.length];
 }
-function answerQ(S,t,cat){
-  var low=norm(t);
-  if(has(low,"how much price cost cuanto cuesta precio"))
-    return L("It depends on the size, but most people pay about ten dollars. "+cap(pickAsk(S,cat)),
-             "Depende del tamaño, pero casi todo el mundo paga unos diez euros. "+cap(pickAsk(S,cat)));
-  if(has(low,"where donde"))return L("Just over there, you can't miss it. "+cap(pickAsk(S,cat)),
-    "Justo allí, no tiene pérdida. "+cap(pickAsk(S,cat)));
-  if(has(low,"when cuando what time hora"))return L("We open at nine and close at eight. "+cap(pickAsk(S,cat)),
-    "Abrimos a las nueve y cerramos a las ocho. "+cap(pickAsk(S,cat)));
-  if(has(low,"can i could i puedo podria"))return L("Yes, of course you can. "+cap(pickAsk(S,cat)),
-    "Sí, claro que puedes. "+cap(pickAsk(S,cat)));
-  return L("Good question — yes, I think so. "+cap(pickAsk(S,cat)),
-           "Buena pregunta: sí, creo que sí. "+cap(pickAsk(S,cat)));
+function answerQ(S,t,cat,intent){
+  var low=norm(t),item=memRef(S);
+  if(intent==="price"||has(low,"how much price cost cuanto cuesta precio"))
+    return L("It depends on the size, but most people pay about ten dollars. "+cap(adaptiveAsk(S,cat,intent)),
+             (item?(""+cap(memArt(S))+" cuesta unos cinco euros. "):"Cuesta unos cinco euros. ")+cap(adaptiveAsk(S,cat,intent)));
+  if(intent==="where"||has(low,"where donde"))
+    return L("Just over there, you can't miss it. "+cap(adaptiveAsk(S,cat,intent)),
+             "Justo allí, a la derecha, no tiene pérdida. "+cap(adaptiveAsk(S,cat,intent)));
+  if(intent==="when"||has(low,"when cuando what time hora"))
+    return L("We open at nine and close at eight. "+cap(adaptiveAsk(S,cat,intent)),
+             "Abrimos a las nueve y cerramos a las ocho. "+cap(adaptiveAsk(S,cat,intent)));
+  if(has(low,"can i could i puedo podria"))
+    return L("Yes, of course you can. "+cap(adaptiveAsk(S,cat,intent)),
+             "Sí, claro que puedes. "+cap(adaptiveAsk(S,cat,intent)));
+  return L("Good question — yes, I think so. "+cap(adaptiveAsk(S,cat,intent)),
+           "Buena pregunta: sí, creo que sí. "+cap(adaptiveAsk(S,cat,intent)));
 }
 
 /* ---------- state / UI ---------- */
 var S=null,rec=null;
-/* --- neural NPC voice: Kokoro (bf_emma EN / ef_dora ES), browser TTS only as fallback --- */
-var neural={worker:null,seq:0,pending:{},cache:{},ready:false,loading:false,audio:null,gen:0,failUntil:0};
+/* sonoro-es-words-sos-latency-v1 neural: one reused worker, serial
+   queue (stale jobs purged), memory + persistent Cache Storage keyed
+   text+voice+speed, sentence streaming with next-sentence prefetch,
+   pre-recorded sprites first, idle/scenes-list warm-up, honest status,
+   labelled browser fallback, single voice (AE.kill interlock). */
+var neural={worker:null,seq:0,pending:{},cache:{},inflight:{},queue:[],busy:false,
+  ready:false,loading:false,audio:null,gen:0,failUntil:0,preloaded:false};
 function neuralWorker(){
   if(neural.worker)return neural.worker;
   var code="import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';\n"
@@ -4014,7 +4404,7 @@ function neuralWorker(){
    +".catch(function(e){if(dev!=='webgpu')throw e;return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:function(p){postMessage({type:'progress',progress:p})}})});}"
    +"return loading;}\n"
    +"onmessage=async function(e){const d=e.data||{};try{const tts=await ensure();"
-   +"const audio=await tts.generate(d.text,{voice:d.voice,speed:1});"
+   +"const audio=await tts.generate(d.text,{voice:d.voice,speed:d.speed||1});"
    +"postMessage({type:'audio',id:d.id,blob:audio.toBlob()});}"
    +"catch(err){loading=null;postMessage({type:'error',id:d.id,message:String((err&&err.message)||err)});}};";
   var w=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})),{type:"module"});
@@ -4023,75 +4413,182 @@ function neuralWorker(){
     if(d.type==="progress"){var p=d.progress||{};
       var pct=(p.total&&p.loaded!=null)?Math.round(100*p.loaded/p.total):null;
       setVoiceStatus(L("Loading neural voice… ","Cargando voz neural… ")+(pct!=null?pct+"%":""));return;}
-    var pend=neural.pending[d.id];if(!pend)return;delete neural.pending[d.id];
-    if(d.type==="audio"){neural.ready=true;neural.loading=false;pend.resolve(d.blob);}
-    else pend.reject(new Error(d.message||"neural voice failed"));};
-  w.onerror=function(err){neural.loading=false;
+    var pend=neural.pending[d.id];neural.busy=false;
+    if(pend){delete neural.pending[d.id];
+      if(d.type==="audio"){neural.ready=true;neural.loading=false;pend.resolve(d.blob);}
+      else pend.reject(new Error(d.message||"neural voice failed"));}
+    pumpNeural();};
+  w.onerror=function(err){neural.loading=false;neural.busy=false;
     Object.keys(neural.pending).forEach(function(id){neural.pending[id].reject(new Error("neural worker failed"));delete neural.pending[id];});
-    try{w.terminate()}catch(e){} neural.worker=null;};
+    try{w.terminate()}catch(e){} neural.worker=null;pumpNeural();};
   return w;
 }
-function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el)el.textContent=msg;}
+function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if(el)el.textContent=msg;
+  var el2=document.getElementById("voice-status");if(el2)el2.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
-function neuralGenerate(text){
-  var voice=ES?"ef_dora":"bf_emma",key=voice+"|"+text;
-  if(neural.cache[key])return Promise.resolve(neural.cache[key]);
-  if(Date.now()<neural.failUntil)return Promise.reject(new Error("neural cooling down"));
-  return new Promise(function(resolve,reject){
-    var w;try{w=neuralWorker()}catch(e){neural.failUntil=Date.now()+300000;reject(e);return}
+function cacheKey(text,voice,speed){return voice+"|"+(speed||1)+"|"+String(text).trim();}
+function persistGet(key){
+  if(typeof caches==="undefined")return Promise.resolve(null);
+  return caches.open("sonoro-es-neural-v1").then(function(c){
+    return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
+  }).then(function(r){return r?r.blob():null}).catch(function(){return null});
+}
+function persistPut(key,blob){
+  if(typeof caches==="undefined"||!blob)return;
+  caches.open("sonoro-es-neural-v1").then(function(c){
+    return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
+      new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
+  }).catch(function(){});
+}
+function pumpNeural(){
+  if(neural.busy)return;
+  while(neural.queue.length){
+    var job=neural.queue.shift();
+    if(job.token!=null&&job.token!==neural.gen){job.reject(new Error("stale"));continue;}
+    neural.busy=true;
+    var w;try{w=neuralWorker()}catch(e){neural.busy=false;neural.failUntil=Date.now()+120000;job.reject(e);continue;}
     var id=++neural.seq;
     var to=setTimeout(function(){if(neural.pending[id]){delete neural.pending[id];
-      neural.loading=false;neural.failUntil=Date.now()+300000;
-      reject(new Error("neural voice timed out"))}},neural.ready?30000:120000);
-    neural.pending[id]={resolve:function(b){clearTimeout(to);
-      if(b){var ks=Object.keys(neural.cache);
-        if(ks.length>=40)delete neural.cache[ks[0]];
-        neural.cache[key]=b}
-      resolve(b)},
-     reject:function(e){clearTimeout(to);neural.failUntil=Date.now()+300000;reject(e)}};
+      neural.loading=false;neural.busy=false;neural.failUntil=Date.now()+120000;
+      job.reject(new Error("neural voice timed out"));pumpNeural();}},neural.ready?30000:120000);
+    neural.pending[id]={resolve:function(b){clearTimeout(to);job.resolve(b)},
+                        reject:function(e){clearTimeout(to);job.reject(e)}};
     if(!neural.ready&&!neural.loading){neural.loading=true;
-      setVoiceStatus(L("Loading neural voice (first time ~92 MB, then cached)…","Cargando voz neural (primera vez ~92 MB, luego queda guardada)…"));}
-    w.postMessage({id:id,text:text,voice:voice});
+      setVoiceStatus(L("Loading neural voice (first time ~92 MB, then cached)…",
+        "Cargando voz neural (primera vez ~92 MB, luego queda guardada)…"));}
+    w.postMessage({id:id,text:job.text,voice:job.voice,speed:job.speed});
+    return;
+  }
+}
+function neuralGenerate(text,speed,token){
+  var voice=ES?"ef_dora":"bf_emma",key=cacheKey(text,voice,speed);
+  if(neural.cache[key])return Promise.resolve(neural.cache[key]);
+  if(neural.inflight[key])return neural.inflight[key];
+  if(Date.now()<neural.failUntil)return Promise.reject(new Error("neural cooling down"));
+  var p=persistGet(key).then(function(hit){
+    if(hit){neural.cache[key]=hit;return hit;}
+    return new Promise(function(resolve,reject){
+      neural.queue.push({text:String(text),voice:voice,speed:speed||1,token:(token==null?null:token),
+        resolve:function(b){if(b){var ks=Object.keys(neural.cache);
+            if(ks.length>=60)delete neural.cache[ks[0]];
+            neural.cache[key]=b;persistPut(key,b);}resolve(b);},
+        reject:function(e){if(String(e&&e.message)!=="stale")neural.failUntil=Date.now()+120000;reject(e);}});
+      pumpNeural();
+    });
   });
+  neural.inflight[key]=p;
+  p.then(function(){delete neural.inflight[key]},function(){delete neural.inflight[key]});
+  return p;
+}
+function preloadNeural(reason){
+  if(neural.preloaded||neural.ready||neural.loading)return;
+  try{var c=navigator.connection;
+    if(reason==="idle"&&c&&(c.saveData||/2g/.test(c.effectiveType||"")))return;}catch(e){}
+  neural.preloaded=true;
+  /* warm model + compile path with a useful cached word; low priority:
+     queued behind nothing, but any real request token-purges only its
+     own stale jobs, warm job has no token and finishes first. */
+  neuralGenerate("Hola.",1,null).then(function(){
+    setVoiceStatus(L("🎙️ Neural voice ready","🎙️ Voz neural lista"));
+  }).catch(function(){neural.preloaded=false;});
+}
+function splitSentences(text){
+  var parts=String(text||"").match(/[^.!?…]+[.!?…]+["»)]?\s*|[^.!?…]+$/g)||[String(text||"")];
+  return parts.map(function(s){return s.trim()}).filter(Boolean);
+}
+var spriteLineMap=null;
+function spriteForText(text){
+  try{
+    if(typeof DATA==="undefined"||typeof AE==="undefined")return null;
+    if(!spriteLineMap){spriteLineMap={};
+      (DATA.scenes||[]).forEach(function(sc){(sc.turns||[]).forEach(function(t,ti){
+        [t[0],t[3],t[6]].forEach(function(line,li){
+          if(line)spriteLineMap[String(line).trim()]=sc.id+"-"+ti+"-"+li;});});});}
+    return spriteLineMap[String(text||"").trim()]||null;
+  }catch(e){return null}
 }
 function browserSpeak(text){
-  try{if(!("speechSynthesis" in window))return;
-    speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(text);
-    u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
-    var v=speechSynthesis.getVoices().find(function(x){return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
-    if(v)u.voice=v;
-    u.onstart=function(){setTalking(true)};u.onend=u.onerror=function(){setTalking(false)};
-    setTimeout(function(){try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){}},60);
-  }catch(e){}
-}
-function speak(text,force){
-  if(!S||(!S.voice&&!force))return;
-  stopSpeak();var gen=++neural.gen;
-  setVoiceStatus(L("🎙️ Neural voice…","🎙️ Voz neural…"));
-  neuralGenerate(text).then(function(blob){
-    if(gen!==neural.gen||!S||(!S.voice&&!force))return;
-    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
-    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
-    a.onended=a.onerror=function(){setTalking(false);URL.revokeObjectURL(url)};
-    return a.play();
-  }).catch(function(){
-    if(gen!==neural.gen)return;
-    setVoiceStatus(L("Neural voice unavailable here — browser voice","Voz neural no disponible aquí — voz del navegador"));
-    browserSpeak(text);
+  return new Promise(function(resolve){
+    try{if(!("speechSynthesis" in window))return resolve(false);
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
+      var v=speechSynthesis.getVoices().find(function(x){return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
+      if(v)u.voice=v;
+      u.onstart=function(){setTalking(true)};
+      u.onend=function(){setTalking(false);resolve(true)};
+      u.onerror=function(){setTalking(false);resolve(false)};
+      setTimeout(function(){try{speechSynthesis.resume();speechSynthesis.speak(u)}catch(e){resolve(false)}},60);
+      setTimeout(function(){resolve(true)},Math.max(8000,String(text).length*220));
+    }catch(e){resolve(false)}
   });
 }
+function playBlob(blob,gen){
+  return new Promise(function(resolve){
+    if(gen!==neural.gen)return resolve(false);
+    var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
+    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
+    a.onended=function(){setTalking(false);URL.revokeObjectURL(url);resolve(true)};
+    a.onerror=function(){setTalking(false);URL.revokeObjectURL(url);resolve(false)};
+    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){resolve(false)});
+  });
+}
+function speak(text,force,speed){
+  if(S&&!S.voice&&!force)return Promise.resolve(false);
+  try{if(typeof AE!=="undefined"&&AE.kill)AE.kill();}catch(e){}
+  var gen=++neural.gen;
+  text=String(text||"").trim();if(!text)return Promise.resolve(false);
+  var sprite=spriteForText(text);
+  if(sprite&&typeof AE!=="undefined"&&AE.playScene){
+    setVoiceStatus(L("🎙️ Recorded neural voice","🎙️ Voz neural grabada"));
+    return AE.playScene(sprite);
+  }
+  if(!/\s/.test(text)&&typeof AE!=="undefined"&&AE.playSprite&&typeof DATA!=="undefined"&&
+     (DATA.words[text.toLowerCase()]||DATA.words[text])){
+    return AE.playSprite(text.toLowerCase());
+  }
+  var sents=splitSentences(text);
+  setVoiceStatus(neural.ready?L("🎙️ Neural voice…","🎙️ Voz neural…"):
+    L("🎙️ Preparing neural voice… first time takes a while, then it is cached.",
+      "🎙️ Preparando la voz neural… la primera vez tarda; luego queda guardada."));
+  var chain=Promise.resolve(true),nextP=null;
+  sents.forEach(function(sent,i){
+    chain=chain.then(function(ok){
+      if(gen!==neural.gen)return false;
+      var p=(nextP&&nextP.sent===sent)?nextP.p:neuralGenerate(sent,speed||1,gen);
+      if(i+1<sents.length)nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen)};
+      else nextP=null;
+      return p.then(function(blob){
+        if(gen!==neural.gen)return false;
+        return playBlob(blob,gen);
+      }).catch(function(e){
+        if(gen!==neural.gen||String(e&&e.message)==="stale")return false;
+        setVoiceStatus(L("Neural voice unavailable here — browser voice",
+          "Voz neural no disponible aquí — voz del navegador"));
+        return browserSpeak(sent);
+      });
+    });
+  });
+  return chain;
+}
 function stopSpeak(){neural.gen++;setTalking(false);
+  neural.queue=neural.queue.filter(function(j){
+    if(j.token!=null){j.reject(new Error("stale"));return false;}return true;});
   if(neural.audio){try{neural.audio.pause()}catch(e){}neural.audio=null}
   try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
+if(typeof window!=="undefined")window.SonoroNeuralFast={
+  generate:neuralGenerate,preload:preloadNeural,split:splitSentences,
+  speakText:function(t,speed){return speak(t,true,speed)},stop:stopSpeak,
+  ready:function(){return neural.ready}};
+
 function bubble(who,text){
   return '<div style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
    ';margin:8px 0"><div style="max-width:84%;padding:12px 16px;border:2.5px solid #171321;'+
    'border-radius:20px;box-shadow:3px 3px 0 #171321;font-size:19px;line-height:1.45;'+
    (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
-   (who==="npc"?esc(S.npc)+" · ":"")+esc(text)+"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n</style>';
+   (who==="npc"?esc(S.npc)+" · ":"")+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(text):esc(text))+"</div></div>"}
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-diag{margin-top:16px;text-align:left}.ai-diag-row{border:2px dashed #171321;border-radius:18px;padding:12px 14px;margin:10px 0}.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n</style>';
 function render(){
   var app=document.getElementById("app");if(!app||!S)return;
   var keepAi=(document.getElementById("ai-input")||{}).value||"";
@@ -4120,13 +4617,10 @@ function render(){
        esc(S.title)+' · 🤖 AI</div>'+
      '<div class="ai-npc">'+cat.emo+'<span class="ai-ring"></span><span class="ai-ring r2"></span></div>'+
      '<div class="ai-npcname">'+esc(S.npc)+'</div>'+
-     '<div class="ai-line">'+esc(lastNpc)+'</div>'+
-     '<div><span class="ai-goal">🎯 '+esc(cat.goal[ES?1:0])+'</span></div>'+
+     '<div class="ai-line" data-no-i18n>'+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(lastNpc):esc(lastNpc))+'</div>'+
+     '<div class="ai-goalwrap">🎯 '+esc(cat.goal[ES?1:0])+goalStepsHtml(S)+'</div>'+
    '</div>'+
-   '<div class="ai-steps"><span>① '+L("听 Listen","听 Escucha")+'</span><span>② '+
-     L("说 Say anything","说 Di lo que quieras")+'</span><span>③ 🆘 '+
-     L("需要帮助 Help me out","Ayuda Help me out")+'</span></div>'+
-   '<p class="small" style="font-size:16px;text-align:center;margin:6px 0">'+
+   '<p class="small ai-hint" style="font-size:16px;text-align:center;margin:6px 0">'+
      L("Say anything — no fixed lines. You will never be interrupted; pause any time. Small on-device AI NPC, neural voice.",
        "Di lo que quieras — sin frases fijas. Nunca te interrumpirá; pausa cuando quieras. NPC de IA en tu dispositivo, voz neural.")+
      ' <span id="ai-voicestatus" style="font-weight:800"></span></p>'+
@@ -4138,10 +4632,11 @@ function render(){
        L("Start speaking · 开始说","Empezar a hablar · 开始说")+"</button>")+
    '<button type="button" id="ai-help-open" class="alt ai-bigbtn">🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
+   '</div><details class="ai-more"><summary>'+L("More options · 更多","Más opciones · 更多")+'</summary><div class="ai-secondary">'+
    '<button type="button" id="ai-voice" class="alt ai-bigbtn">'+
      (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
    '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
-     L("End & report","Terminar e informe")+"</button></div>"+
+     L("End & report","Terminar e informe")+"</button></div></details>"+
    '<div class="small" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
    (S.listening?'<div class="ai-line" style="border-style:dashed">'+esc(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo."))+"</div>":"")+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
@@ -4179,6 +4674,133 @@ function helpHtml(){
    '<button type="button" id="ai-help-btn">'+L("Phrase it","Frasearlo")+"</button></div>"+
    '<div id="ai-help-out" style="margin-top:10px"></div></div>';
 }
+
+/* sonoro-es-words-sos-latency-v1 diagnostics: per user sentence, only
+   from real captured audio scored by the on-device phoneme engine.
+   Typed / no-audio / model-failed sentences are labelled not measured;
+   no phoneme score is ever invented from a transcript. */
+var IPA_TIPS={"r":"La r simple: un toque rápido de la lengua, como una d muy corta.",
+ "rr":"La rr: vibra la punta de la lengua varias veces (perro, arroz).",
+ "ɾ":"La r simple: un toque rápido de la lengua.",
+ "ɲ":"La ñ: lengua pegada al paladar, como «ni» en una sola sílaba (niño).",
+ "ʝ":"La ll/y: suena como una y suave (llave, yo).",
+ "ʎ":"La ll: como una y suave (llave).",
+ "b":"La b/v suenan igual: labios suaves, sin morder el labio.",
+ "β":"La b/v entre vocales es muy suave, casi sin cerrar los labios.",
+ "d":"La d entre vocales es suave, como en «nada».",
+ "ð":"La d suave: lengua entre los dientes, muy ligera.",
+ "g":"La g: desde la garganta, suave entre vocales.",
+ "ɣ":"La g suave entre vocales, casi sin cerrar la garganta.",
+ "x":"La j/g fuerte: aire desde la garganta (jamón, gente).",
+ "tʃ":"La ch: como en «chico», un solo sonido.",
+ "s":"La s: clara y corta, sin convertirla en z inglesa.",
+ "θ":"En España la z/ce-ci puede sonar como th; en América Latina suena s. Ambas valen.",
+ "a":"La a: abierta y corta, siempre igual.",
+ "e":"La e: corta y clara, sin convertirla en ei.",
+ "i":"La i: corta y tensa, como en «sí».",
+ "o":"La o: redonda y corta, sin convertirla en ou.",
+ "u":"La u: labios redondos y corta, como en «tú».",
+ "k":"La c/qu: como k, sin aspiración fuerte.",
+ "p":"La p: sin soplo fuerte de aire.",
+ "t":"La t: lengua en los dientes, sin soplo.",
+ "m":"La m: labios cerrados, sonido nasal.",
+ "n":"La n: lengua arriba, sonido nasal.",
+ "l":"La l: punta de la lengua arriba, clara."};
+function weakestSounds(diag){
+  var agg={};
+  (diag||[]).forEach(function(d){
+    if(!d||d.status!=="measured"||!d.words)return;
+    d.words.forEach(function(w){(w.phonemes||[]).forEach(function(ph){
+      if(!ph.ipa)return;var a=agg[ph.ipa]||(agg[ph.ipa]={ipa:ph.ipa,sum:0,n:0,worst:100,word:w.w});
+      a.sum+=ph.s;a.n++;if(ph.s<a.worst){a.worst=ph.s;a.word=w.w;}});});});
+  return Object.keys(agg).map(function(k){var a=agg[k];
+      return{ipa:a.ipa,avg:Math.round(a.sum/a.n),n:a.n,word:a.word,
+             tip:IPA_TIPS[a.ipa]||"Practica este sonido despacio, sílaba a sílaba."};})
+    .filter(function(a){return a.avg<80})
+    .sort(function(x,y){return x.avg-y.avg}).slice(0,4);
+}
+function diagFromScore(sc){
+  if(!sc)return null;
+  var measured=sc.method==="phoneme";
+  return{status:measured?"measured":"transcript-only",
+    overall:sc.overall,words:sc.words||[],checks:sc.checks||[],
+    heard:sc.heard||"",method:sc.method||"",methodNote:sc.methodNote||"",
+    calibration:sc.calibration||null};
+}
+function runDiagnostics(){
+  if(!S||!S.report||!S.report.diag||S.report.diagRunning)return;
+  S.report.diagRunning=true;
+  var chain=Promise.resolve();
+  S.report.diag.forEach(function(d,i){
+    chain=chain.then(function(){
+      if(!S||!S.report)return;
+      var turn=S.turns.filter(function(t){return t.who==="user"})[i];
+      if(!turn||!turn.audio){d.status="not-measured";
+        d.reason=turn&&turn.spoken?"Sin audio guardado de esta frase.":
+          "Frase escrita: sin audio no hay medición de fonemas.";
+        render();return;}
+      d.status="scoring";render();
+      if(!window.SonoroPhonemeES){d.status="not-measured";
+        d.reason="Motor de fonemas no disponible en este navegador.";render();return;}
+      return window.SonoroPhonemeES.score(turn.audio,d.text,null).then(function(sc){
+        var r=diagFromScore(sc);
+        if(r){Object.keys(r).forEach(function(k){d[k]=r[k]});}
+        else{d.status="not-measured";d.reason="No se pudo medir esta frase.";}
+        render();
+      }).catch(function(){d.status="not-measured";
+        d.reason="El modelo de fonemas no cargó; no inventamos una nota.";render();});
+    });
+  });
+  chain.then(function(){
+    if(!S||!S.report)return;
+    S.report.diagRunning=false;
+    var measured=S.report.diag.filter(function(d){return d.status==="measured"});
+    if(measured.length){
+      S.report.phonemeAvg=Math.round(measured.reduce(function(a,d){return a+d.overall},0)/measured.length);
+      if(!S.report.trial&&!S.report.diagSaved){
+        if(saveReport(S.report.phonemeAvg," · fonemas"))S.report.diagSaved=true;
+      }
+    }
+    render();
+  });
+}
+function diagHtml(){
+  var r=S.report;if(!r||!r.diag)return "";
+  var weak=weakestSounds(r.diag);
+  var h='<div class="ai-diag"><h3>🎯 Diagnóstico de sonidos por frase</h3>'+
+   '<p class="small">Método: modelo acústico de fonemas en tu dispositivo, solo con audio real de esta escena. '+
+   'Las frases escritas o sin audio se marcan «sin medir»: nunca inventamos una nota de fonemas desde el texto.</p>';
+  if(r.phonemeAvg!=null)h+='<p><b>Media de fonemas (frases medidas): '+r.phonemeAvg+'/100</b>'+
+    (r.diagSaved?" · guardado en Progreso ✓":r.trial?" · escena de prueba, no guardado":"")+"</p>";
+  r.diag.forEach(function(d,i){
+    h+='<div class="ai-diag-row"><div data-no-i18n><b>'+(i+1)+". "+esc(d.text)+"</b></div>";
+    if(d.status==="measured"){
+      h+='<div>Nota de fonemas: <b>'+d.overall+'/100</b>'+
+        (d.calibration?' <span class="small">(corrección '+esc(d.calibration.variant||"B")+')</span>':"")+"</div>"+
+        '<div class="small" data-no-i18n>'+(d.words||[]).map(function(w){
+          return esc(w.w)+" "+w.s;}).join(" · ")+"</div>"+
+        (d.checks&&d.checks.length?d.checks.map(function(c){
+          return '<div class="small">🔊 <b>'+esc(c[0])+"</b>: "+esc(c[1])+"</div>"}).join(""):"");
+    }else if(d.status==="scoring"||d.status==="pending"){
+      h+='<div class="small">Midiendo sonidos… (la primera vez carga el modelo)</div>';
+    }else if(d.status==="transcript-only"){
+      h+='<div class="small">Sin nota de fonemas: solo reconocimiento de voz ('+d.overall+
+        '/100 de palabras). El modelo de fonemas no cargó.</div>';
+    }else{
+      h+='<div class="small">Sin medir — '+esc(d.reason||"sin audio")+"</div>"+
+        '<button type="button" class="alt" data-diag-rec="'+i+'">🎤 Grabar esta frase para medirla</button>'+
+        '<div id="diag-rec-'+i+'"></div>';
+    }
+    h+="</div>";
+  });
+  if(weak.length)h+="<h4>Sonidos más flojos</h4>"+weak.map(function(w){
+    return '<p class="small">🔊 <b>/'+esc(w.ipa)+"/</b> · media "+w.avg+"/100 en "+w.n+
+      " sonidos (ej. «"+esc(w.word)+"»). "+esc(w.tip)+"</p>"}).join("");
+  else if(r.diag.some(function(d){return d.status==="measured"}))
+    h+='<p class="small">Ningún sonido flojo claro en las frases medidas. ¡Bien!</p>';
+  return h+"</div>";
+}
+
 function reportHtml(){
   var r=S.report;
   return '<div class="card" style="margin-top:16px;border:3px solid #171321">'+
@@ -4200,11 +4822,12 @@ function reportHtml(){
         "Guardado en Progreso ✓: riega tu jardín.")
      :L("Not saved yet — say something first, then end the scene.",
         "Aún no guardado: di algo primero y luego termina la escena."))+"</p>"+
+   diagHtml()+
    '<button type="button" id="ai-again" class="big">↻ '+L("Play again","Otra vez")+"</button></div>";
 }
-function addUser(text){
+function addUser(text,audio,spoken){
   text=String(text||"").trim();if(!text)return;
-  S.turns.push({who:"user",text:text});
+  S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
   var reply=npcReply(S,text);
   S.turns.push({who:"npc",text:reply});
   S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
@@ -4217,6 +4840,7 @@ function startListening(){
   if(!SR){S.status=L("Speech recognition needs Chrome — type instead.",
     "El reconocimiento de voz necesita Chrome: escribe en su lugar.");render();return}
   stopSpeak();
+  startCapture();
   S.listening=true;S.interim="";S.final="";S.committed="";S.sessionFinal="";
   S.finishing=false;S.srFails=0;S.startedAt=Date.now();
   var gen=(S.listenGen=(S.listenGen||0)+1);
@@ -4266,7 +4890,8 @@ function finishAiListening(){
   if(rec){rec.onend=null;rec.onresult=null;rec.onerror=null;rec=null}
   var text=(S.final||S.committed||S.interim||"").trim();
   S.final="";S.interim="";S.committed="";S.sessionFinal="";
-  if(S._sendOnFinish&&text)addUser(text);
+  if(S._sendOnFinish&&text){var sc=S;
+    stopCapture(true).then(function(blob){if(S===sc)addUser(text,blob,true)});}
   else{S.status=text?L("Paused. Tap Start speaking when ready.","En pausa. Pulsa Empezar a hablar cuando quieras.")
                     :L("I didn't hear that — try again or type.","No lo escuché: inténtalo otra vez o escríbelo.");
        render()}
@@ -4274,6 +4899,7 @@ function finishAiListening(){
 function stopListening(send){
   if(!S||!S.listening||S.finishing)return;
   if(!send){
+    stopCapture(false);
     S.listening=false;S.listenGen=(S.listenGen||0)+1;
     if(rec){rec.onend=null;rec.onresult=null;rec.onerror=null;
       try{rec.abort()}catch(e){}rec=null}
@@ -4308,13 +4934,17 @@ function endScene(){
   var trial=!!(window.SonoroTrial&&SonoroTrial.isOn());
   S.report={score:score,turns:user.length,words:all.length,
     unique:Object.keys(uniq).length,fixes:fixes.slice(0,5),goalDone:S.goalDone,
-    trial:trial,saved:false};
+    trial:trial,saved:false,
+    diag:user.map(function(t){return{text:t.text,spoken:!!t.spoken,
+      status:t.audio?"pending":"not-measured",
+      reason:t.audio?"":(t.spoken?"Sin audio guardado de esta frase.":
+        "Frase escrita: sin audio no hay medición de fonemas.")}})};
   if(user.length&&saveReport(score)){S.report.saved=true;S._savedTurns=user.length}
-  render();
+  render();runDiagnostics();
 }
-function saveReport(score){
+function saveReport(score,suffix){
   try{
-    if(ES&&typeof saveAttempt==="function")return !!saveAttempt("escena",S.title+" (AI)",score);
+    if(ES&&typeof saveAttempt==="function")return !!saveAttempt("escena",S.title+" (AI"+(suffix||"")+")",score);
     else if(window.__SPEAKUP__&&window.__SPEAKUP__.state){
       var st=window.__SPEAKUP__.state;
       st.sessions.push({id:"run-"+Date.now().toString(36)+"-aiscene",
@@ -4328,22 +4958,7 @@ function saveReport(score){
 }
 
 function localHelp(input){
-  var s=String(input||"").trim();
-  var items={"咖啡":["a coffee","un café"],"茶":["a tea","un té"],"水":["some water","agua"],
-   "票":["a ticket","un billete"],"药":["some medicine","una medicina"],
-   "鞋":["some shoes","unos zapatos"],"饭":["some food","comida"],"面包":["some bread","pan"]};
-  var item="";for(var k in items)if(s.indexOf(k)>=0){item=items[k][ES?1:0];break}
-  function out(say){return{say:say,simple:say}}
-  if(/多少钱|how much/i.test(s))return out(ES?"¿Cuánto cuesta?":"How much is it?");
-  if(/我想买|我要买|我想喝|我想要/.test(s)&&item)
-    return out(ES?("Quiero "+item+", por favor."):("Could I have "+item+", please?"));
-  if(/我想去/.test(s))return out(ES?"Quiero ir allí, por favor.":"I would like to go there, please.");
-  if(/我饿了/.test(s))return out(ES?"Tengo hambre.":"I am hungry.");
-  if(/我累了/.test(s))return out(ES?"Estoy cansado.":"I am tired.");
-  if(/听不懂|再说一遍/.test(s))return out(ES?"¿Puedes repetirlo más despacio, por favor?":"Could you say that again more slowly, please?");
-  if(/便宜一点/.test(s))return out(ES?"¿Tienes algo más barato?":"Do you have anything cheaper?");
-  if(/刷卡/.test(s))return out(ES?"Pago con tarjeta, por favor.":"By card, please.");
-  if(/现金/.test(s))return out(ES?"Pago en efectivo, por favor.":"By cash, please.");
+  if(typeof window!=="undefined"&&window.SonoroSOS)return window.SonoroSOS.help(input);
   return null;
 }
 function wire(){
@@ -4357,6 +4972,19 @@ function wire(){
   if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
   if(q("ai-end"))q("ai-end").onclick=endScene;
   if(q("ai-again"))q("ai-again").onclick=function(){openSceneAI(S.sceneId,S.title,S.npc,S.opening,S.cat)};
+  document.querySelectorAll("[data-diag-rec]").forEach(function(b){
+    b.onclick=function(){var i=+b.dataset.diagRec,d=S.report&&S.report.diag[i];
+      var box=document.getElementById("diag-rec-"+i);
+      if(!d||!box||typeof recordUI!=="function")return;
+      box.innerHTML=recordUI(d.text,function(sc){
+        var r=diagFromScore(sc);
+        if(r){Object.keys(r).forEach(function(k){d[k]=r[k]});}
+        if(d.status==="measured"&&!S.report.trial&&!S.report.diagSaved){
+          var measured=S.report.diag.filter(function(x){return x.status==="measured"});
+          S.report.phonemeAvg=Math.round(measured.reduce(function(a,x){return a+x.overall},0)/measured.length);
+          if(saveReport(S.report.phonemeAvg," · fonemas"))S.report.diagSaved=true;}
+        setTimeout(render,600);
+      },20);};});
   if(q("ai-send"))q("ai-send").onclick=function(){
     if(S.listening)stopListening(false);addUser(q("ai-input").value)};
   if(q("ai-input"))q("ai-input").onkeydown=function(e){
@@ -4371,8 +4999,10 @@ function wire(){
     var h=localHelp(inp.value)||(window.SonoroTalk&&SonoroTalk.helpPhrase?SonoroTalk.helpPhrase(inp.value):null);
     if(!h){out.innerHTML='<p class="small">'+L("Try simple words, e.g. 我饿了 or I want water.",
       "Prueba con palabras simples, ej. 我饿了 o I want water.")+"</p>";return}
-    out.innerHTML='<div style="font-size:22px;font-weight:800">'+esc(h.say)+"</div>"+
-     (h.simple&&h.simple!==h.say?'<div class="small">'+L("Simpler: ","Más simple: ")+esc(h.simple)+"</div>":"")+
+    var wf=(typeof window!=="undefined"&&window.SonoroWordify)?window.SonoroWordify:function(x){return esc(x)};
+    out.innerHTML='<div class="ai-help-say" data-no-i18n>'+wf(h.say)+"</div>"+
+     (h.note?'<div class="small">'+esc(h.note)+"</div>":"")+
+     (h.simple&&h.simple!==h.say?'<div class="small" data-no-i18n>'+L("Simpler: ","Más simple: ")+wf(h.simple)+"</div>":"")+
      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
      '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
      '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
@@ -4392,9 +5022,10 @@ function openSceneAI(id,title,npc,opening,cat){
      turns:[{who:"npc",text:opening}],turn:0,asked:{},redirects:0,
      goalDone:false,listening:false,interim:"",final:"",voice:true,
      helpOpen:false,report:null,_savedTurns:null,finishing:false,
+     memory:null,
      status:L("Your turn — say anything. No fixed lines!",
               "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
-  render();speak(opening);window.scrollTo(0,0);
+  sceneInit(S);preloadNeural("scene-open");render();speak(opening);window.scrollTo(0,0);
 }
 
 /* ---------- custom AI scenario generator ---------- */
@@ -4443,8 +5074,8 @@ function generateScene(desc){
 }
 function generatorHtml(){
   var list=customScenes();
-  return '<div class="card" style="margin:14px 0"><h3 style="margin-top:0">🤖 '+
-   L("AI scenes — say anything, no fixed lines","Escenas IA — di lo que quieras, sin frases fijas")+"</h3>"+
+  return '<details class="card ai-gen" style="margin:14px 0"><summary>🤖 '+
+   L("Create my own AI scene","Crear mi escena IA")+"</summary>"+
    '<p class="small">'+L("Pick any scene below and talk freely: the NPC answers and keeps you in the scenario. Or describe your own situation (English or 中文） and generate a scene.",
      "Elige una escena y habla libremente: el NPC responde y te mantiene en la situación. O describe tu propia situación (inglés o 中文） y genera una escena.")+"</p>"+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -4456,7 +5087,7 @@ function generatorHtml(){
    (list.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
      list.map(function(c){return '<span><button type="button" class="alt" data-ai-custom="'+esc(c.id)+'">🤖 '+
        esc(c.title)+'</button> <button type="button" class="alt" data-ai-del="'+esc(c.id)+'" aria-label="delete">✕</button></span>'}).join("")+
-     "</div>":"")+"</div>";
+     "</div>":"")+"</details>";
 }
 function wireGenerator(){
   var b=document.getElementById("ai-gen-btn");
@@ -4493,6 +5124,7 @@ function openingFor(id,title){
 }
 function enhance(){
   var app=document.getElementById("app");if(!app||S)return;
+  preloadNeural("scenes-list");
   var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
   if(!cards.length)return;
   if(!document.getElementById("ai-gen-btn")){
@@ -4528,12 +5160,339 @@ if(typeof document!=="undefined"){
     .observe(document.body,{childList:true,subtree:true})}catch(e){}
   enhance();
 }
-var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,
+var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,intent:detectIntent,steps:STEPS,preload:preloadNeural,
          inferCat:inferCat,version:"ai-scenes-v1"};
 if(typeof window!=="undefined")window.SonoroAIScenes=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })();
 </script>
 <!-- /sonoro-ai-scenes-v1 -->
+
+
+<!-- sonoro-es-words-sos-latency-v1 -->
+<style>
+/* declutter: scenes list + scene page, mum-friendly, 390px safe */
+.ai-stage{min-height:0!important;padding:18px 14px 16px!important}
+.ai-npc{width:92px!important;height:92px!important;font-size:48px!important;margin:8px auto 4px!important}
+.ai-line{font-size:21px!important;padding:14px 16px!important;overflow-wrap:anywhere}
+.ai-goalwrap{position:relative;z-index:2;margin-top:10px;font-weight:800;font-size:15px}
+.ai-goalsteps{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.ai-gstep{background:rgba(255,255,255,.92);color:#171321;border:2px solid #171321;border-radius:999px;padding:5px 10px;font-size:13.5px;font-weight:900}
+.ai-gstep.done{background:#7bf1a8}.ai-gstep.now{background:#ffe45e;box-shadow:2px 2px 0 #171321}
+.ai-hint{font-size:14px!important;text-align:center;margin:8px 2px!important}
+.ai-more{margin:10px 0;border:2px dashed #171321;border-radius:20px;padding:4px 14px;background:rgba(255,255,255,.75)}
+.ai-more>summary{cursor:pointer;font-weight:900;padding:12px 2px;min-height:48px}
+.ai-secondary{display:flex;gap:10px;flex-wrap:wrap}
+.ai-log2{max-height:30vh!important}
+.ai-help-say{font-size:24px;font-weight:900;line-height:1.4;overflow-wrap:anywhere}
+details.ai-gen>summary{cursor:pointer;font-weight:950;font-size:19px;padding:8px 2px;min-height:52px}
+.grid .pcard{min-height:104px}
+@media(max-width:520px){
+ .grid{grid-template-columns:1fr 1fr!important;gap:10px}
+ .pcard{padding:12px!important;font-size:15.5px;overflow-wrap:anywhere}
+ header h1{font-size:36px} main{padding:14px 12px 110px}
+ .ai-bigbtn{width:100%;justify-content:center}
+ .ai-secondary .ai-bigbtn{width:auto;flex:1}
+}
+/* clickable words + popup */
+button.w2{background:none!important;border:0!important;box-shadow:none!important;color:inherit;font:inherit;padding:0 1px;min-height:0;border-radius:6px;text-decoration:underline dotted rgba(91,46,229,.55) 2px;text-underline-offset:3px}
+button.w2:hover,button.w2:focus-visible{background:#ffe45e}
+#wordpop{position:fixed;inset:0;z-index:200;display:none;align-items:flex-end;justify-content:center;background:rgba(23,19,33,.45)}
+#wordpop.on{display:flex}
+#wordpop .sheet{background:#fff;width:min(520px,100vw);max-height:82vh;overflow:auto;border:3px solid #171321;border-radius:26px 26px 0 0;box-shadow:0 -6px 0 #171321;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:620px){#wordpop{align-items:center}#wordpop .sheet{border-radius:26px}}
+#wordpop h3{margin:0 44px 4px 0;font-size:34px;overflow-wrap:anywhere}
+#wordpop .mean{font-size:19px;line-height:1.5;margin:8px 0}
+#wordpop .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#wordpop .row button{flex:1;min-height:60px;font-size:18px}
+#wordpop .x{position:absolute;top:12px;right:12px;min-height:48px;min-width:48px;padding:8px}
+#wordpop .sheet{position:relative}
+</style>
+<script>
+(function(){
+"use strict";
+/*SOS-START*/
+/* Phrase-first SOS: Chinese / simple English -> natural Spanish.
+   Never echoes the input as Spanish; unknown -> honest help phrase. */
+var NOUNS=[
+ ["咖啡","coffee","un café","el café","cafés","m"],["茶","tea","un té","el té","tés","m"],
+ ["水","water","un vaso de agua","el agua","aguas","f"],["牛奶","milk","un vaso de leche","la leche","","f"],
+ ["果汁","juice","un zumo","el zumo","zumos","m"],["橙汁","orange juice","un zumo de naranja","el zumo de naranja","","m"],
+ ["面包","bread","pan","el pan","panes","m"],["奶酪","cheese","queso","el queso","","m"],
+ ["鸡肉","chicken","pollo","el pollo","","m"],["米饭","rice","arroz","el arroz","","m"],
+ ["鸡蛋","egg","un huevo","el huevo","huevos","m"],["沙拉","salad","una ensalada","la ensalada","ensaladas","f"],
+ ["汤","soup","una sopa","la sopa","sopas","f"],["蛋糕","cake","un pastel","el pastel","pasteles","m"],
+ ["三明治","sandwich","un bocadillo","el bocadillo","bocadillos","m"],["水果","fruit","fruta","la fruta","","f"],
+ ["苹果","apple","una manzana","la manzana","manzanas","f"],["糖","sugar","azúcar","el azúcar","","m"],
+ ["盐","salt","sal","la sal","","f"],["冰","ice","hielo","el hielo","","m"],
+ ["票","ticket","un billete","el billete","billetes","m"],["房间","room","una habitación","la habitación","habitaciones","f"],
+ ["钥匙","key","la llave","la llave","llaves","f"],["行李","luggage","el equipaje","el equipaje","","m"],
+ ["地图","map","un mapa","el mapa","mapas","m"],["厕所","toilet","el baño","el baño","baños","m"],
+ ["药店","pharmacy","la farmacia","la farmacia","farmacias","f"],["医院","hospital","el hospital","el hospital","hospitales","m"],
+ ["医生","doctor","un médico","el médico","médicos","m"],["药","medicine","una medicina","la medicina","medicinas","f"],
+ ["桌子","table","una mesa","la mesa","mesas","f"],["菜单","menu","el menú","el menú","menús","m"],
+ ["账单","bill","la cuenta","la cuenta","cuentas","f"],["鞋","shoes","unos zapatos","los zapatos","zapatos","m"],
+ ["衬衫","shirt","una camisa","la camisa","camisas","f"],["裙子","dress","un vestido","el vestido","vestidos","m"],
+ ["礼物","gift","un regalo","el regalo","regalos","m"],["书","book","un libro","el libro","libros","m"],
+ ["帮助","help","ayuda","la ayuda","","f"],["出租车","taxi","un taxi","el taxi","taxis","m"],
+ ["机场","airport","el aeropuerto","el aeropuerto","","m"],["火车站","train station","la estación de tren","la estación de tren","","f"],
+ ["酒店","hotel","el hotel","el hotel","hoteles","m"],["学校","school","la escuela","la escuela","","f"],
+ ["车站","station","la estación","la estación","estaciones","f"],["商店","shop","la tienda","la tienda","tiendas","f"],
+ ["餐厅","restaurant","el restaurante","el restaurante","","m"],["咖啡馆","cafe","el café","el café","","m"],
+ ["早餐","breakfast","el desayuno","el desayuno","","m"],["毛巾","towel","una toalla","la toalla","toallas","f"],
+ ["充电器","charger","un cargador","el cargador","cargadores","m"],["雨伞","umbrella","un paraguas","el paraguas","paraguas","m"],
+ ["袋子","bag","una bolsa","la bolsa","bolsas","f"],["袋","bag","una bolsa","la bolsa","bolsas","f"],
+ ["足球","football","el fútbol","el fútbol","","m"],["音乐","music","la música","la música","","f"],
+ ["朋友","friend","un amigo","el amigo","amigos","m"],["家人","family","mi familia","la familia","","f"],
+ ["妈妈","mum","mi mamá","la mamá","","f"],["爸爸","dad","mi papá","el papá","","m"],
+ ["狗","dog","un perro","el perro","perros","m"],["猫","cat","un gato","el gato","gatos","m"],
+ ["英语","english","el inglés","el inglés","","m"],["中文","chinese","el chino","el chino","","m"],
+ ["西班牙语","spanish","el español","el español","","m"],["数学","maths","las matemáticas","las matemáticas","","f"]];
+function findNoun(s){
+  var low=s.toLowerCase();
+  for(var i=0;i<NOUNS.length;i++){var n=NOUNS[i];
+    if(s.indexOf(n[0])>=0)return n;
+    if(new RegExp("\\b"+n[1].replace(/ /g,"\\s+")+"s?\\b").test(low))return n;}
+  return null;
+}
+function sosHelp(input){
+  var s=String(input||"").trim();if(!s)return null;
+  var low=s.toLowerCase(),n=findNoun(s);
+  function out(say,simple,note){return{say:say,simple:simple||say,note:note||""}}
+  var zh=/[\u4e00-\u9fff]/.test(s);
+  /* medical / feelings (gender-neutral phrasing) */
+  if(/头疼|头痛|headache/.test(low))return out("Me duele la cabeza. ¿Tienes una medicina?","Me duele la cabeza.");
+  if(/肚子疼|胃疼|stomach ?ache|stomach hurts/.test(low))return out("Me duele el estómago.","Me duele el estómago.");
+  if(/喉咙疼|sore throat|throat hurts/.test(low))return out("Me duele la garganta.","Me duele la garganta.");
+  if(/发烧|fever/.test(low))return out("Tengo fiebre. Necesito descansar.","Tengo fiebre.");
+  if(/咳嗽|cough/.test(low))return out("Tengo tos.","Tengo tos.");
+  if(/头晕|dizzy/.test(low))return out("Me siento mareado. Necesito sentarme un momento.","Necesito sentarme.");
+  if(/不舒服|feel sick|feel ill|not well/.test(low))return out("Me siento mal. ¿Puedes ayudarme?","Me siento mal.");
+  if(/过敏|allerg/.test(low))return out("Tengo una alergia. Sin frutos secos, por favor.","Tengo una alergia.");
+  if(/素食|vegetarian/.test(low))return out("Soy vegetariano. ¿Tienes algo sin carne?","Sin carne, por favor.");
+  if(/不吃辣|不要辣|not spicy|no spicy/.test(low))return out("Sin picante, por favor. No puedo comer picante.","Sin picante, por favor.");
+  if(/饿|hungry/.test(low)&&!/不饿|not hungry/.test(low))return out("Tengo mucha hambre. ¿Podemos comer pronto?","Tengo hambre.");
+  if(/渴|thirsty/.test(low))return out("Tengo sed. ¿Me das un vaso de agua, por favor?","Tengo sed.");
+  if(/累|tired/.test(low))return out("Necesito descansar un poco.","Necesito descansar.");
+  if(/开心|happy/.test(low))return out("Estoy muy feliz hoy.","Estoy feliz.");
+  if(/难过|伤心|\bsad\b/.test(low))return out("Hoy me siento un poco triste.","Estoy triste.");
+  if(/迷路|lost/.test(low))return out("Perdón, no sé dónde estoy. ¿Puedes ayudarme?","¿Dónde estoy?");
+  if(/迟到|\blate\b/.test(low))return out("Perdón, llego tarde.","Llego tarde.");
+  /* understanding */
+  if(/听不懂|不懂|don'?t understand|do not understand/.test(low))return out("Perdón, no entiendo. ¿Puedes repetirlo más despacio?","No entiendo.");
+  if(/慢一点|再说一遍|repeat|slowly|again please/.test(low))return out("¿Puedes repetirlo más despacio, por favor?","Otra vez, por favor.");
+  if(/什么意思|what does .* mean/.test(low))return out("¿Qué significa esto?","¿Qué significa?");
+  if(/怎么说|how do you say/.test(low))return out("Perdón, ¿cómo se dice esto en español?","¿Cómo se dice esto?");
+  if(/不知道怎么说|不会说|don'?t know how to say/.test(low))return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?");
+  /* payment / price / shopping */
+  if(/刷卡|by card|pay by card|with card/.test(low))return out("Pago con tarjeta, por favor.","Con tarjeta, por favor.");
+  if(/现金|by cash|in cash/.test(low))return out("Pago en efectivo, por favor.","En efectivo, por favor.");
+  if(/结账|买单|账单|the bill|check please/.test(low))return out("La cuenta, por favor.","La cuenta, por favor.");
+  if(/便宜一点|便宜些|cheaper|discount|折扣/.test(low))return out("¿Tienes algo más barato?","Más barato, por favor.");
+  if(/太贵|too expensive/.test(low))return out("Es demasiado caro para mí. ¿Tienes algo más barato?","Es muy caro.");
+  if(/大一点|bigger|larger/.test(low))return out("¿Tienes una talla más grande?","Más grande, por favor.");
+  if(/小一点|smaller/.test(low))return out("¿Tienes una talla más pequeña?","Más pequeño, por favor.");
+  if(/别的颜色|another colou?r|different colou?r/.test(low))return out("¿Lo tienes en otro color?","Otro color, por favor.");
+  if(/试一下|试穿|try (it|this) on/.test(low))return out("¿Puedo probármelo?","¿Puedo probarlo?");
+  if(/多少钱|how much/.test(low)){
+    if(n)return out("Perdón, ¿cuánto cuesta "+n[3]+"?","¿Cuánto cuesta?");
+    return out("Perdón, ¿cuánto cuesta esto?","¿Cuánto cuesta?");}
+  /* where / when / how to get */
+  if(/在哪里|在哪儿|where is|where'?s/.test(low)){
+    if(n)return out("Perdón, ¿dónde está "+n[3]+"?","¿Dónde está "+n[3]+"?");
+    return out("Perdón, ¿dónde está?","¿Dónde está?");}
+  if(/怎么去|how (do i|to) get to/.test(low)){
+    if(n)return out("Perdón, ¿cómo llego a "+n[3]+"?","¿Cómo llego allí?");
+    return out("Perdón, ¿cómo llego allí?","¿Cómo llego allí?");}
+  if(/几点|什么时候|what time|when (does|do|is)/.test(low)){
+    if(/开|open/.test(low))return out("¿A qué hora abre?","¿A qué hora abre?");
+    if(/关|close/.test(low))return out("¿A qué hora cierra?","¿A qué hora cierra?");
+    return out("¿A qué hora es?","¿A qué hora?");}
+  if(/有没有|do you have|is there|have you got/.test(low)){
+    if(n)return out("Perdón, ¿tienes "+n[2]+"?","¿Tienes "+n[2]+"?");
+    return out("Perdón, ¿tienes esto?","¿Tienes esto?");}
+  if(/可以吗|能.*吗|can i|may i|could i/.test(low)){
+    if(/坐|sit/.test(low))return out("¿Puedo sentarme aquí?","¿Puedo sentarme?");
+    if(/拍照|photo/.test(low))return out("¿Puedo hacer una foto?","¿Puedo hacer una foto?");
+    if(n)return out("¿Puedo pedir "+n[2]+", por favor?","Quiero "+n[2]+".");
+    return out("Perdón, ¿puedo?","¿Puedo?");}
+  /* negation */
+  if(/不喜欢|don'?t like|do not like|hate/.test(low)){
+    if(n){var pl=n[4]&&/s$/.test(n[3]);
+      return out("No me gusta"+(pl?"n ":" ")+n[3]+".","No me gusta"+(pl?"n ":" ")+n[3]+".");}
+    return out("No me gusta mucho.","No me gusta.");}
+  if(/不要|不想要|don'?t want|do not want|no thanks/.test(low)){
+    if(n)return out("No, gracias. No quiero "+n[3]+".","No, gracias.");
+    return out("No, gracias. Eso es todo.","No, gracias.");}
+  if(/不能吃|can'?t eat|cannot eat/.test(low)){
+    if(n)return out("No puedo comer "+n[3]+".","No puedo comer eso.");
+    return out("No puedo comer eso.","No puedo comer eso.");}
+  if(/没有|don'?t have|do not have|haven'?t got/.test(low)){
+    if(n)return out("No tengo "+n[2]+".","No tengo.");
+    return out("No tengo.","No tengo.");}
+  if(/不用了|no need|never mind/.test(low))return out("No hace falta, gracias.","No, gracias.");
+  /* want / need / order (quisiera = polite, quiero = simple) */
+  var qty=(s.match(/两|二|two/)||low.match(/\btwo\b/))?"dos ":
+          (s.match(/三|three/)||low.match(/\bthree\b/))?"tres ":"";
+  if(/我想去|我要去|want to go|would like to go/.test(low)){
+    if(n){var dest=n[3].indexOf("el ")===0?"al "+n[3].slice(3):"a "+n[3];
+      return out("Quisiera ir "+dest+", por favor.","Quiero ir "+dest+".");}
+    return out("Quisiera ir allí, por favor.","Quiero ir allí.");}
+  if(/需要|need/.test(low)){
+    if(n)return out("Necesito "+n[2]+", por favor.","Necesito "+n[2]+".");
+    if(/帮助|help/.test(low))return out("Necesito ayuda, por favor.","Ayuda, por favor.");
+    return out("Necesito ayuda, por favor.","Ayuda, por favor.");}
+  if(/我想买|我要买|我想喝|我想吃|我想要|我要|给我|i want|i would like|i'?d like|can i have|could i have/.test(low)){
+    if(n){var item=qty?(qty+(n[4]||n[2].replace(/^(un|una|unos|unas) /,""))):n[2];
+      return out("Quisiera "+item+", por favor.","Quiero "+item+".");}
+    if(/这个|this/.test(low))return out("Quisiera esto, por favor.","Quiero esto.");
+    return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?",
+      zh?"试试加上具体的东西，如咖啡/票/房间。":"Try adding the thing: coffee / ticket / room.");}
+  if(/喜欢|爱|like|love/.test(low)){
+    if(n){var pl2=n[4]&&/s$/.test(n[3]);
+      return out("Me gusta"+(pl2?"n ":" ")+n[3]+" porque es divertido.","Me gusta"+(pl2?"n ":" ")+n[3]+".");}
+    return out("Me gusta mucho.","Me gusta.");}
+  if(/预订|订房|book|reserve|reservation/.test(low)){
+    if(n)return out("Quisiera reservar "+n[2]+", por favor.","Quiero reservar.");
+    return out("Quisiera hacer una reserva, por favor.","Quiero reservar.");}
+  if(/等一下|稍等|wait|one moment/.test(low))return out("Un momento, por favor.","Un momento.");
+  if(/谢谢|thank/.test(low))return out("Muchas gracias.","Gracias.");
+  if(/对不起|不好意思|sorry|excuse me/.test(low))return out("Perdón, disculpe.","Perdón.");
+  if(/你好|hello|hi\b/.test(low))return out("¡Hola! Buenos días.","¡Hola!");
+  if(/再见|goodbye|bye/.test(low))return out("¡Hasta luego! Muchas gracias.","¡Adiós!");
+  if(/学生|student/.test(low))return out("Soy estudiante.","Soy estudiante.");
+  if(/新加坡|singapore/.test(low))return out("Soy de Singapur.","Soy de Singapur.");
+  if(n)return out("Quisiera "+n[2]+", por favor.","Quiero "+n[2]+".",
+    zh?"试试加上我想/我需要/在哪里。":"Try: I want… / I need… / Where is…?");
+  return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?",
+    zh?"我还不会这句。试试简单的话，如：我想买一杯咖啡 / 厕所在哪里 / 我头疼。"
+      :"I don't know that one yet. Try simple words: I want a coffee / where is the toilet / I have a headache.");
+}
+if(typeof window!=="undefined")window.SonoroSOS={help:sosHelp};
+/*SOS-END*/
+/* ---- clickable words popup ---- */
+var SIMPLE_ES={hola:"saludo para empezar",gracias:"palabra para dar las gracias",quiero:"yo deseo algo",quisiera:"quiero, de forma educada",puedo:"yo tengo permiso o capacidad",necesito:"algo es necesario para mí",tengo:"algo es mío o lo siento, como hambre",donde:"pregunta por un lugar",cuando:"pregunta por el tiempo",cuanto:"pregunta por el precio o la cantidad",porque:"explica la razón",pero:"contraste: una idea diferente",tambien:"además, otra cosa igual",muy:"mucho, en gran cantidad",mas:"cantidad mayor",menos:"cantidad menor",bien:"de forma buena",mal:"de forma mala",hoy:"este día",manana:"el día después de hoy",ayer:"el día antes de hoy",ahora:"en este momento",siempre:"todas las veces",nunca:"ninguna vez",aqui:"en este lugar",alli:"en ese lugar lejos",cerca:"a poca distancia",lejos:"a mucha distancia",grande:"de tamaño mayor",pequeno:"de tamaño menor",bueno:"de buena calidad",nuevo:"recién hecho o comprado",viejo:"de mucha edad o tiempo",feliz:"con alegría",triste:"sin alegría",cansado:"con necesidad de descansar",hambre:"ganas de comer",sed:"ganas de beber",comer:"tomar comida",beber:"tomar líquido",ir:"moverse a un lugar",venir:"moverse hacia aquí",hablar:"decir palabras",escuchar:"oír con atención",mirar:"ver con los ojos",comprar:"pagar para tener algo",pagar:"dar dinero por algo",costar:"tener un precio",ayudar:"hacer algo por otra persona",aprender:"saber algo nuevo",trabajar:"hacer un trabajo",vivir:"tener tu casa en un lugar",casa:"lugar donde vive una familia",escuela:"lugar para aprender",amigo:"persona que quieres y conoces bien",familia:"padres, hijos y parientes",madre:"mamá",padre:"papá",perro:"animal doméstico que ladra",gato:"animal doméstico pequeño",agua:"líquido para beber",cafe:"bebida caliente oscura",te:"bebida caliente de hojas",pan:"comida de harina horneada",queso:"comida hecha de leche",pollo:"carne de ave",arroz:"granos blancos para comer",fruta:"comida dulce de una planta",mesa:"mueble para comer o trabajar",cuenta:"papel con el precio total",tarjeta:"plástico para pagar",efectivo:"dinero en billetes y monedas",precio:"dinero que cuesta algo",tienda:"lugar para comprar",mercado:"lugar con muchos puestos de comida",ciudad:"lugar grande con muchas casas",calle:"camino en una ciudad",hotel:"lugar para dormir de viaje",habitacion:"cuarto para dormir",llave:"objeto para abrir una puerta",maleta:"bolsa grande para viajar",billete:"papel para viajar en tren o avión",tren:"transporte largo sobre raíles",autobus:"transporte grande por la calle",metro:"tren bajo la ciudad",medico:"persona que cura enfermos",farmacia:"tienda de medicinas",dolor:"sensación mala en el cuerpo",cabeza:"parte alta del cuerpo",estomago:"parte del cuerpo para la comida",fiebre:"temperatura alta del cuerpo",libro:"páginas para leer",clase:"grupo o lección en la escuela",profesor:"persona que enseña",examen:"prueba de lo que sabes",trabajo:"actividad para ganar dinero",dinero:"billetes y monedas para pagar",tiempo:"horas y días; también el clima",dia:"parte con luz; 24 horas",noche:"parte oscura del día",semana:"siete días",ano:"doce meses",nombre:"palabra que te identifica",al:"a + el",del:"de + el",me:"a mí",te:"a ti",se:"a él, ella o usted",nos:"a nosotros",lo:"eso, o a él",la:"la (femenino) o a ella",el:"el (masculino)",los:"los (masculino plural)",las:"las (femenino plural)",un:"uno (masculino)",una:"una (femenino)",de:"origen o posesión",en:"dentro o sobre un lugar",con:"junto a otra persona o cosa",sin:"que falta algo",para:"destino o propósito",por:"causa o paso por un lugar",que:"palabra para conectar ideas",es:"él o ella es",son:"ellos son",soy:"yo soy",eres:"tú eres",esta:"él o ella está en un lugar",estan:"ellos están",hay:"existe algo",gusta:"produce placer",encanta:"gusta muchísimo",prefiero:"yo elijo una cosa antes que otra",busco:"yo intento encontrar algo",perdon:"palabra para disculparse",favor:"en «por favor», para pedir con educación",claro:"sí, por supuesto",vale:"de acuerdo",buenos:"buenos, como en «buenos días»",dias:"días",adios:"palabra para despedirse",hasta:"límite de tiempo o lugar",luego:"después",pronto:"en poco tiempo",despacio:"lentamente",rapido:"con velocidad",facil:"que no cuesta trabajo",dificil:"que cuesta trabajo",importante:"que vale mucho",interesante:"que llama la atención",divertido:"que produce risa o placer",delicioso:"con sabor muy bueno",barato:"de precio bajo",caro:"de precio alto",abierto:"que se puede entrar",cerrado:"que no se puede entrar"};
+var FORM_ES={quieres:"querer",quiere:"querer",queremos:"querer",puedes:"poder",puede:"poder",tienes:"tener",tiene:"tener",tenemos:"tener",necesitas:"necesitar",necesita:"necesitar",gustan:"gustar",encantan:"encantar",prefieres:"preferir",prefiere:"preferir",buscas:"buscar",busca:"buscar",cuesta:"costar",cuestan:"costar",duele:"doler",siento:"sentir",sientes:"sentir",voy:"ir",vas:"ir",va:"ir",vamos:"ir",vienen:"venir",viene:"venir",hablo:"hablar",hablas:"hablar",habla:"hablar",como:"comer",comes:"comer",come:"comer",bebo:"beber",bebes:"beber",bebe:"beber",pago:"pagar",pagas:"pagar",paga:"pagar",compro:"comprar",compras:"comprar",compra:"comprar",ayudo:"ayudar",ayuda:"ayudar",aprendo:"aprender",aprende:"aprender",trabajo:"trabajar",trabaja:"trabajar",vivo:"vivir",vives:"vivir",vive:"vivir",estoy:"estar",estas:"estar",estamos:"estar",cansada:"cansado",felices:"feliz",grandes:"grande",pequena:"pequeno",pequenas:"pequeno",buena:"bueno",buenas:"bueno",nueva:"nuevo",amiga:"amigo",amigos:"amigo",amigas:"amigo",perros:"perro",gatos:"gato",libros:"libro",zapatos:"zapato",habitaciones:"habitacion",billetes:"billete",maletas:"maleta",medicinas:"medicina",manzanas:"manzana",huevos:"huevo",naranjas:"naranja",gracias:"gracias"};
+function stripAcc(s){return String(s||"").toLowerCase().replace(/ñ/g,"\uE000").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\uE000/g,"ñ").replace(/[^a-zñ]/g,"")}
+function lookupWord(raw){
+  var w=String(raw||"").trim(),low=w.toLowerCase(),key=stripAcc(w);
+  var dict=(typeof DATA!=="undefined"&&DATA.dict)||{};
+  var normMap=(typeof DICT_NORM!=="undefined")?DICT_NORM:{};
+  var entry=dict[low]||dict[key]||normMap[key]||null,base=key;
+  if(!entry&&FORM_ES[key]){base=FORM_ES[key];entry=dict[base]||normMap[base]||null;}
+  if(!entry&&base===key&&key.length>3&&key.slice(-1)==="s"){base=key.slice(0,-1);entry=dict[base]||normMap[base]||null;}
+  if(!entry&&base===key&&key.length>3&&key.slice(-2)==="es"){base=key.slice(0,-2);entry=dict[base]||normMap[base]||null;}
+  if(!entry&&base===key&&key.slice(-1)==="a"){base=key.slice(0,-1)+"o";entry=dict[base]||normMap[base]||null;}
+  var simple=SIMPLE_ES[key]||SIMPLE_ES[base]||SIMPLE_ES[FORM_ES[key]||""]||"";
+  return{word:w,key:key,base:base,entry:entry,simple:simple};
+}
+function wordify(text){
+  return String(text||"").split(/(\s+)/).map(function(part){
+    if(!part||/^\s+$/.test(part))return part;
+    var m=part.match(/^([¿¡"'«(]*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:-[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)?)([.,;:!?%"'»)]*)$/);
+    if(!m)return escHtml(part);
+    return escHtml(m[1])+'<button type="button" class="w2" data-word="'+escHtml(m[2])+
+      '" aria-label="Palabra: '+escHtml(m[2])+'">'+escHtml(m[2])+"</button>"+escHtml(m[3]);
+  }).join("");
+}
+function escHtml(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+if(typeof window!=="undefined")window.SonoroWordify=wordify;
+var lastFocus=null,currentWord=null;
+function settings(){try{return profile().settings||{}}catch(e){return{}}}
+function hearWord(w,slow){
+  var key=stripAcc(w);
+  try{
+    if(typeof DATA!=="undefined"&&DATA.words&&(DATA.words[key]||DATA.words[w.toLowerCase()])){
+      AE.playSprite(DATA.words[key]?key:w.toLowerCase(),slow?0.65:1);return;}
+  }catch(e){}
+  if(window.SonoroNeuralFast){
+    toast(slow?"Preparando voz neural despacio…":"Preparando voz neural…");
+    window.SonoroNeuralFast.speakText(w,slow?0.75:1);return;}
+  try{AE.tts(w,slow?0.65:1);toast("Voz del navegador (la neural no cargó)");}catch(e){}
+}
+function openWord(raw){
+  var info=lookupWord(raw);if(!info.key)return;
+  currentWord=info;lastFocus=document.activeElement;
+  var pop=document.getElementById("wordpop");
+  if(!pop){pop=document.createElement("div");pop.id="wordpop";document.body.appendChild(pop);}
+  var st=settings(),ui=st.uiLang||"es",cap=st.cap||"en",wtr=st.wordTr||"en";
+  var showZh=(wtr==="zh"||cap==="zh"),showEn=(ui==="en"||ui==="both"||wtr==="en"||cap==="en");
+  var en=info.entry?info.entry[0]:"",zh=info.entry?info.entry[1]:"";
+  var saved=false;try{saved=profile().words.indexOf(info.key)>=0||profile().words.indexOf(info.base)>=0}catch(e){}
+  pop.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Palabra '+escHtml(info.word)+'">'+
+   '<button type="button" class="alt x" id="wp-close" aria-label="Cerrar">✕</button>'+
+   "<h3>"+escHtml(info.word)+"</h3>"+
+   (info.base!==info.key?'<div class="small">Forma base: <b>'+escHtml(info.base)+"</b></div>":"")+
+   '<div class="mean"><b>En español simple:</b> '+
+     (info.simple?escHtml(info.simple):"todavía no está en el diccionario básico.")+"</div>"+
+   (showEn&&en?'<div class="mean"><b>English:</b> '+escHtml(en)+"</div>":"")+
+   (showZh&&zh?'<div class="mean"><b>中文：</b>'+escHtml(zh)+"</div>":"")+
+   (!info.entry?'<div class="small">Sin traducción en el diccionario básico — puedes guardarla y practicarla igualmente.</div>':"")+
+   '<div class="row"><button type="button" id="wp-hear">▶ Oírla</button>'+
+   '<button type="button" class="alt" id="wp-slow">🐢 Despacio</button></div>'+
+   '<div class="row"><button type="button" id="wp-add" '+(saved?"disabled":"")+">"+
+     (saved?"✓ Ya está en Palabras":"＋ Añadir a Palabras")+"</button>"+
+   '<button type="button" class="alt" id="wp-close2">Cerrar</button></div></div>';
+  pop.classList.add("on");
+  document.getElementById("wp-close").onclick=closeWord;
+  document.getElementById("wp-close2").onclick=closeWord;
+  document.getElementById("wp-hear").onclick=function(){hearWord(info.word,false)};
+  document.getElementById("wp-slow").onclick=function(){hearWord(info.word,true)};
+  document.getElementById("wp-add").onclick=function(){
+    if(typeof addWord==="function")addWord(info.base||info.key);
+    this.disabled=true;this.textContent="✓ Ya está en Palabras";};
+  pop.onclick=function(e){if(e.target===pop)closeWord()};
+  var c=document.getElementById("wp-close");if(c)c.focus();
+  hearWord(info.word,false);
+}
+function closeWord(){
+  var pop=document.getElementById("wordpop");if(pop)pop.classList.remove("on");
+  try{if(typeof AE!=="undefined")AE.kill()}catch(e){}
+  if(window.SonoroNeuralFast)window.SonoroNeuralFast.stop();
+  if(lastFocus&&lastFocus.focus)lastFocus.focus();
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest?e.target.closest("button.w2[data-word]"):null;
+  if(b){e.preventDefault();e.stopPropagation();openWord(b.dataset.word);}
+},true);
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"){var pop=document.getElementById("wordpop");
+    if(pop&&pop.classList.contains("on"))closeWord();}
+});
+/* passages: existing wordTap now opens the same popup */
+if(typeof window!=="undefined")window.wordTap=function(w){openWord(w)};
+/* fixed-scene HUD words clickable (observer, guarded) */
+function wordifyHud(){
+  document.querySelectorAll(".hud:not([data-wordified])").forEach(function(hud){
+    hud.dataset.wordified="1";
+    Array.prototype.slice.call(hud.childNodes).forEach(function(node){
+      if(node.nodeType===3&&node.textContent.trim()){
+        var span=document.createElement("span");span.innerHTML=wordify(node.textContent);
+        hud.replaceChild(span,node);}});
+  });
+}
+try{new MutationObserver(function(){wordifyHud()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+/* AE.tts -> neural sentence streaming, labelled fallback inside speak() */
+try{
+  if(typeof AE!=="undefined"&&AE.tts&&!AE.__neuralTts){
+    var origTts=AE.tts.bind(AE),origKill=AE.kill.bind(AE);
+    AE.__neuralTts=true;
+    AE.kill=function(){origKill();
+      if(window.SonoroNeuralFast&&!AE.__fromNeural)window.SonoroNeuralFast.stop();};
+    AE.tts=function(text,rate){
+      if(window.SonoroNeuralFast)return window.SonoroNeuralFast.speakText(text,rate||1);
+      return origTts(text,rate);};
+  }
+}catch(e){}
+/* idle warm-up (not on save-data/2g; scenes list also preloads) */
+function idleWarm(){if(window.SonoroNeuralFast)window.SonoroNeuralFast.preload("idle")}
+if(window.requestIdleCallback)requestIdleCallback(idleWarm,{timeout:6000});
+else setTimeout(idleWarm,4000);
+document.addEventListener("pointerdown",function(e){
+  if(e.target.closest&&e.target.closest(".pcard,#listenbtn,[data-audio]"))idleWarm();
+},{passive:true});
+})();
+</script>
+<!-- /sonoro-es-words-sos-latency-v1 -->
 
 </body></html>
