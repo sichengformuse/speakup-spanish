@@ -6717,9 +6717,9 @@ document.addEventListener("pointerdown",function(e){
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 function close(o){o.remove();document.body.style.overflow=""}
 function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
-function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{if(fn)fn();close(o)};a.append(p);c.append(a);return a}
+function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{try{if(fn)fn()}catch(e){}finally{close(o)}};a.append(p);c.append(a);return a}
 function legal(kind){modal(kind==="privacy"?T.privacy:T.terms,(c,o)=>{const ul=el("ul");(kind==="privacy"?T.privacy_body:T.terms_body).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
-function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{localStorage.setItem(KEY,"1");close(o)};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
+function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{try{localStorage.setItem(KEY,"1")}catch(e){}finally{close(o)}};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
 function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():legal(x[0]);b.append(btn)});document.body.append(b)}
 function perf(){document.querySelectorAll("img:not([loading])").forEach(i=>{i.loading="lazy";i.decoding="async"})}
 function init(){bar();perf();if(!localStorage.getItem(KEY))setTimeout(guide,500)}
@@ -7688,7 +7688,7 @@ function openTour(step){
     else if(e.key==="ArrowRight")tourNext();
     else if(e.key==="ArrowLeft"&&step>0)openTour(step-1)},
   onClick:function(e){
-    if(e.target.closest&&e.target.closest("#sn-coach"))return;
+    if(e.target.closest&&e.target.closest("#sn-coach,.sonoro-beta-overlay"))return;
     var t=tourState&&tourState.target;
     if(t&&s[3]&&(t===e.target||t.contains(e.target))){
       /* let the real tap happen, then advance; never start a recording from the tour */
@@ -7770,7 +7770,7 @@ function init(){
  try{new MutationObserver(function(){enhance()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
  /* first visit: tutorial once per account; beta-guide veterans skipped */
  var veteran=ls("sonoro-beta-onboarded-"+L+"-v1")==="1";
- if(!tourDone()&&!veteran)setTimeout(function(){openTour(0)},900);
+ if(!tourDone()&&!veteran){var snWaitBeta=setInterval(function(){if(document.querySelector(".sonoro-beta-overlay"))return;clearInterval(snWaitBeta);if(!tourDone())openTour(0)},400);setTimeout(function(){clearInterval(snWaitBeta)},120000)}
  else if(veteran&&!tourDone())markTour()}
 window.SonoroGuide={openTour:openTour,openInbox:openInbox,checkReminders:checkReminders,
  pushMsg:pushMsg,inbox:inbox,reminderCfg:reminderCfg,dayKey:dayKey,daysBetween:daysBetween};
