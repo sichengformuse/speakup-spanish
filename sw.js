@@ -5,7 +5,7 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v40";
+var VERSION = "sonoro-es-v41";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png",
   "assets/icon-512.png", "firebase-config.js"];
 
@@ -23,7 +23,9 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (k) {
-        return k.indexOf("sonoro-es-") === 0 && k !== VERSION;
+        /* es-audit2-fix: only old shell versions; sonoro-es-neural-v1
+           (cached neural audio) was wiped on every bump. */
+        return /^sonoro-es-v\d+$/.test(k) && k !== VERSION;
       }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
