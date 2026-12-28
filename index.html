@@ -2589,7 +2589,19 @@ function celebrate(score,label){
     layer.setAttribute("aria-hidden","true");document.body.appendChild(layer)}
   confetti(layer,score>=80?2:score>=50?1:0);
   var m=msg(score),b=document.createElement("div");b.className="celebrate-banner";
-  b.innerHTML='<span class="celebrate-nori">🎵</span><span></span>';
+  b.setAttribute("role","button");b.title="Tap to dismiss";
+  var phrases=ES?["¡Vas muy bien!","¡Sigue así!","¡Qué progreso!","¡Nori baila contigo!"]
+    :["Going strong!","Keep it up!","Look at you go!","Nori is dancing!"];
+  try{var uiLang=(JSON.parse(localStorage.getItem("speakupPrefs")||"{}").uiLang||"");
+    if(uiLang==="zh"||uiLang==="bi")phrases=phrases.concat(["太棒了，继续加油！","你做得很好！"])}catch(e){}
+  m=[phrases[Math.floor(Math.random()*phrases.length)]+" "+m[0],m[1]];
+  b.innerHTML='<span class="celebrate-nori dancing"></span><span></span>'
+    +'<span class="celebrate-notes">♪ ♫</span>';
+  var noriEl=document.querySelector(".nori-svg,.nori-home svg,.nori-home span");
+  if(noriEl)b.firstChild.appendChild(noriEl.cloneNode(true));
+  else b.firstChild.textContent="🎵";
+  b.onclick=function(){b.classList.add("out");
+    setTimeout(function(){b.remove();celebrating=false},200)};
   b.lastChild.textContent=(label?label+" · ":"")+m[0];
   var sub=document.createElement("span");sub.className="celebrate-sub";sub.textContent=m[1];
   b.lastChild.appendChild(sub);layer.appendChild(b);
@@ -2621,8 +2633,9 @@ function scan(){
     el.classList.add("word-in");el.style.animationDelay=Math.min(i*28,700)+"ms"});
   var rep=document.getElementById("report");
   if(rep&&!rep.querySelector("[data-trial-run]")){var sc=rep.querySelector(".score b"),tr=rep.querySelector(".transcript");
-    if(sc)once("rep|"+sc.textContent+"|"+(tr?tr.textContent.slice(0,60):""),
-      function(){celebrate(+sc.textContent,ES?"Lección completa":"Lesson complete")})}
+    if(sc){var finalScore=+(sc.dataset.animScore||sc.textContent);
+      once("rep|"+finalScore+"|"+(tr?tr.textContent.slice(0,60):""),
+      function(){celebrate(finalScore,ES?"Lección completa":"Lesson complete")})}}
   document.querySelectorAll(".recout .score").forEach(function(el){
     if(el.parentElement&&el.parentElement.querySelector("[data-trial-run]"))return;
     var heard=el.parentElement?el.parentElement.textContent.slice(0,80):"";
@@ -2947,7 +2960,7 @@ function zhWord(s){for(var k in ZH_WORDS)if(s.indexOf(k)>=0)return ZH_WORDS[k][E
 function helpPhrase(input){
   var s=String(input||"").trim();if(!s)return null;
   var low=s.toLowerCase(),w=zhWord(s);
-  function out(say,simple,note){return{say:say,simple:simple||say,note:note||""}}
+  function out(say,simple,note,unknown){return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
   /* Chinese intentions */
   if(/[\u4e00-\u9fff]/.test(s)){
     if(/不知道怎么说|不会说/.test(s))return out(
@@ -4438,17 +4451,63 @@ var neural={worker:null,seq:0,pending:{},cache:{},inflight:{},queue:[],busy:fals
   ready:false,loading:false,audio:null,gen:0,failUntil:0,preloaded:false};
 function neuralWorker(){
   if(neural.worker)return neural.worker;
-  var code="import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';\n"
-   +"let loading=null;\n"
-   +"async function ensure(){if(!loading){const dev=(typeof navigator!=='undefined'&&navigator.gpu)?'webgpu':'wasm';"
-   +"loading=KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:dev==='webgpu'?'q8f16':'q8',device:dev,"
-   +"progress_callback:function(p){postMessage({type:'progress',progress:p})}})"
-   +".catch(function(e){if(dev!=='webgpu')throw e;return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm',progress_callback:function(p){postMessage({type:'progress',progress:p})}})});}"
-   +"return loading;}\n"
-   +"onmessage=async function(e){const d=e.data||{};try{const tts=await ensure();"
-   +"const audio=await tts.generate(d.text,{voice:d.voice,speed:d.speed||1});"
-   +"postMessage({type:'audio',id:d.id,blob:audio.toBlob()});}"
-   +"catch(err){loading=null;postMessage({type:'error',id:d.id,message:String((err&&err.message)||err)});}};";
+  /* sonoro-neural-mt-v1: fp16 WebGPU / q8 WASM, adapter check,
+     silent-GPU peak check + WASM retry, priority queue. */
+var code=`import { KokoroTTS } from ${JSON.stringify("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js")};
+let loading=null,queue=[],busy=false,seq=0,device=null,dtype=null;
+async function load(forceWasm){
+  let dev="wasm";
+  if(!forceWasm){try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev="webgpu"}catch(e){}}
+  device=dev;dtype=dev==="webgpu"?"fp16":"q8";
+  const prog=function(p){postMessage({type:"progress",progress:p})};
+  try{return await KokoroTTS.from_pretrained(${JSON.stringify("onnx-community/Kokoro-82M-v1.0-ONNX")},{dtype:dtype,device:dev,progress_callback:prog})}
+  catch(err){if(dev!=="webgpu")throw err;
+    postMessage({type:"progress",progress:{status:"WebGPU failed, retrying on WASM"}});
+    device="wasm";dtype="q8";
+    return KokoroTTS.from_pretrained(${JSON.stringify("onnx-community/Kokoro-82M-v1.0-ONNX")},{dtype:"q8",device:"wasm",progress_callback:prog});}
+}
+function ensure(force){if(force||!loading)loading=load(force);return loading}
+function peak(audio){try{const a=audio.audio;let m=0;
+  for(let i=0;i<a.length;i+=7){const v=Math.abs(a[i]);if(!isFinite(v))return -1;if(v>m)m=v}
+  return m}catch(e){return 1}}
+async function gen(d){
+  let tts=await ensure(false);let t0=Date.now();
+  let audio=await tts.generate(d.text,{voice:d.voice||"ef_dora",speed:d.speed||1});
+  if(peak(audio)<=0.001&&device==="webgpu"){
+    postMessage({type:"progress",progress:{status:"GPU voice sounded wrong, retrying on WASM"}});
+    tts=await ensure(true);t0=Date.now();
+    audio=await tts.generate(d.text,{voice:d.voice||"ef_dora",speed:d.speed||1});}
+  return {blob:audio.toBlob(),ms:Date.now()-t0,device:device,dtype:dtype};
+}
+async function pump(){
+  if(busy)return;busy=true;
+  while(queue.length){
+    queue.sort(function(a,b){return b.pri-a.pri||a.seq-b.seq});
+    const job=queue.shift(),d=job.d;
+    try{
+      if(d.type==="warmup"){
+        const r=await gen({text:"Hola.",voice:"ef_dora",speed:1});
+        postMessage({type:"ready",id:d.id,blob:r.blob,ms:r.ms,device:r.device,dtype:r.dtype});continue}
+      const r=await gen(d);
+      postMessage({type:"audio",id:d.id,blob:r.blob,ms:r.ms,device:r.device,dtype:r.dtype});
+    }catch(err){loading=null;
+      postMessage({type:"error",id:d.id,message:String((err&&err.message)||err)});}
+  }
+  busy=false;
+}
+onmessage=function(e){
+  const d=e.data||{};
+  if(d.type==="drop"){
+    queue=queue.filter(function(j){
+      if(j.d.tag&&j.d.tag.indexOf("scene-prefetch")===0&&j.d.tag!==d.keepTag){
+        postMessage({type:"error",id:j.d.id,message:"dropped-stale-prefetch"});
+        return false;}
+      return true;});
+    return;}
+  if(d.type==="boost"){queue.forEach(function(j){if(j.d.id===d.id)j.pri=2});return;}
+  queue.push({d:d,pri:(d.pri!=null?d.pri:2),seq:seq++});
+  pump();
+};`;
   var w=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})),{type:"module"});
   neural.worker=w;
   w.onmessage=function(e){var d=e.data||{};
@@ -4457,7 +4516,9 @@ function neuralWorker(){
       setVoiceStatus(L("Loading neural voice… ","Cargando voz neural… ")+(pct!=null?pct+"%":""));return;}
     var pend=neural.pending[d.id];neural.busy=false;
     if(pend){delete neural.pending[d.id];
-      if(d.type==="audio"){neural.ready=true;neural.loading=false;pend.resolve(d.blob);}
+      if(d.type==="audio"){neural.ready=true;neural.loading=false;
+      neural.device=d.device;neural.dtype=d.dtype;neural.lastMs=d.ms;
+      pend.resolve(d.blob);}
       else pend.reject(new Error(d.message||"neural voice failed"));}
     pumpNeural();};
   w.onerror=function(err){neural.loading=false;neural.busy=false;
@@ -4497,8 +4558,8 @@ function pumpNeural(){
     neural.pending[id]={resolve:function(b){clearTimeout(to);job.resolve(b)},
                         reject:function(e){clearTimeout(to);job.reject(e)}};
     if(!neural.ready&&!neural.loading){neural.loading=true;
-      setVoiceStatus(L("Loading neural voice (first time ~92 MB, then cached)…",
-        "Cargando voz neural (primera vez ~92 MB, luego queda guardada)…"));}
+      setVoiceStatus(L("Loading neural voice (first time ~160 MB on GPU / 90 MB on CPU, then cached)…",
+        "Cargando voz neural (primera vez ~160 MB en GPU / 90 MB en CPU, luego queda guardada)…"));}
     w.postMessage({id:id,text:job.text,voice:job.voice,speed:job.speed});
     return;
   }
@@ -4539,6 +4600,24 @@ function splitSentences(text){
   var parts=String(text||"").match(/[^.!?…]+[.!?…]+["»)]?\s*|[^.!?…]+$/g)||[String(text||"")];
   return parts.map(function(s){return s.trim()}).filter(Boolean);
 }
+function chunkText(text){ /* sonoro-neural-mt-v1: short first chunk */
+  var out=[];
+  splitSentences(text).forEach(function(sent){
+    var rest=sent,first=true;
+    while(rest.length>(first?55:80)){
+      var limit=first?55:80,cut=-1,marks=[", ","; ",": "," — "," y "," pero "," porque "];
+      for(var m=0;m<marks.length;m++){
+        var idx=rest.lastIndexOf(marks[m],limit);
+        if(idx>18&&idx>cut)cut=idx+(marks[m].length===2?1:0);
+      }
+      if(cut<0){cut=rest.lastIndexOf(" ",limit);if(cut<18)break}
+      out.push(rest.slice(0,cut).trim());
+      rest=rest.slice(cut).trim();first=false;
+    }
+    if(rest)out.push(rest);
+  });
+  return out.filter(Boolean);
+}
 var spriteLineMap=null;
 function spriteForText(text){
   try{
@@ -4570,7 +4649,7 @@ function playBlob(blob,gen){
   return new Promise(function(resolve){
     if(gen!==neural.gen)return resolve(false);
     var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
-    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
+    a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural")+(neural.lastMs?" · "+(neural.lastMs/1000).toFixed(1)+"s · "+(neural.device||""):""))};
     var done=false,fin=function(v){if(done)return;done=true;clearInterval(iv);setTalking(false);URL.revokeObjectURL(url);resolve(v)};/* es-audit3 */
     var iv=setInterval(function(){if(gen!==neural.gen)fin(false)},200);
     a.onended=function(){fin(true)};
@@ -4592,7 +4671,7 @@ function speak(text,force,speed){
      (DATA.words[text.toLowerCase()]||DATA.words[text])){
     return AE.playSprite(text.toLowerCase());
   }
-  var sents=splitSentences(text);
+  var sents=chunkText(text);
   setVoiceStatus(neural.ready?L("🎙️ Neural voice…","🎙️ Voz neural…"):
     L("🎙️ Preparing neural voice… first time takes a while, then it is cached.",
       "🎙️ Preparando la voz neural… la primera vez tarda; luego queda guardada."));
@@ -5071,6 +5150,7 @@ function wire(){
     var h=localHelp(inp.value)||(window.SonoroTalk&&SonoroTalk.helpPhrase?SonoroTalk.helpPhrase(inp.value):null);
     if(!h){out.innerHTML='<p class="small">'+L("Try simple words, e.g. 我饿了 or I want water.",
       "Prueba con palabras simples, ej. 我饿了 o I want water.")+"</p>";return}
+    var renderHelp=function(){
     var wf=(typeof window!=="undefined"&&window.SonoroWordify)?window.SonoroWordify:function(x){return esc(x)};
     out.innerHTML='<div class="ai-help-say" data-no-i18n>'+wf(h.say)+"</div>"+
      (h.note?'<div class="small">'+esc(h.note)+"</div>":"")+
@@ -5082,6 +5162,34 @@ function wire(){
     q("ai-help-hear").onclick=function(){speak(h.say,true)};
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
+    };
+    if(h.unknown&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
+      out.innerHTML='<p class="small" id="ai-help-mt-status">⏳ '+
+        L("Translating on your device… first time downloads the translation model (about 120 MB), then it is cached. Your words stay on this device.",
+          "Traduciendo en tu dispositivo… la primera vez descarga los modelos de traducción (unos 240 MB en total: chino → inglés → español), luego quedan guardados. Tus palabras no salen de este dispositivo.")+"</p>";
+      (window.SonoroTranslate
+        ?window.SonoroTranslate.translate(inp.value,"zh",ES?"es":"en",function(msg){
+          var el=document.getElementById("ai-help-mt-status");
+          if(el)el.textContent="⏳ "+msg;
+        }).then(function(r){return r.text})
+        :window.SonoroMT.translateZh(inp.value,ES?"es":"en",function(msg){
+          var el=document.getElementById("ai-help-mt-status");
+          if(el)el.textContent="⏳ "+msg;
+        })).then(function(tr){
+        h={say:tr,simple:tr,note:L(
+          "Translated on your device — check it sounds right, then say it yourself.",
+          "Traducido en tu dispositivo (chino → inglés → español) — comprueba que suena bien y dilo tú.")};
+        if(document.getElementById("ai-help-out"))renderHelp();
+      }).catch(function(err){
+        h={say:L("Excuse me, could you help me?","Perdón, ¿puedes ayudarme?"),
+           simple:L("Please help me.","Ayuda, por favor."),
+           note:L("The translation model could not load here, so I could not translate that sentence yet. Check the connection and tap Phrase it again, or try simpler words.",
+                  "No se pudo cargar el modelo de traducción aquí, así que todavía no pude traducir esa frase. Revisa la conexión y toca Frasearlo otra vez, o prueba con palabras más simples.")};
+        if(document.getElementById("ai-help-out"))renderHelp();
+      });
+      return;
+    }
+    renderHelp();
   };
   if(q("ai-help-btn"))q("ai-help-btn").onclick=doHelp;
   if(q("ai-help-input"))q("ai-help-input").onkeydown=function(e){if(e.key==="Enter")doHelp()};
@@ -5336,7 +5444,7 @@ function findNoun(s){
 function sosHelp(input){
   var s=String(input||"").trim();if(!s)return null;
   var low=s.toLowerCase(),n=findNoun(s);
-  function out(say,simple,note){return{say:say,simple:simple||say,note:note||""}}
+  function out(say,simple,note,unknown){return{say:say,simple:simple||say,note:note||"",unknown:!!unknown}}
   var zh=/[\u4e00-\u9fff]/.test(s);
   /* es-audit3: two clauses must not drop half the meaning */
   if(/头疼|头痛|headache/.test(low)&&/医生|doctor/.test(low))
@@ -5355,12 +5463,16 @@ function sosHelp(input){
   if(/素食|vegetarian/.test(low))return out("No como carne. ¿Tienes algo sin carne?","Sin carne, por favor.");
   if(/不吃辣|不要辣|not spicy|no spicy/.test(low))return out("Sin picante, por favor. No puedo comer picante.","Sin picante, por favor.");
   if(/饿|hungry/.test(low)&&!/不饿|not hungry/.test(low))return out("Tengo mucha hambre. ¿Podemos comer pronto?","Tengo hambre.");
-  if(/渴|thirsty/.test(low))return out("Tengo sed. ¿Me das un vaso de agua, por favor?","Tengo sed.");
-  if(/累|tired/.test(low))return out("Necesito descansar un poco.","Necesito descansar.");
-  if(/开心|happy/.test(low))return out("Estoy muy feliz hoy.","Estoy feliz.");
-  if(/难过|伤心|\bsad\b/.test(low))return out("Hoy me siento un poco triste.","Estoy triste.");
+  if(/渴|thirsty/.test(low)&&s.length<=9)return out("Tengo sed. ¿Me das un vaso de agua, por favor?","Tengo sed.");
+  if(/累|tired/.test(low)&&s.length<=9)return out("Necesito descansar un poco.","Necesito descansar.");
+  if(/开心|happy/.test(low)&&s.length<=9)return out("Estoy muy feliz hoy.","Estoy feliz.");
+  if(/难过|伤心|\bsad\b/.test(low)&&s.length<=9)return out("Hoy me siento un poco triste.","Estoy triste.");
   if(/迷路|lost/.test(low))return out("Perdón, no sé dónde estoy. ¿Puedes ayudarme?","¿Dónde estoy?");
   if(/迟到|\blate\b/.test(low))return out("Perdón, llego tarde.","Llego tarde.");
+  if(/昨晚/.test(low)&&/睡[得的]?太晚/.test(low))
+    return out("Anoche me acosté demasiado tarde.","Anoche dormí muy tarde.");
+  if(/睡[得的]?太晚/.test(low))
+    return out("Me acosté demasiado tarde.","Dormí muy tarde.");
   /* understanding */
   if(/听不懂|不懂|don'?t understand|do not understand/.test(low))return out("Perdón, no entiendo. ¿Puedes repetirlo más despacio?","No entiendo.");
   if(/慢一点|再说一遍|repeat|slowly|again please/.test(low))return out("¿Puedes repetirlo más despacio, por favor?","Otra vez, por favor.");
@@ -5430,7 +5542,7 @@ function sosHelp(input){
       return out("Quisiera "+item+", por favor.","Quiero "+item+".");}
     if(/这个|this/.test(low))return out("Quisiera esto, por favor.","Quiero esto.");
     return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?",
-      zh?"试试加上具体的东西，如咖啡/票/房间。":"Try adding the thing: coffee / ticket / room.");}
+      zh?"试试加上具体的东西，如咖啡/票/房间。":"Try adding the thing: coffee / ticket / room.",zh);}
   if(/喜欢|爱|like|love/.test(low)){
     if(n){var pl2=n[4]&&/s$/.test(n[3]);
       return out("Me gusta"+(pl2?"n ":" ")+n[3]+" porque es divertido.","Me gusta"+(pl2?"n ":" ")+n[3]+".");}
@@ -5448,8 +5560,8 @@ function sosHelp(input){
   if(n)return out("Quisiera "+n[2]+", por favor.","Quiero "+n[2]+".",
     zh?"试试加上我想/我需要/在哪里。":"Try: I want… / I need… / Where is…?");
   return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?",
-    zh?"我还不会这句。试试简单的话，如：我想买一杯咖啡 / 厕所在哪里 / 我头疼。"
-      :"I don't know that one yet. Try simple words: I want a coffee / where is the toilet / I have a headache.");
+    zh?"Todavía no sé decir esa frase. Prueba con palabras simples: 我想买一杯咖啡 / 厕所在哪里 / 我头疼。"
+      :"I don't know that one yet. Try simple words: I want a coffee / where is the toilet / I have a headache.",zh);
 }
 if(typeof window!=="undefined")window.SonoroSOS={help:sosHelp};
 /*SOS-END*/
@@ -5591,8 +5703,7 @@ try{
 }catch(e){}
 /* idle warm-up (not on save-data/2g; scenes list also preloads) */
 function idleWarm(){if(window.SonoroNeuralFast)window.SonoroNeuralFast.preload("idle")}
-if(window.requestIdleCallback)requestIdleCallback(idleWarm,{timeout:6000});
-else setTimeout(idleWarm,4000);
+setTimeout(idleWarm,700); /* sonoro-neural-mt-v1 */
 document.addEventListener("pointerdown",function(e){
   if(e.target.closest&&e.target.closest(".pcard,#listenbtn,[data-audio]"))idleWarm();
 },{passive:true});
@@ -5632,4 +5743,588 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
 })();
 </script>
 <!-- /sonoro-beta-readiness-v1 -->
+
+<script>
+/* sonoro-mt-v1: on-device zh translation for unknown SOS Chinese.
+   OPUS-MT q8 via Transformers.js in a worker; lazy (only when SOS
+   Chinese is unknown), progress shown, models cached by the browser,
+   text never leaves the device. EN: zh->en (~119MB once).
+   ES: zh->en->es pivot (~238MB once; no direct zh-es ONNX build). */
+(function(){
+  if(window.SonoroMT)return;
+  var worker=null,seq=0,pending={},cache={},files={};
+  try{cache=JSON.parse(localStorage.getItem("sonoro-mt-cache-v1")||"{}")||{}}catch(e){cache={}}
+  function saveCache(){try{var ks=Object.keys(cache);
+    while(ks.length>80)delete cache[ks.shift()];
+    localStorage.setItem("sonoro-mt-cache-v1",JSON.stringify(cache))}catch(e){}}
+  function workerCode(){
+    return 'import { pipeline, env } from "https://unpkg.com/@huggingface/transformers@3.5.1/dist/transformers.min.js";\n'
+    +'env.allowLocalModels=false;env.backends.onnx.wasm.wasmPaths=\"https://unpkg.com/@huggingface/transformers@3.5.1/dist/\";\n'
+    +'let pipes={};\n'
+    +'async function getPipe(model){\n'
+    +'  if(pipes[model])return pipes[model];\n'
+    +'  const prog=function(p){if(p&&(p.status==="progress"||p.status==="download"))'
+    +'postMessage({type:"progress",model:model,file:p.file||"",loaded:p.loaded||0,total:p.total||0})};\n'
+    +'  let dev="wasm";\n'
+    +'  try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev="webgpu"}catch(e){}\n'
+    +'  try{pipes[model]=await pipeline("translation",model,{device:dev,dtype:"q8",progress_callback:prog})}\n'
+    +'  catch(err){if(dev!=="webgpu")throw err;'
+    +'postMessage({type:"progress",model:model,status:"retry-wasm"});'
+    +'pipes[model]=await pipeline("translation",model,{device:"wasm",dtype:"q8",progress_callback:prog})}\n'
+    +'  return pipes[model];\n'
+    +'}\n'
+    +'async function tr(model,text){const p=await getPipe(model);'
+    +'const o=await p(text,{max_new_tokens:128});'
+    +'return String((Array.isArray(o)?(o[0]&&o[0].translation_text):o.translation_text)||"").trim()}\n'
+    +'onmessage=async function(e){const d=e.data||{};try{\n'
+    +'  let text=d.text,mid=null;\n'
+    +'  if(d.target==="es"){mid=await tr("Xenova/opus-mt-zh-en",text);'
+    +'postMessage({type:"stage",id:d.id,stage:"en-done"});'
+    +'text=await tr("Xenova/opus-mt-en-es",mid);}\n'
+    +'  else text=await tr("Xenova/opus-mt-zh-en",text);\n'
+    +'  postMessage({type:"done",id:d.id,text:text,mid:mid});\n'
+    +'}catch(err){postMessage({type:"error",id:d.id,message:String((err&&err.message)||err)})}};\n';
+  }
+  function ensureWorker(){
+    if(worker)return worker;
+    worker=new Worker(URL.createObjectURL(new Blob([workerCode()],
+      {type:"text/javascript"})),{type:"module"});
+    worker.onmessage=function(e){
+      var d=e.data||{};
+      if(d.type==="progress"){
+        if(d.file&&d.total)files[d.model+"|"+d.file]={loaded:d.loaded,total:d.total};
+        var loaded=0,total=0;
+        Object.keys(files).forEach(function(k){loaded+=files[k].loaded;total+=files[k].total});
+        var pct=total?Math.min(99,Math.round(100*loaded/total)):null;
+        Object.keys(pending).forEach(function(id){
+          if(pending[id].onProgress)pending[id].onProgress(
+            d.status==="retry-wasm"
+              ?"Translation model: retrying on CPU…"
+              :"Downloading translation model (first time only, then cached)…"
+               +(pct!=null?" "+pct+"%":""));});
+        return;
+      }
+      var pend=pending[d.id];if(!pend)return;
+      if(d.type==="stage"){
+        if(pend.onProgress)pend.onProgress(
+          "Translated to English — now into Spanish…");
+        return;
+      }
+      delete pending[d.id];clearTimeout(pend.timer);
+      if(d.type==="done"&&d.text){
+        var t=d.text.trim();
+        t=t.charAt(0).toUpperCase()+t.slice(1);
+        if(!/[.!?]$/.test(t))t+=".";
+        cache[pend.key]=t;saveCache();pend.resolve(t);
+      }else pend.reject(new Error(d.message||"translation failed"));
+    };
+    worker.onerror=function(err){
+      Object.keys(pending).forEach(function(id){
+        clearTimeout(pending[id].timer);
+        pending[id].reject(new Error("translation worker failed"));
+        delete pending[id];});
+      try{worker.terminate()}catch(e){}
+      worker=null;files={};
+    };
+    return worker;
+  }
+  function translateZh(text,target,onProgress){
+    var key=target+"|"+String(text||"").trim();
+    if(cache[key])return Promise.resolve(cache[key]);
+    return new Promise(function(resolve,reject){
+      var id=++seq;
+      var timer=setTimeout(function(){
+        if(pending[id]){delete pending[id];
+          reject(new Error("translation timed out"))}},900000);
+      pending[id]={resolve:resolve,reject:reject,timer:timer,
+        onProgress:onProgress,key:key};
+      try{ensureWorker().postMessage({id:id,text:String(text||"").trim(),
+        target:target})}
+      catch(e){clearTimeout(timer);delete pending[id];reject(e)}
+    });
+  }
+  window.SonoroMT={translateZh:translateZh,version:"sonoro-mt-v1"};
+})();
+</script>
+
+
+<style id="sonoro-translator-v1-css">
+#sonoro-translate-fab{position:fixed;right:14px;bottom:92px;z-index:9990;
+ background:#5b2ee5;color:#fff;border:3px solid #171321;border-radius:999px;
+ box-shadow:4px 4px 0 #171321;font-weight:900;font-size:16px;padding:12px 18px;cursor:pointer}
+.sonoro-modal{position:fixed;inset:0;z-index:9995;background:rgba(23,19,33,.55);
+ display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sonoro-sheet{background:#fffdf7;color:#171321;border:3px solid #171321;border-radius:26px;
+ box-shadow:6px 6px 0 #171321;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:18px}
+.sonoro-sheet h2{margin:0 0 4px;font-size:26px}
+.sonoro-sheet textarea{width:100%;box-sizing:border-box;border:2.5px solid #171321;border-radius:16px;
+ padding:12px;font-size:18px;min-height:84px;font-family:inherit}
+.sonoro-sheet select{border:2.5px solid #171321;border-radius:999px;padding:10px 12px;
+ font-weight:800;font-size:16px;background:#fff}
+.sonoro-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.sonoro-btn{border:2.5px solid #171321;border-radius:999px;background:#ffd166;color:#171321;
+ font-weight:900;padding:11px 18px;font-size:16px;cursor:pointer;box-shadow:3px 3px 0 #171321}
+.sonoro-btn.alt{background:#fff}.sonoro-btn.primary{background:#5b2ee5;color:#fff}
+.sonoro-out{font-size:24px;font-weight:900;line-height:1.4;overflow-wrap:anywhere;
+ background:#eefbf5;border:2.5px solid #171321;border-radius:16px;padding:14px;min-height:34px}
+.sonoro-simple{font-size:17px;font-weight:700;color:#44405c;margin-top:8px}
+.sonoro-note{font-size:13px;color:#5b5470;font-weight:700}
+.sonoro-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
+.sonoro-cal button{border:2px solid #171321;border-radius:12px;background:#fff;min-height:52px;
+ font-weight:900;cursor:pointer;padding:4px 2px;font-size:14px}
+.sonoro-cal button.today{outline:3px solid #5b2ee5}
+.sonoro-cal button.done{background:#d3f9d8}.sonoro-cal button.missed{background:#f1f3f5;color:#868e96}
+.sonoro-cal button.pre,.sonoro-cal button.future{background:#fff;opacity:.45}
+.sonoro-cal .dow{text-align:center;font-weight:900;color:#5b5470}
+.celebrate-banner{pointer-events:auto;cursor:pointer}
+.celebrate-nori{overflow:hidden}
+.celebrate-nori svg{width:100%;height:100%}
+@keyframes noriDance{0%,100%{transform:translateY(0) rotate(0) scale(1,1)}
+ 18%{transform:translateY(-16px) rotate(-9deg) scale(.94,1.08)}
+ 36%{transform:translateY(0) rotate(7deg) scale(1.08,.92)}
+ 54%{transform:translateY(-20px) rotate(10deg) scale(.94,1.08)}
+ 72%{transform:translateY(0) rotate(-7deg) scale(1.06,.94)}
+ 86%{transform:translateY(-10px) rotate(4deg) scale(1,1)}}
+.celebrate-nori.dancing{animation:noriDance .62s ease-in-out 4}
+.celebrate-notes{font-size:20px;letter-spacing:2px}
+@media(prefers-reduced-motion:reduce){.celebrate-nori.dancing{animation:none!important}}
+@media(max-width:480px){.sonoro-cal button{min-height:46px;font-size:12px}
+ #sonoro-translate-fab{bottom:86px;padding:10px 14px;font-size:15px}}
+</style>
+<script>
+/* sonoro-translator-v1 + nori dance + garden calendar */
+(function(){
+  if(window.SonoroTranslate)return;
+  var ES=(document.documentElement.lang||"").indexOf("es")===0;
+  function L(en,es){return ES?es:en}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function detect(text){
+    var t=String(text||"");
+    if(/[\u4e00-\u9fff]/.test(t))return "zh";
+    if(/[ñ¡¿áéíóúü]/i.test(t)||/\b(hola|gracias|quiero|puedo|donde|cuando|porque|tambien|estoy|tengo)\b/i.test(t))return "es";
+    return "en";
+  }
+  /* ---- OPUS worker (generic pairs, pivot zh<->es via en) ---- */
+  var worker=null,seq=0,pending={},files={};
+  var MODELS={"zh-en":"Xenova/opus-mt-zh-en","en-es":"Xenova/opus-mt-en-es",
+              "es-en":"Xenova/opus-mt-es-en","en-zh":"Xenova/opus-mt-en-zh"};
+  function workerCode(){
+    return 'import { pipeline, env } from "https://unpkg.com/@huggingface/transformers@3.5.1/dist/transformers.min.js";\n'
+    +'env.allowLocalModels=false;env.backends.onnx.wasm.wasmPaths="https://unpkg.com/@huggingface/transformers@3.5.1/dist/";\n'
+    +'let pipes={};\n'
+    +'async function getPipe(model){\n'
+    +'  if(pipes[model])return pipes[model];\n'
+    +'  const prog=function(p){if(p&&(p.status==="progress"||p.status==="download"))'
+    +'postMessage({type:"progress",model:model,file:p.file||"",loaded:p.loaded||0,total:p.total||0})};\n'
+    +'  let dev="wasm";\n'
+    +'  try{if(navigator.gpu&&await navigator.gpu.requestAdapter())dev="webgpu"}catch(e){}\n'
+    +'  try{pipes[model]=await pipeline("translation",model,{device:dev,dtype:"q8",progress_callback:prog})}\n'
+    +'  catch(err){if(dev!=="webgpu")throw err;'
+    +'pipes[model]=await pipeline("translation",model,{device:"wasm",dtype:"q8",progress_callback:prog})}\n'
+    +'  return pipes[model];}\n'
+    +'async function tr(model,text){const p=await getPipe(model);'
+    +'const o=await p(text,{max_new_tokens:160});'
+    +'return String((Array.isArray(o)?(o[0]&&o[0].translation_text):o.translation_text)||"").trim()}\n'
+    +'onmessage=async function(e){const d=e.data||{};try{\n'
+    +'  let text=d.text;\n'
+    +'  for(const model of d.models){text=await tr(model,text);'
+    +'postMessage({type:"stage",id:d.id});}\n'
+    +'  postMessage({type:"done",id:d.id,text:text});\n'
+    +'}catch(err){postMessage({type:"error",id:d.id,message:String((err&&err.message)||err)})}};\n';
+  }
+  function opus(text,src,tgt,onProgress){
+    var pair=src+"-"+tgt,models;
+    if(MODELS[pair])models=[MODELS[pair]];
+    else if(src==="zh"&&tgt==="es")models=[MODELS["zh-en"],MODELS["en-es"]];
+    else if(src==="es"&&tgt==="zh")models=[MODELS["es-en"],MODELS["en-zh"]];
+    else return Promise.reject(new Error("unsupported pair"));
+    return new Promise(function(resolve,reject){
+      if(!worker){
+        worker=new Worker(URL.createObjectURL(new Blob([workerCode()],
+          {type:"text/javascript"})),{type:"module"});
+        worker.onmessage=function(e){
+          var d=e.data||{};
+          if(d.type==="progress"){
+            if(d.file&&d.total)files[d.model+"|"+d.file]={loaded:d.loaded,total:d.total};
+            var loaded=0,total=0;
+            Object.keys(files).forEach(function(k){loaded+=files[k].loaded;total+=files[k].total});
+            var pct=total?Math.min(99,Math.round(100*loaded/total)):null;
+            Object.keys(pending).forEach(function(id){
+              if(pending[id].onProgress)pending[id].onProgress(
+                L("Downloading on-device translation model (first time only, then cached)…",
+                  "Descargando el modelo de traducción en el dispositivo (solo la primera vez)…")
+                +(pct!=null?" "+pct+"%":""));});
+            return;
+          }
+          var pend=pending[d.id];if(!pend)return;
+          if(d.type==="stage")return;
+          delete pending[d.id];clearTimeout(pend.timer);
+          if(d.type==="done"&&d.text)pend.resolve(d.text);
+          else pend.reject(new Error(d.message||"translation failed"));
+        };
+        worker.onerror=function(){
+          Object.keys(pending).forEach(function(id){
+            clearTimeout(pending[id].timer);
+            pending[id].reject(new Error("translation worker failed"));
+            delete pending[id];});
+          try{worker.terminate()}catch(e){}worker=null;files={};
+        };
+      }
+      var id=++seq;
+      var timer=setTimeout(function(){
+        if(pending[id]){delete pending[id];reject(new Error("translation timed out"))}},900000);
+      pending[id]={resolve:resolve,reject:reject,timer:timer,onProgress:onProgress};
+      worker.postMessage({id:id,text:text,models:models});
+    });
+  }
+  function chromeTranslate(text,src,tgt,onProgress){
+    if(!("Translator" in self))return Promise.reject(new Error("no Translator API"));
+    var opts={sourceLanguage:src,targetLanguage:tgt};
+    return Translator.availability(opts).then(function(av){
+      if(av==="unavailable")throw new Error("pair unavailable");
+      if(onProgress&&(av==="downloadable"||av==="downloading"))
+        onProgress(L("Downloading Chrome language pack (on-device)…",
+                     "Descargando el paquete de idioma de Chrome…"));
+      return Translator.create(Object.assign({},opts,{
+        monitor:function(m){try{m.addEventListener("downloadprogress",function(e){
+          if(onProgress)onProgress(L("Downloading Chrome language pack… ",
+            "Descargando paquete de idioma… ")+Math.round((e.loaded||0)*100)+"%")})}catch(err){}}}));
+    }).then(function(tr){return tr.translate(text)});
+  }
+  function deeplProxy(text,src,tgt){
+    var url="";try{url=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
+    if(!url)return Promise.reject(new Error("no DeepL proxy configured"));
+    return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:text,source:src,target:tgt})})
+      .then(function(r){if(!r.ok)throw new Error("DeepL proxy "+r.status);return r.json()})
+      .then(function(j){var t=j.translation||j.text||"";
+        if(!t)throw new Error("DeepL proxy empty");return t});
+  }
+  function polish(t){
+    t=String(t||"").trim();
+    if(t)t=t.charAt(0).toUpperCase()+t.slice(1);
+    if(t&&!/[.!?。？]$/.test(t))t+=".";
+    return t;
+  }
+  /* translate(text, src|'auto', tgt, onProgress) ->
+     {text, simple, engine, src, tgt} */
+  function translate(text,src,tgt,onProgress){
+    text=String(text||"").trim();
+    if(!text)return Promise.reject(new Error("empty"));
+    src=(!src||src==="auto")?detect(text):src;
+    tgt=tgt||(ES?"es":"en");
+    if(src===tgt)return Promise.resolve({text:polish(text),simple:polish(text),
+      engine:"same",src:src,tgt:tgt});
+    /* instant scene phrases first (zh -> app language) */
+    if(src==="zh"&&((!ES&&tgt==="en")||(ES&&tgt==="es"))){
+      var h=null;
+      try{h=ES?(window.SonoroSOS&&SonoroSOS.help(text))
+              :(window.SonoroTalk&&SonoroTalk.helpPhrase(text))}catch(e){}
+      if(h&&!h.unknown&&h.say)return Promise.resolve({text:h.say,
+        simple:h.simple||h.say,engine:"phrase",src:src,tgt:tgt});
+    }
+    var chain=[["chrome",function(){return chromeTranslate(text,src,tgt,onProgress)}],
+               ["deepl-proxy",function(){return deeplProxy(text,src,tgt)}],
+               ["opus",function(){return opus(text,src,tgt,onProgress)}]];
+    var i=0,lastErr=null;
+    function next(){
+      if(i>=chain.length)throw lastErr||new Error("translation failed");
+      var step=chain[i++];
+      return step[1]().then(function(t){
+        return{text:polish(t),simple:polish(t),engine:step[0],src:src,tgt:tgt};
+      }).catch(function(e){lastErr=e;return next()});
+    }
+    return next();
+  }
+  window.SonoroTranslate={translate:translate,detect:detect,open:openTranslator,
+    version:"sonoro-translator-v1"};
+
+  /* ---- Translator UI ---- */
+  var lastResult=null;
+  function langOptions(sel){
+    return [["zh","中文"],["en","English"],["es","Español"]].map(function(o){
+      return '<option value="'+o[0]+'"'+(o[0]===sel?" selected":"")+">"+o[1]+"</option>"}).join("");
+  }
+  function openTranslator(prefill){
+    closeModal();
+    var wrap=document.createElement("div");wrap.className="sonoro-modal";
+    wrap.id="sonoro-translator";
+    wrap.innerHTML='<div class="sonoro-sheet" role="dialog" aria-modal="true" aria-label="'
+      +L("Translator","Traductor")+'">'
+      +'<div class="sonoro-row" style="justify-content:space-between">'
+      +'<h2>🌐 '+L("Translator","Traductor")+'</h2>'
+      +'<button type="button" class="sonoro-btn alt" id="st-close">✕</button></div>'
+      +'<p class="sonoro-note">'+L(
+        "Type Chinese, English or Spanish. Translation runs on this device where possible (Chrome Translator or OPUS-MT); nothing is sent to a translation server unless you set up your own DeepL proxy below.",
+        "Escribe en chino, inglés o español. La traducción se hace en este dispositivo cuando es posible (Chrome Translator u OPUS-MT); nada se envía a un servidor salvo que configures tu propio proxy de DeepL.")+"</p>"
+      +'<div class="sonoro-row"><select id="st-src" aria-label="From">'
+      +'<option value="auto">'+L("Auto-detect","Detectar")+"</option>"+langOptions("")
+      +'</select><button type="button" class="sonoro-btn alt" id="st-swap" aria-label="Swap">⇄</button>'
+      +'<select id="st-tgt" aria-label="To">'+langOptions(ES?"es":"en")+"</select>"
+      +'<span class="sonoro-note" id="st-count">0 / 500</span></div>'
+      +'<textarea id="st-input" maxlength="500" placeholder="'
+      +L("e.g. 我昨晚睡的太晚了","ej. 我昨晚睡的太晚了")+'"></textarea>'
+      +'<div class="sonoro-row"><button type="button" class="sonoro-btn primary" id="st-go">'
+      +L("Translate","Traducir")+'</button>'
+      +'<button type="button" class="sonoro-btn alt" id="st-clear">'+L("Clear","Borrar")+"</button>"
+      +'<span class="sonoro-note" id="st-status" role="status"></span></div>'
+      +'<div class="sonoro-out" id="st-out" aria-live="polite"></div>'
+      +'<div class="sonoro-simple" id="st-simple"></div>'
+      +'<div class="sonoro-row"><button type="button" class="sonoro-btn" id="st-hear">▶ '
+      +L("Hear it","Oírla")+'</button>'
+      +'<button type="button" class="sonoro-btn alt" id="st-copy">'+L("Copy","Copiar")+'</button>'
+      +'<button type="button" class="sonoro-btn alt" id="st-scene">'
+      +L("Use in scene","Usar en la escena")+"</button></div>"
+      +'<details><summary class="sonoro-note">DeepL (optional proxy)</summary>'
+      +'<p class="sonoro-note">'+L(
+        "DeepL needs a secret key, so it cannot live in this static site. If you deploy your own tiny proxy (e.g. Cloudflare Worker) that holds the key, paste its URL here and Sonoro will use it. The key never goes in the app.",
+        "DeepL necesita una clave secreta, así que no puede vivir en este sitio estático. Si despliegas tu propio proxy (p. ej. Cloudflare Worker) con la clave, pega su URL aquí.")+"</p>"
+      +'<div class="sonoro-row"><input id="st-proxy" type="url" style="flex:1;min-width:200px;'
+      +'border:2.5px solid #171321;border-radius:999px;padding:10px 14px" placeholder="https://…workers.dev">'
+      +'<button type="button" class="sonoro-btn alt" id="st-proxy-save">'+L("Save","Guardar")+"</button></div>"
+      +"</details></div>";
+    document.body.appendChild(wrap);
+    var q=function(id){return document.getElementById(id)};
+    try{q("st-proxy").value=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
+    if(prefill)q("st-input").value=prefill;
+    function count(){q("st-count").textContent=q("st-input").value.length+" / 500"}
+    q("st-input").addEventListener("input",count);count();
+    q("st-close").onclick=closeModal;
+    wrap.addEventListener("click",function(e){if(e.target===wrap)closeModal()});
+    q("st-clear").onclick=function(){q("st-input").value="";q("st-out").textContent="";
+      q("st-simple").textContent="";q("st-status").textContent="";lastResult=null;count();
+      q("st-input").focus()};
+    q("st-swap").onclick=function(){
+      var src=q("st-src").value==="auto"?(lastResult?lastResult.src:detect(q("st-input").value))
+                                        :q("st-src").value;
+      var tgt=q("st-tgt").value;
+      q("st-src").value=tgt;q("st-tgt").value=src;
+      if(lastResult){q("st-input").value=lastResult.text;count()}};
+    q("st-proxy-save").onclick=function(){
+      try{localStorage.setItem("sonoro-deepl-proxy-url",q("st-proxy").value.trim())}catch(e){}
+      q("st-status").textContent=L("Proxy saved on this device.","Proxy guardado.")};
+    q("st-go").onclick=function(){
+      var text=q("st-input").value.trim();if(!text)return;
+      q("st-status").textContent="⏳ "+L("Translating…","Traduciendo…");
+      q("st-out").textContent="";
+      translate(text,q("st-src").value,q("st-tgt").value,function(msg){
+        q("st-status").textContent="⏳ "+msg;
+      }).then(function(r){
+        lastResult=r;q("st-out").textContent=r.text;
+        q("st-simple").textContent=(r.simple&&r.simple!==r.text)
+          ?L("Simpler: ","Más simple: ")+r.simple:"";
+        q("st-status").textContent="✓ "+({phrase:L("instant phrase","frase instantánea"),
+          chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
+          "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
+      }).catch(function(e){
+        q("st-status").textContent="⚠️ "+L(
+          "Translation could not run here. Check the connection and try again.",
+          "La traducción no pudo funcionar aquí. Revisa la conexión e inténtalo otra vez.");
+      });
+    };
+    q("st-input").addEventListener("keydown",function(e){
+      if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))q("st-go").click()});
+    q("st-copy").onclick=function(){
+      if(!lastResult)return;
+      if(navigator.clipboard)navigator.clipboard.writeText(lastResult.text).catch(function(){});
+      q("st-status").textContent="✓ "+L("Copied.","Copiado.")};
+    q("st-hear").onclick=function(){
+      if(!lastResult)return;
+      var t=lastResult.text,tgt=lastResult.tgt;
+      if(tgt!=="zh"&&window.SonoroNeuralFast&&ES){SonoroNeuralFast.speakText(t,1);return}
+      if(tgt==="en"&&window.__SPEAKUP__&&__SPEAKUP__.kokoroGenerate){
+        __SPEAKUP__.kokoroGenerate(t,1,{pri:2,tag:"translator"}).then(function(b){
+          var a=new Audio(URL.createObjectURL(b));a.play()}).catch(function(){browserSay(t,"en-GB")});
+        return;
+      }
+      browserSay(t,tgt==="es"?"es-ES":tgt==="zh"?"zh-CN":"en-GB");
+    };
+    q("st-scene").onclick=function(){
+      if(!lastResult)return;
+      var help=document.getElementById("ai-help-input");
+      var input=document.getElementById("ai-input");
+      closeModal();
+      if(help){help.value=lastResult.text;
+        help.dispatchEvent(new Event("input",{bubbles:true}));help.focus()}
+      else if(input){input.value=lastResult.text;
+        input.dispatchEvent(new Event("input",{bubbles:true}));input.focus()}
+      else openTranslator(lastResult.text);
+    };
+    setTimeout(function(){q("st-input").focus()},60);
+  }
+  function browserSay(t,lang){
+    try{var u=new SpeechSynthesisUtterance(t);u.lang=lang;
+      speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+  }
+  function closeModal(){
+    document.querySelectorAll(".sonoro-modal").forEach(function(m){m.remove()});
+  }
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape")closeModal()});
+  function addFab(){
+    if(document.getElementById("sonoro-translate-fab"))return;
+    var b=document.createElement("button");b.type="button";
+    b.id="sonoro-translate-fab";
+    b.textContent="🌐 "+L("Translate","Traducir");
+    b.onclick=function(){openTranslator()};
+    document.body.appendChild(b);
+  }
+  if(document.readyState==="loading")
+    document.addEventListener("DOMContentLoaded",addFab);
+  else addFab();
+
+  /* ---- Garden calendar ---- */
+  function sgtSerial(when){
+    if(when==null||when===""||typeof when==="boolean")return null;
+    var d=when instanceof Date?when:new Date(when);
+    if(isNaN(d))return null;
+    try{
+      var parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Singapore",
+        year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+      var y=0,m=0,dd=0;
+      parts.forEach(function(p){if(p.type==="year")y=+p.value;
+        else if(p.type==="month")m=+p.value;else if(p.type==="day")dd=+p.value});
+      if(y&&m&&dd)return Math.floor(Date.UTC(y,m-1,dd)/86400000);
+    }catch(e){}
+    var sg=new Date(d.getTime()+8*3600000);
+    return Math.floor(Date.UTC(sg.getUTCFullYear(),sg.getUTCMonth(),sg.getUTCDate())/86400000);
+  }
+  function records(){
+    var out=[];
+    try{
+      if(!ES&&window.__SPEAKUP__&&__SPEAKUP__.state)
+        (__SPEAKUP__.state.sessions||[]).forEach(function(s){
+          if(s)out.push({when:s.when,kind:s.kind||"passage",
+            title:s.title||"",score:(s.overall!=null?s.overall:s.score)})});
+      if(ES){
+        var user=JSON.parse(localStorage.getItem("sues_session")||"null");
+        var profiles=JSON.parse(localStorage.getItem("sues_profiles")||"{}");
+        var p=(user&&profiles[user])||profiles.guest||{};
+        (p.attempts||[]).forEach(function(a){
+          if(a)out.push({when:a.d,kind:a.kind||"lectura",
+            title:a.title||"",score:a.score})});
+      }
+    }catch(e){}
+    return out;
+  }
+  var calCursor=null;
+  function openCalendar(){
+    closeModal();
+    var today=sgtSerial(new Date());
+    var byDay={},first=null;
+    records().forEach(function(r){
+      var s=sgtSerial(r.when);
+      if(s===null||s>today)return;
+      (byDay[s]=byDay[s]||[]).push(r);
+      if(first===null||s<first)first=s;
+    });
+    var days=Object.keys(byDay).map(Number).sort(function(a,b){return a-b});
+    var best=0,run=0,prev=null;
+    days.forEach(function(s){run=(prev!==null&&s-prev===1)?run+1:1;
+      if(run>best)best=run;prev=s});
+    var streak=0,last=days.length?days[days.length-1]:null;
+    if(last!==null&&today-last<=1){streak=1;
+      for(var i=days.length-1;i>0;i--){
+        if(days[i]-days[i-1]===1)streak++;else break}}
+    if(calCursor===null)calCursor=today;
+    var cur=new Date(calCursor*86400000);
+    var y=cur.getUTCFullYear(),m=cur.getUTCMonth();
+    var firstOfMonth=Math.floor(Date.UTC(y,m,1)/86400000);
+    var startDow=new Date(firstOfMonth*86400000).getUTCDay();
+    var dim=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    var monNames=ES?["enero","febrero","marzo","abril","mayo","junio","julio",
+      "agosto","septiembre","octubre","noviembre","diciembre"]
+      :["January","February","March","April","May","June","July","August",
+        "September","October","November","December"];
+    var dow=ES?["Do","Lu","Ma","Mi","Ju","Vi","Sá"]:["Su","Mo","Tu","We","Th","Fr","Sa"];
+    var flowers={passage:"🌻",lectura:"🌻",scene:"🌷",escena:"🌷",
+      drill:"🌼","práctica":"🌼",section:"🌸","sección":"🌸",diagnostic:"🪻"};
+    var cells=dow.map(function(d){return '<div class="dow">'+d+"</div>"}).join("");
+    for(var b=0;b<startDow;b++)cells+="<div></div>";
+    for(var d=1;d<=dim;d++){
+      var serial=firstOfMonth+d-1,list=byDay[serial]||[];
+      var cls=list.length?"done":serial>today?"future"
+        :(first===null||serial<first)?"pre":"missed";
+      if(serial===today)cls+=" today";
+      var icon=list.length?(flowers[list[0].kind]||"🌸")+" "+list.length
+        :serial>today?"·":(first===null||serial<first)?"·":"🥀";
+      cells+='<button type="button" class="'+cls+'" data-cal-day="'+serial
+        +'" aria-label="'+d+" "+monNames[m]+'">'+d+"<br>"+icon+"</button>";
+    }
+    var wrap=document.createElement("div");wrap.className="sonoro-modal";
+    wrap.id="sonoro-calendar";
+    wrap.innerHTML='<div class="sonoro-sheet" role="dialog" aria-modal="true" aria-label="'
+      +L("Garden calendar","Calendario del jardín")+'">'
+      +'<div class="sonoro-row" style="justify-content:space-between">'
+      +"<h2>📅 "+L("Garden calendar","Calendario del jardín")+"</h2>"
+      +'<button type="button" class="sonoro-btn alt" id="cal-close">✕</button></div>'
+      +'<p class="sonoro-note">🔥 '+streak+" "
+      +L("day streak","días de racha")+" · "+L("best","mejor")+" "+best
+      +" · "+days.length+" "+L("practice days","días de práctica")
+      +" · Asia/Singapore</p>"
+      +'<div class="sonoro-row" style="justify-content:space-between">'
+      +'<button type="button" class="sonoro-btn alt" id="cal-prev" aria-label="Previous month">←</button>'
+      +"<strong>"+monNames[m]+" "+y+"</strong>"
+      +'<button type="button" class="sonoro-btn alt" id="cal-next" aria-label="Next month">→</button></div>'
+      +'<div class="sonoro-cal">'+cells+"</div>"
+      +'<div id="cal-detail" class="sonoro-note">'
+      +L("Tap a day to see what you practised.","Toca un día para ver tu práctica.")
+      +"</div></div>";
+    document.body.appendChild(wrap);
+    var q=function(id){return document.getElementById(id)};
+    q("cal-close").onclick=closeModal;
+    wrap.addEventListener("click",function(e){if(e.target===wrap)closeModal()});
+    q("cal-prev").onclick=function(){
+      calCursor=Math.floor(Date.UTC(y,m-1,1)/86400000);openCalendar()};
+    q("cal-next").onclick=function(){
+      calCursor=Math.floor(Date.UTC(y,m+1,1)/86400000);openCalendar()};
+    wrap.querySelectorAll("[data-cal-day]").forEach(function(btn){
+      btn.onclick=function(){
+        var serial=+btn.dataset.calDay,list=byDay[serial]||[];
+        var dt=new Date(serial*86400000);
+        var label=dt.getUTCDate()+" "+monNames[dt.getUTCMonth()]+" "+dt.getUTCFullYear();
+        q("cal-detail").innerHTML="<strong>"+esc(label)+"</strong><br>"
+          +(list.length?list.map(function(r){
+              return (flowers[r.kind]||"🌸")+" "+esc(r.title||r.kind)
+                +(r.score!=null&&isFinite(+r.score)?" · "+Math.round(+r.score)+"/100":"")
+            }).join("<br>")
+            :serial>today?L("Future day.","Día futuro.")
+            :(first===null||serial<first)?L("Before you started.","Antes de empezar.")
+            :L("No practice this day — the garden drooped a little. One practice waters it back.",
+               "Sin práctica este día. Una práctica lo revive."));
+      };
+    });
+    q("cal-close").focus();
+  }
+  window.SonoroGardenCalendar={open:openCalendar};
+  function wireGarden(){
+    document.querySelectorAll(".garden-scene").forEach(function(scene){
+      if(scene.dataset.calWired)return;scene.dataset.calWired="1";
+      scene.style.cursor="pointer";
+      scene.setAttribute("role","button");
+      scene.setAttribute("tabindex","0");
+      scene.setAttribute("aria-label",L("Open garden calendar","Abrir calendario del jardín"));
+      scene.addEventListener("click",function(e){
+        if(e.target.closest&&e.target.closest(".g-plant,.g-nori,button"))return;
+        openCalendar();
+      });
+      scene.addEventListener("keydown",function(e){
+        if(e.key==="Enter"||e.key===" "){e.preventDefault();openCalendar()}});
+      var card=scene.closest(".card")||scene.parentElement;
+      if(card&&!card.querySelector(".sonoro-cal-btn")){
+        var btn=document.createElement("button");btn.type="button";
+        btn.className="sonoro-btn alt sonoro-cal-btn";
+        btn.textContent="📅 "+L("Calendar · streak","Calendario · racha");
+        btn.onclick=openCalendar;
+        scene.after(btn);
+      }
+    });
+  }
+  try{new MutationObserver(wireGarden).observe(document.body,
+    {childList:true,subtree:true})}catch(e){}
+  wireGarden();
+})();
+</script>
+
 </body></html>
