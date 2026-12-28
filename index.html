@@ -1361,7 +1361,7 @@ function gardenHtml(compact){
  <p class="garden-streak">🔥 Racha de ${streak} día${streak===1?"":"s"}${best>streak?` · mejor ${best}`:""}${gap===0?" · hecho hoy ✓":streak?" · practica hoy para mantenerla":""}</p>
  <p>${wilt===0?"Nori ha regado tu jardín: está fresco y floreciendo.":wilt===1?"Tus plantas tienen un poco de sed y empiezan a inclinarse: una práctica hoy mantiene tu racha y las anima.":"Tus plantas se han inclinado y se han puesto marrones mientras no estabas; sin problema: una práctica las riega, las revive y empieza una racha nueva. Tu progreso total nunca se reinicia."}</p>
  ${scene}
- <p><strong>${total}</strong> prácticas · <strong>${activeDays}</strong> días de crecimiento · <strong>${Object.keys(kinds).length}</strong> tipos de práctica${species.length?" · desbloqueado: "+species.map(x=>x[1]).join(" "):""}${next?` · próxima especie ${next[1]} con ${next[0]} prácticas en total (sin fecha límite)`:""}</p>
+ <p><strong>${total}</strong> prácticas · <strong>${activeDays}</strong> días de crecimiento · <strong>${g.variety}</strong> tipos de práctica${species.length?" · desbloqueado: "+species.map(x=>x[1]).join(" "):""}${next?` · próxima especie ${next[1]} con ${next[0]} prácticas en total (sin fecha límite)`:""}</p>
  ${compact?"":`<p class="small garden-legend">Últimos 14 días, una parcela por día. Toca una planta para ver su día y toca a Nori para saludarla: el cielo sigue la hora de Singapur y los árboles cambian con la estación.</p>`}
  </div>`}
 
