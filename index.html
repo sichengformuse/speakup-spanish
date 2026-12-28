@@ -297,10 +297,55 @@ const store={
  set(k,v){try{localStorage.setItem("sues_"+k,JSON.stringify(v))}catch(e){}}
 };
 let user=store.get("session",null);
-function profile(){const all=store.get("profiles",{});const id=user||"guest";
- if(!all[id])all[id]={attempts:[],words:[],custom:[],customPlans:[],settings:{cap:"en",wordTr:"en",uiLang:"es"},diag:null,grammarDone:[]};
- return all[id]}
-function saveProfile(p){const all=store.get("profiles",{});all[user||"guest"]=p;store.set("profiles",all)}
+/* sonoro-progreso-fix-v1: normalize stored profiles like EN
+   applyAccountData() does. Older/imported/cloud profiles may miss
+   fields or hold malformed attempts; without this Progreso (and the
+   garden) throw and render blank. Valid data is preserved. */
+function normalizeProfileEs(raw){
+ const p=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{};
+ p.attempts=(Array.isArray(p.attempts)?p.attempts:[])
+  .filter(x=>x&&typeof x==="object"&&isFinite(+x.score)).slice(-500)
+  .map(x=>Object.assign({},x,{
+   d:(isFinite(+x.d)&&+x.d>0)?+x.d:Date.now(),
+   kind:String(x.kind||"lectura").slice(0,30),
+   title:String(x.title||"Práctica").slice(0,120),
+   score:Math.max(0,Math.min(100,Math.round(+x.score)))}));
+ p.words=(Array.isArray(p.words)?p.words:[])
+  .filter(w=>typeof w==="string"&&w.trim()).slice(0,1000);
+ p.custom=(Array.isArray(p.custom)?p.custom:[])
+  .filter(c=>c&&typeof c==="object"&&Array.isArray(c.sents)).slice(0,100)
+  .map((c,i)=>Object.assign({},c,{
+   id:String(c.id||("custom-"+i)),title:String(c.title||"Mi texto").slice(0,120),
+   titleEn:String(c.titleEn||c.title||"Mi texto").slice(0,120),
+   titleZh:String(c.titleZh||c.title||"Mi texto").slice(0,120),
+   level:String(c.level||""),topic:String(c.topic||"Propio"),
+   sents:c.sents.slice(0,200).map(sn=>[
+    String((sn&&sn[0])||"").slice(0,2000),
+    String((sn&&sn[1])||""),String((sn&&sn[2])||"")])}));
+ p.customPlans=(Array.isArray(p.customPlans)?p.customPlans:[])
+  .filter(c=>c&&typeof c==="object").slice(0,30);
+ p.talkReports=(Array.isArray(p.talkReports)?p.talkReports:[])
+  .filter(c=>c&&typeof c==="object").slice(0,50);
+ const st=(p.settings&&typeof p.settings==="object"&&!Array.isArray(p.settings))?p.settings:{};
+ p.settings=Object.assign({cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},st);
+ if(!["en","zh","none"].includes(p.settings.cap))p.settings.cap="en";
+ if(!["en","zh"].includes(p.settings.wordTr))p.settings.wordTr="en";
+ if(!["es","en","both"].includes(p.settings.uiLang))p.settings.uiLang="es";
+ if(p.settings.nori&&typeof p.settings.nori!=="object")delete p.settings.nori;
+ p.diag=(p.diag&&typeof p.diag==="object"&&typeof p.diag.level==="string"&&p.diag.level)
+  ?Object.assign({},p.diag,{level:p.diag.level.slice(0,20),
+    d:(isFinite(+p.diag.d)&&+p.diag.d>0)?+p.diag.d:Date.now()}):null;
+ p.grammarDone=(Array.isArray(p.grammarDone)?p.grammarDone:[])
+  .filter(x=>typeof x==="string"||Number.isInteger(x)).slice(0,100);
+ return p}
+function allProfilesEs(){const all=store.get("profiles",{});
+ return (all&&typeof all==="object"&&!Array.isArray(all))?all:{}}
+function profile(){const all=allProfilesEs();
+ const id=(typeof user==="string"&&user)?user:"guest";
+ return normalizeProfileEs(all[id])}
+function saveProfile(p){const all=allProfilesEs();
+ const id=(typeof user==="string"&&user)?user:"guest";
+ all[id]=normalizeProfileEs(p);store.set("profiles",all)}
 function acctBar(){$("#acctbar").innerHTML=user?`👤 <b>${esc(user)}</b> <button class="alt" onclick="logout()">Salir</button>`
  :`<button class="alt" onclick="go('settings')">👤 Entrar / crear cuenta</button> <span class="small" style="color:#171321;font-weight:800">invitado</span>`}
 function logout(){user=null;store.set("session",null);acctBar();go("home")}
@@ -1373,6 +1418,59 @@ function gardenHtml(compact){
  ${compact?"":`<p class="small garden-legend">Últimos 14 días, una parcela por día. Toca una planta para ver su día y toca a Nori para saludarla: el cielo sigue la hora de Singapur y los árboles cambian con la estación.</p>`}
  </div>`}
 
+/* sonoro-lite-v1: Lite / Standard page mode.
+   Lite keeps every tab/feature; home becomes minimal: Nori's garden
+   + ONE level-matched passage for today (Singapore date, stable all
+   day, new one tomorrow). Standard = full home page. */
+function liteDayKeyEs(d){d=d?new Date(d):new Date();if(isNaN(d))return "";
+  try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Singapore",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}
+  catch(e){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}}
+function liteModeEs(){return profile().settings.pageMode==="lite"}
+function liteLevelEs(){const p=profile();
+  const lv=p.diag&&p.diag.level?String(p.diag.level).toUpperCase():"";
+  if(["A1","A2","B1","B2","C1"].includes(lv))return lv;
+  if(p.attempts.length){const a=p.attempts.reduce((n,x)=>n+(+x.score||0),0)/p.attempts.length;
+    return a<55?"A1":a<65?"A2":a<75?"B1":a<85?"B2":"C1"}
+  return "A1"}
+function litePickTodayEs(){const p=profile(),day=liteDayKeyEs(),lvl=liteLevelEs(),saved=p.settings.litePick;
+  if(saved&&saved.date===day&&saved.id){const x=DATA.passages.find(y=>y.id===saved.id);if(x)return x}
+  let pool=DATA.passages.filter(x=>x.level===lvl);
+  if(!pool.length)pool=DATA.passages.slice();
+  const readTitles=new Set(p.attempts.map(a=>a.title));
+  const unread=pool.filter(x=>!readTitles.has(x.title));
+  const cand=(unread.length?unread:pool).slice().sort((a,b)=>a.id<b.id?-1:1);
+  let h=0;const seed=day+"|"+lvl+"|"+(user||"guest");
+  for(let i=0;i<seed.length;i++)h=((h<<5)-h+seed.charCodeAt(i))|0;
+  const pick=cand[Math.abs(h)%cand.length];
+  p.settings.litePick={date:day,id:pick.id,level:lvl};saveProfile(p);return pick}
+function liteDoneTodayEs(x){const day=liteDayKeyEs();
+  return profile().attempts.some(a=>a.title===x.title&&liteDayKeyEs(a.d)===day)}
+function setPageModeEs(m){const p=profile();
+  p.settings.pageMode=(m==="lite")?"lite":"standard";
+  saveProfile(p);cur=null;tab="home";render()}
+window.setPageModeEs=setPageModeEs;
+function liteToggleHtmlEs(){const lite=liteModeEs();
+  return `<div class="card" data-no-i18n><h3>🌱 Lite / Standard · Modo de página</h3>
+  <p><strong>Lite:</strong> una lectura al día de tu nivel + el jardín de Nori. Todo lo demás sigue en las pestañas de abajo. · One passage a day at your level + Nori's garden; everything else stays in the tabs below. 每天一篇适合你水平的文章，花园还在，其他功能都在下方标签里。</p>
+  <p><strong>Standard:</strong> la biblioteca completa. · The full library. 完整的文章库。</p>
+  <button class="${lite?"big":"alt"}" onclick="setPageModeEs('lite')">🌱 Lite</button>
+  <button class="${lite?"alt":"big"}" onclick="setPageModeEs('standard')">📚 Standard</button></div>`}
+function liteHomeEs(){const p=profile(),pick=litePickTodayEs(),done=liteDoneTodayEs(pick),lvl=liteLevelEs();
+  $("#app").innerHTML=`
+  <div class="card" data-no-i18n><h2>🌱 Sonoro ES Lite</h2>
+  <p>Una lectura hoy, de tu nivel (${esc(lvl)}). · One passage today, matched to your level. 今天就读这一篇，适合你的水平。</p>
+  ${done?`<p>✅ <b>Hecho hoy.</b> Mañana habrá una lectura nueva; puedes releer esta. · Done today — a new passage tomorrow. 今天已完成，明天有新文章。</p>`:""}
+  </div>
+  ${gardenHtml(true)}
+  ${liteToggleHtmlEs()}
+  <h3 data-no-i18n>📖 Lectura de hoy · Today's passage 今日文章 · ${esc(pick.level)}</h3>
+  <div class="grid"><button class="pcard" onclick="openPassage('${pick.id}')"><span class="chip ${pick.level.toLowerCase()}">${esc(pick.level)}</span> <span class="chip">${esc(pick.topic)}</span>
+  <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(pick.title)}</div><div class="small">${esc(p.settings.cap==="zh"?pick.titleZh:pick.titleEn)}</div></button></div>
+  ${p.diag?"":`<div class="card" data-no-i18n><p class="small">Sin diagnóstico todavía: el nivel de hoy (${esc(lvl)}) es una estimación. · No diagnostic yet, so today's level is a guess. 还没做水平测试，今天的水平是估计的。</p><button class="big" onclick="startDiag()">🧭 Diagnóstico de nivel (2 min)</button></div>`}
+  <div id="reader"></div>`;
+  if(cur===pick.id)openPassage(cur,true)}
+/* sonoro-lite-v1-end */
+
 /* ---------- views ---------- */
 let tab="home",cur=null,sceneState=null,diagState=null,drillState=null;
 const TABS=[["home","📖 Lecturas"],["scenes","🎭 Escenas"],["practice","🎯 Práctica"],["grammar","🧩 Gramática"],["words","📝 Palabras"],["progress","📊 Progreso"],["settings","⚙️ Ajustes"]];
@@ -1385,6 +1483,7 @@ function render(){
 function capHtml(en,zh){const c=profile().settings.cap;if(c==="none")return"";
  return `<div class="cap">${esc(c==="zh"?zh:en)}</div>`}
 function vHome(){
+ if(liteModeEs())return liteHomeEs();
  const p=profile();
  $("#app").innerHTML=`
  <div class="card"><h2>👋 ¡Hola! A1 → C1</h2>
@@ -1393,6 +1492,7 @@ function vHome(){
  :`<button class="big" onclick="startDiag()">🧭 Diagnóstico de nivel (2 min)</button>`}
  <button class="alt" onclick="(document.getElementById('custom')||document.body).scrollIntoView()">✍️ Texto propio</button></div>
  ${gardenHtml(true)}
+ ${liteToggleHtmlEs()}
  ${["A1","A2","B1","B2","C1"].map(lv=>`<h3>Nivel ${lv}</h3><div class="grid">${DATA.passages.filter(x=>x.level===lv).map(x=>
   `<button class="pcard" onclick="openPassage('${x.id}')"><span class="chip ${lv.toLowerCase()}">${lv}</span> <span class="chip">${esc(x.topic)}</span>
    <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(x.title)}</div><div class="small">${esc(profile().settings.cap==="zh"?x.titleZh:x.titleEn)}</div></button>`).join("")}</div>`).join("")}
@@ -1864,6 +1964,7 @@ function noriCustomHtml(){const s=profile().settings.nori||{};const sel=(k,opts)
  <label class="tog">Expresión ${sel("expression",[["singing","🎵 Cantando"],["wink","😉 Guiño"],["cheering","🎉 Celebrando"],["calm","😌 Tranquilo"]])}</label></div>`}
 function vSettings(){const p=profile(),s=p.settings;
  $("#app").innerHTML=`<h2>⚙️ Ajustes</h2>
+ ${liteToggleHtmlEs()}
  <div class="card" data-no-i18n><h3>🌐 Idioma de la interfaz / Interface language</h3>
  <p>Elige cómo se ven los botones y menús. El español que practicas no cambia. · Choose how buttons and menus look. The Spanish you practise does not change.</p>
  <button data-uilang="es" onclick="setUiLang('es')">Español</button>
@@ -1915,7 +2016,7 @@ function exportData(){const code=btoa(unescape(encodeURIComponent(JSON.stringify
  $("#expout").innerHTML=`<textarea rows="4" readonly onclick="this.select()">${code}</textarea><p class="small">Copia este código en tu otro dispositivo.</p>`}
 function importData(){try{const raw=JSON.parse(decodeURIComponent(escape(atob($("#imp").value.trim()))));
  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw 0;
- const p={attempts:[],words:[],custom:[],settings:{cap:"en",wordTr:"en",uiLang:"es"},diag:null,grammarDone:[]};
+ const p={attempts:[],words:[],custom:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]};
  if(Array.isArray(raw.attempts))p.attempts=raw.attempts.filter(x=>x&&isFinite(+x.score)).slice(-500).map(x=>({d:+x.d||Date.now(),kind:String(x.kind||"lectura").slice(0,30),title:String(x.title||"").slice(0,120),score:Math.max(0,Math.min(100,+x.score))}));
  if(Array.isArray(raw.words))p.words=raw.words.filter(x=>typeof x==="string").map(x=>norm(x)[0]||"").filter(Boolean).slice(0,1000);
  if(Array.isArray(raw.custom))p.custom=raw.custom.filter(c=>c&&Array.isArray(c.sents)).slice(0,100).map((c,i)=>({id:"custom-imp-"+Date.now()+"-"+i,title:String(c.title||"Mi texto").slice(0,120),level:"",topic:"Propio",titleEn:String(c.title||"Mi texto").slice(0,120),titleZh:String(c.title||"Mi texto").slice(0,120),sents:c.sents.slice(0,200).map(sn=>[String((sn&&sn[0])||"").slice(0,2000),"",""])}));
@@ -1923,10 +2024,12 @@ function importData(){try{const raw=JSON.parse(decodeURIComponent(escape(atob($(
   if(["en","zh","none"].includes(st.cap))p.settings.cap=st.cap;
   if(["en","zh"].includes(st.wordTr))p.settings.wordTr=st.wordTr;
   if(["es","en","both"].includes(st.uiLang))p.settings.uiLang=st.uiLang;
+  if(["lite","standard"].includes(st.pageMode))p.settings.pageMode=st.pageMode;
+  if(st.litePick&&typeof st.litePick==="object"&&typeof st.litePick.id==="string")p.settings.litePick={date:String(st.litePick.date||"").slice(0,10),id:st.litePick.id.slice(0,80),level:String(st.litePick.level||"").slice(0,4)};
   if(st.calibration==="A"||st.calibration==="B"||st.calibration==="C")p.settings.calibration=st.calibration;
   if(isFinite(+st.speed))p.settings.speed=Math.max(0.6,Math.min(1.3,+st.speed));
   if(st.nori&&typeof st.nori==="object")p.settings.nori={color:String(st.nori.color||"sunset"),accessory:String(st.nori.accessory||"headphones"),expression:String(st.nori.expression||"singing")}}
- if(Array.isArray(raw.grammarDone))p.grammarDone=raw.grammarDone.filter(x=>Number.isInteger(x)&&x>=0&&x<100);
+ if(Array.isArray(raw.grammarDone))p.grammarDone=raw.grammarDone.filter(x=>typeof x==="string"||(Number.isInteger(x)&&x>=0&&x<100)).slice(0,100);
  if(raw.diag&&typeof raw.diag==="object"&&typeof raw.diag.level==="string")p.diag={level:raw.diag.level.slice(0,20),d:+raw.diag.d||Date.now(),pron:Math.max(0,Math.min(100,+raw.diag.pron||0)),voc:Math.max(0,Math.min(100,+raw.diag.voc||0))};
  if(!confirm("Importar reemplaza el progreso de este perfil. ¿Seguir?"))return;
  saveProfile(p);toast("Progreso importado ✓");render()}catch(e){toast("Código no válido.")}}
@@ -1983,7 +2086,7 @@ async function cloudPullEs(){
   const payload=doc.data();
   if(!payload||!payload.data||typeof payload.data!=="object")return cloudMsgEs("Copia en la nube no válida.");
   if(!confirm("Bajar reemplaza el progreso de este perfil. ¿Seguir? / Pull replaces this profile. Continue?"))return;
-  const p=Object.assign({attempts:[],words:[],custom:[],customPlans:[],settings:{cap:"en",wordTr:"en",uiLang:"es"},diag:null,grammarDone:[]},payload.data);
+  const p=Object.assign({attempts:[],words:[],custom:[],customPlans:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]},payload.data);
   if(!p.settings||typeof p.settings!=="object")p.settings={cap:"en",wordTr:"en",uiLang:"es"};
   saveProfile(p);cloudMsgEs("⬇ Progreso bajado / Pulled " + (payload.updatedAt||""));render()}
  catch(e){cloudMsgEs(cloudErrEs(e))}}
@@ -2565,16 +2668,34 @@ function discardTalkReport(){
 
 /* ---------------- UI ---------------- */
 var S=null;
+/* talk-voice-fix-v1 */
 function speakText(text){
   if(!S||!S.voice)return;
   try{
-    if(!("speechSynthesis" in window))return;
+    if(!("speechSynthesis" in window)||
+       typeof SpeechSynthesisUtterance==="undefined")return;
+    var say=function(){
+      try{
+        var u=new SpeechSynthesisUtterance(text);
+        u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
+        var vs=speechSynthesis.getVoices()||[];
+        var v=vs.find(function(x){return x.lang===(ES?"es-ES":"en-GB")})||
+              vs.find(function(x){return x.lang&&
+                x.lang.indexOf(ES?"es":"en")===0});
+        if(v)u.voice=v;
+        speechSynthesis.resume();
+        speechSynthesis.speak(u);
+      }catch(e){}};
     speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(text);
-    u.lang=ES?"es-ES":"en-GB";u.rate=0.95;
-    var v=speechSynthesis.getVoices().find(function(x){
-      return x.lang&&x.lang.indexOf(ES?"es":"en")===0});
-    if(v)u.voice=v;speechSynthesis.speak(u);
+    if((speechSynthesis.getVoices()||[]).length){
+      setTimeout(say,60); /* cancel+speak same tick is dropped by Chrome */
+    }else{
+      var done=false;
+      var onv=function(){if(done)return;done=true;
+        speechSynthesis.removeEventListener("voiceschanged",onv);say()};
+      speechSynthesis.addEventListener("voiceschanged",onv);
+      setTimeout(onv,600); /* speak anyway if voices never load */
+    }
   }catch(e){}}
 function stopVoice(){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}}
 function bubble(who,text){
@@ -2586,6 +2707,9 @@ function bubble(who,text){
     (who==="nori"?"🫧 ":"")+esc(text)+"</div></div>"}
 function renderTalk(){
   var app=document.getElementById("app");if(!app||!S)return;
+  var keepIn=document.getElementById("talk-input");
+  var keepHelp=document.getElementById("talk-help-input");
+  var keepInVal=keepIn?keepIn.value:"",keepHelpVal=keepHelp?keepHelp.value:"";
   var topic=topicById(S.brain.topic);
   var chips=TOPICS.map(function(t){
     return '<button type="button" data-talk-topic="'+t.id+'" style="padding:8px 14px;'+
@@ -2640,6 +2764,10 @@ function renderTalk(){
    '<div id="talk-help-out" style="margin-top:10px"></div></div>'+
    (S.report?reportHtml(S.report):"");
   wireTalk();
+  var ri=document.getElementById("talk-input");
+  if(ri&&keepInVal)ri.value=keepInVal;
+  var rh=document.getElementById("talk-help-input");
+  if(rh&&keepHelpVal)rh.value=keepHelpVal;
   var log=document.getElementById("talk-log");
   if(log)log.scrollTop=log.scrollHeight;
 }
@@ -2692,44 +2820,113 @@ function startListening(){
   if(!SR){S.status=L("This browser has no speech recognition — type instead, or use Chrome.",
                      "Este navegador no reconoce voz: escribe, o usa Chrome.");
     renderTalk();return}
-  S.listening=true;S.interim="";S.finalText="";S.listenStart=Date.now();
+  S.listening=true;S.interim="";S.finalText="";S.committed="";
+  S.sessionFinal="";S.finishing=false;S.failures=0;
+  S.listenStart=Date.now();
   S.status=L("🎤 Listening… pauses are fine. Tap Done only when you have finished.",
              "🎤 Escuchando… las pausas están bien. Pulsa Listo solo al terminar.");
-  var sr=new SR();S.sr=sr;
-  sr.lang=ES?"es-ES":"en-GB";sr.interimResults=true;sr.continuous=true;
-  sr.onresult=function(e){
-    var fin="",inter="";
-    for(var i=0;i<e.results.length;i++){
-      if(e.results[i].isFinal)fin+=e.results[i][0].transcript+" ";
-      else inter+=e.results[i][0].transcript}
-    S.finalText=fin;S.interim=(fin+inter).trim();
+  var gen=(S.listenGen=(S.listenGen||0)+1);
+  function showInterim(){
     var log=document.getElementById("talk-log");
     if(log){var last=log.lastElementChild;
-      if(last)last.firstElementChild.textContent=S.interim||
-        L("🎤 Listening… take your time.","🎤 Escuchando… tómate tu tiempo.");
-      log.scrollTop=log.scrollHeight}};
-  sr.onerror=function(e){
-    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
-      S.listening=false;
-      S.status=L("Microphone blocked. Allow the microphone in your browser, then try again — or type.",
-                 "Micrófono bloqueado. Permítelo en el navegador e inténtalo otra vez, o escribe.");
-      renderTalk()}};
-  sr.onend=function(){
-    /* Browsers stop recognition after silence: restart quietly so a
-       pause NEVER ends the user's turn. Only Done ends it. */
-    if(S&&S.listening){try{sr.start()}catch(e){}}};
-  try{sr.start()}catch(e){}
+      if(last&&last.firstElementChild)
+        last.firstElementChild.textContent=S.interim||
+          L("🎤 Listening… take your time.","🎤 Escuchando… tómate tu tiempo.");
+      log.scrollTop=log.scrollHeight}}
+  function launch(){
+    if(!S||!S.listening||S.finishing||gen!==S.listenGen)return;
+    var sr=new SR();S.sr=sr;
+    sr.lang=ES?"es-ES":"en-GB";sr.interimResults=true;sr.continuous=true;
+    sr.onresult=function(e){
+      S.failures=0;
+      var fin="",inter="";
+      for(var i=0;i<e.results.length;i++){
+        if(e.results[i].isFinal)fin+=e.results[i][0].transcript+" ";
+        else inter+=e.results[i][0].transcript}
+      /* finals are cumulative per spec; append defensively if a
+         late final arrives as its own result list after stop() */
+      if(fin&&S.sessionFinal&&
+         fin.trim().indexOf(S.sessionFinal.trim())!==0)
+        fin=S.sessionFinal.trim()+" "+fin.trim()+" ";
+      S.sessionFinal=fin;
+      S.finalText=(S.committed+" "+fin).trim();
+      S.interim=(S.finalText+" "+inter).trim();
+      showInterim()};
+    sr.onerror=function(e){
+      if(gen!==S.listenGen)return;
+      if(e.error==="not-allowed"||e.error==="service-not-allowed"||
+         e.error==="audio-capture"){
+        S.listening=false;S.finishing=false;
+        S.status=e.error==="audio-capture"
+          ?L("No microphone found. Check your mic, or type instead.",
+             "No se encontró micrófono. Revisa tu micrófono o escribe.")
+          :L("Microphone blocked. Allow the microphone in your browser, then try again — or type.",
+            "Micrófono bloqueado. Permítelo en el navegador e inténtalo otra vez, o escribe.");
+        renderTalk()}
+      else if(e.error==="network"){
+        S.failures++;
+        S.status=L("Connection hiccup while listening — still trying…",
+                   "Problema de conexión al escuchar: sigo intentando…");
+        var st=document.getElementById("talk-status");
+        if(st)st.textContent=S.status}
+      /* no-speech / aborted: onend restart handles it quietly */};
+    sr.onend=function(){
+      if(gen!==S.listenGen)return;
+      /* Commit this session's finals BEFORE restarting: the next
+         session's results start empty, and the old code lost
+         everything said before the first pause. */
+      if(S.sessionFinal){
+        S.committed=(S.committed+" "+S.sessionFinal).trim();
+        S.sessionFinal="";S.finalText=S.committed;
+        if(!S.interim||S.interim.length<S.committed.length)
+          S.interim=S.committed}
+      if(S.finishing){finishListening();return}
+      if(S&&S.listening){
+        if(S.failures>=5){
+          S.listening=false;
+          var kept=(S.committed||S.interim||"").trim();
+          S.status=L("Voice recognition keeps failing (connection?). "+
+                     "Your words are in the type box — tap Send, or try the mic again.",
+                     "El reconocimiento de voz sigue fallando (¿conexión?). "+
+                     "Tus palabras están en la caja de texto: pulsa Enviar o prueba el micrófono otra vez.");
+          renderTalk();
+          var inp=document.getElementById("talk-input");
+          if(inp&&kept)inp.value=kept;
+          return}
+        setTimeout(launch,250)}}; /* delayed restart, never a tight loop */
+    try{sr.start()}catch(e){
+      S.failures++;setTimeout(launch,400)}}
+  S._launch=launch;
   renderTalk();
+  launch();
 }
-function stopListening(send){
-  if(!S.listening)return;
-  S.listening=false;
+function finishListening(){
+  if(!S||!S.finishing)return;
+  S.finishing=false;S.listening=false;
+  if(S._finishTimer){clearTimeout(S._finishTimer);S._finishTimer=null}
   S.speakSecs+=(Date.now()-(S.listenStart||Date.now()))/1000;
-  if(S.sr){S.sr.onend=null;try{S.sr.stop()}catch(e){}S.sr=null}
-  var text=(S.finalText||S.interim||"").trim();S.interim="";S.finalText="";
-  if(send&&text)addTurn("user",text);
+  if(S.sr){S.sr.onend=null;S.sr.onresult=null;S.sr.onerror=null;S.sr=null}
+  var text=(S.finalText||S.committed||S.interim||"").trim();
+  S.interim="";S.finalText="";S.committed="";S.sessionFinal="";
+  if(S._sendOnFinish&&text)addTurn("user",text);
   else{S.status=L("I didn't catch that — try again, or type it.",
                   "No lo escuché: inténtalo otra vez o escríbelo.");renderTalk()}
+}
+function stopListening(send){
+  if(!S.listening||S.finishing)return;
+  if(!send){ /* discarding: stop now, no need to wait for finals */
+    S.listening=false;S.listenGen=(S.listenGen||0)+1;
+    S.speakSecs+=(Date.now()-(S.listenStart||Date.now()))/1000;
+    if(S.sr){S.sr.onend=null;S.sr.onresult=null;S.sr.onerror=null;
+      try{S.sr.abort()}catch(e){}S.sr=null}
+    S.interim="";S.finalText="";S.committed="";S.sessionFinal="";
+    return}
+  S._sendOnFinish=true;
+  S.finishing=true;
+  /* Chrome delivers final results AFTER stop(): wait for them
+     (onend, or 600ms) instead of reading empty text immediately. */
+  if(S.sr){try{S.sr.stop()}catch(e){}}
+  S._finishTimer=setTimeout(finishListening,600);
 }
 function endTalk(){
   if(S.listening)stopListening(false);
@@ -2812,6 +3009,8 @@ function openTalk(){
     var open=opener(S.brain);S.turns.push({who:"nori",text:open});
     S.status=L("Your turn — say anything!","Tu turno: ¡di lo que quieras!")}
   renderTalk();
+  if(!S._opened){S._opened=true;
+    if(S.turns.length===1)speakText(S.turns[0].text)}
   document.querySelectorAll("#tabs button").forEach(function(b){
     b.classList.toggle("on",b.id==="talk-tab")});
   window.scrollTo(0,0);
