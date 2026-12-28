@@ -8070,4 +8070,110 @@ if(typeof document!=="undefined"&&document.body){
 </script>
 <!-- /sonoro-es-audit4 -->
 
+
+<!-- sonoro-anim-push-v1 -->
+<style>
+/* tutorial animation */
+@keyframes sn-nori-bounce{0%,100%{transform:translateY(0) rotate(-2deg)}30%{transform:translateY(-10px) rotate(2deg)}55%{transform:translateY(0) scale(1.04,.94)}75%{transform:translateY(-5px)}}
+@keyframes sn-nori-wave{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) translateY(-4px)}60%{transform:rotate(7deg) translateY(-4px)}}
+@keyframes sn-ring-pulse{0%,100%{box-shadow:0 0 0 9999px rgba(23,19,33,.62),0 0 0 6px rgba(255,209,102,.45),0 0 22px 4px rgba(255,209,102,.55)}50%{box-shadow:0 0 0 9999px rgba(23,19,33,.62),0 0 0 12px rgba(255,209,102,.18),0 0 34px 10px rgba(255,209,102,.8)}}
+@keyframes sn-bubble-spring{0%{opacity:0;transform:translateY(18px) scale(.92)}55%{opacity:1;transform:translateY(-4px) scale(1.02)}75%{transform:translateY(2px) scale(.995)}100%{opacity:1;transform:none}}
+@keyframes sn-step-slide{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
+@keyframes sn-pointer-tap{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(7px) scale(.88)}65%{transform:translateY(-2px) scale(1.05)}}
+@keyframes sn-confetti-fall{0%{transform:translateY(-10vh) rotate(0);opacity:1}100%{transform:translateY(105vh) rotate(720deg);opacity:.9}}
+#sn-ring{animation:sn-ring-pulse 1.5s ease-in-out infinite}
+#sn-ring:after{animation:sn-pointer-tap 1.1s ease-in-out infinite!important;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+#sn-coach{animation:sn-bubble-spring .5s cubic-bezier(.2,1.4,.3,1)}
+#sn-coach .sn-bubble{animation:sn-step-slide .38s ease both}
+#sn-coach .sn-nori{animation:sn-nori-bounce 1.6s ease-in-out infinite;transform-origin:50% 90%}
+#sn-coach.sn-celebrate .sn-nori{animation:sn-nori-wave .7s ease-in-out 3}
+#sn-coach .sn-prog i{transition:width .55s cubic-bezier(.2,1.2,.3,1)}
+.sn-confetti{position:fixed;top:-4vh;z-index:10001;pointer-events:none;border-radius:3px;animation:sn-confetti-fall linear forwards}
+.sn-push-card{border:3px solid #171321;border-radius:20px;padding:14px 16px;margin:14px 0;background:#fff8e1;color:#171321;box-shadow:4px 4px 0 #171321}
+.sn-push-card button{min-height:48px;margin:6px 6px 0 0}
+@media(prefers-reduced-motion:reduce){#sn-ring,#sn-ring:after,#sn-coach,#sn-coach .sn-bubble,#sn-coach .sn-nori{animation:none!important;transition:none!important}.sn-confetti{display:none}}
+</style>
+<script>
+(function(){
+"use strict";
+var ES=true, PUB="BMOELU9dR84FIKEuaF_WD04qV9yB_3Hbg9Ne1eSQD354KOnXrN7TAONlVuywdy2thFZWnjT4ps7abXuPiJX_9XY", WORKER="https://sonoro-ai.sichengformuse.workers.dev";
+var reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function confetti(){
+ if(reduced)return;
+ var cols=["#ffd166","#06d6a0","#ff4d6d","#5b2ee5","#4cc9f0"];
+ for(var i=0;i<70;i++){var d=document.createElement("div");d.className="sn-confetti";
+  d.style.left=(Math.random()*100)+"vw";d.style.width=(6+Math.random()*7)+"px";d.style.height=(9+Math.random()*10)+"px";
+  d.style.background=cols[i%cols.length];d.style.animationDuration=(1.8+Math.random()*1.6)+"s";d.style.animationDelay=(Math.random()*.5)+"s";
+  document.body.appendChild(d);(function(el){setTimeout(function(){el.remove()},4200)})(d)}
+}
+document.addEventListener("click",function(e){
+ var b=e.target.closest&&e.target.closest("#sn-next");if(!b)return;
+ var prog=document.querySelector("#sn-coach .sn-prog i");
+ if(prog&&parseFloat(prog.style.width)>=100){var c=document.getElementById("sn-coach");if(c)c.classList.add("sn-celebrate");setTimeout(confetti,250)}
+},true);
+/* ---- Web Push ---- */
+function b64ToU8(s){var p="=".repeat((4-s.length%4)%4),b=(s+p).replace(/-/g,"+").replace(/_/g,"/"),raw=atob(b),u=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)u[i]=raw.charCodeAt(i);return u}
+function reminderTime(){try{var c=JSON.parse(localStorage.getItem(ES?"sonoro-reminder-es":"sonoro-reminder-en")||"{}");return c.time||"19:00"}catch(e){return "19:00"}}
+function statusEl(){return document.getElementById("sn-push-status")}
+function setStatus(t){var el=statusEl();if(el)el.textContent=t}
+async function post(path,data){
+ var r=await fetch(WORKER+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+ var j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+ return j;
+}
+async function subscribe(){
+ try{
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)){setStatus(ES?"Este navegador no admite avisos. En iPhone instala Sonoro en la pantalla de inicio.":"This browser can't do push. On iPhone, add Sonoro to Home Screen first. 此浏览器不支持，iPhone 请先添加到主屏幕。");return}
+  var perm=await Notification.requestPermission();
+  if(perm!=="granted"){setStatus(ES?"Permiso denegado. Actívalo en ajustes del navegador.":"Permission denied — allow notifications in browser settings. 未允许通知。");return}
+  var reg=await navigator.serviceWorker.ready;
+  var sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(PUB)});
+  var payload={subscription:sub.toJSON(),lang:ES?"es":"en",reminderTime:reminderTime(),timezone:"Asia/Singapore"};
+  try{localStorage.setItem(ES?"sonoro-push-sub-es":"sonoro-push-sub-en",JSON.stringify(payload))}catch(e){}
+  await post("/push/subscribe",payload);
+  setStatus(ES?"✅ Avisos activados. Te recordaremos cada día.":"✅ Phone notifications on. We'll remind you daily. 已开启手机通知。");
+ }catch(e){setStatus((ES?"No se pudo activar: ":"Couldn't turn on: ")+e.message)}
+}
+async function unsubscribe(){
+ try{
+  var reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(sub){await post("/push/unsubscribe",{endpoint:sub.endpoint}).catch(function(){});await sub.unsubscribe()}
+  try{localStorage.removeItem(ES?"sonoro-push-sub-es":"sonoro-push-sub-en")}catch(e){}
+  setStatus(ES?"Avisos desactivados.":"Phone notifications off. 已关闭。");
+ }catch(e){setStatus(e.message)}
+}
+async function test(){
+ try{var reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(!sub){setStatus(ES?"Activa los avisos primero.":"Turn on notifications first. 请先开启。");return}
+  await post("/push/test",{endpoint:sub.endpoint,lang:ES?"es":"en"});
+  setStatus(ES?"Prueba enviada 📱":"Test sent 📱 测试已发送");
+ }catch(e){setStatus((ES?"Prueba falló: ":"Test failed: ")+e.message)}
+}
+window.SonoroPush={subscribe:subscribe,unsubscribe:unsubscribe,test:test};
+function card(){
+ var d=document.createElement("div");d.className="sn-push-card";d.id="sn-push-card";d.setAttribute("data-no-i18n","");
+ d.innerHTML="<h3 style='margin:0 0 6px'>📱 Avisos en el teléfono</h3><p style='margin:0'>Recordatorio diario gratis en tu teléfono. En iPhone: añade Sonoro a la pantalla de inicio primero (Compartir → Añadir a pantalla de inicio), luego activa aquí. En Android Chrome funciona directo.</p>"+
+ "<button id='sn-push-on'>Activar avisos</button><button id='sn-push-off' class='alt'>Desactivar</button><button id='sn-push-test' class='alt'>Enviar prueba</button>"+
+ "<p id='sn-push-status' role='status' style='font-weight:700'></p>";
+ d.querySelector("#sn-push-on").onclick=subscribe;
+ d.querySelector("#sn-push-off").onclick=unsubscribe;
+ d.querySelector("#sn-push-test").onclick=test;
+ return d;
+}
+function inject(){
+ if(document.getElementById("sn-push-card"))return;
+ /* settings/profile: anchor after tutorial replay button if present, else bell panel */
+ var btns=[].slice.call(document.querySelectorAll("button"));
+ var anchor=btns.filter(function(b){return /tutorial|新手教程/i.test(b.textContent||"")})[0];
+ var panel=document.getElementById("sn-panel");
+ if(anchor&&anchor.parentElement){anchor.parentElement.insertBefore(card(),anchor.nextSibling);return}
+ if(panel&&panel.offsetParent!==null){panel.appendChild(card())}
+}
+new MutationObserver(function(){inject()}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",inject);inject();
+})();
+</script>
+
 </body></html>
