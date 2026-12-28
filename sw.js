@@ -5,8 +5,8 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v29";
-var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png"];
+var VERSION = "sonoro-es-v31";
+var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
@@ -37,19 +37,20 @@ self.addEventListener("fetch", function (e) {
 
   var isPage = req.mode === "navigate"
     || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
-  if (isPage) {
+  var isCode = /\/(firebase-config\.js|manifest\.webmanifest)$/.test(url.pathname);
+  if (isPage || isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
         if (res && res.status === 200) {
           var copy = res.clone();
           e.waitUntil(caches.open(VERSION).then(function (c) {
-            return c.put("./index.html", copy);
+            return c.put(isPage ? "./index.html" : req, copy);
           }));
         }
         return res;
       }).catch(function () {
         return caches.open(VERSION).then(function (c) {
-          return c.match("./index.html", { ignoreSearch: true });
+          return isPage ? c.match("./index.html", { ignoreSearch: true }) : c.match(req);
         });
       })
     );
