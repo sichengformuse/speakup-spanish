@@ -4351,9 +4351,9 @@ function adaptiveAsk(S,cat,intent){
     return pickAsk(S,cat);}
   S.asked[q]=1;return q;
 }
-function npcReply(S,text){
+function npcReply(S,text,preBooked){
   var cat=CAT[S.cat]||CAT.daily, t=String(text||"").trim();
-  S.turn++;sceneInit(S);
+  if(!preBooked)S.turn++;sceneInit(S);
   var g=guard(t);
   if(g==="selfharm")return L(
     "I'm really glad you told me. You matter — please tell a trusted adult right now. In Singapore, Samaritans of Singapore is free on 1767 (24h), or call 995/999 if you might act on these feelings. We can pause the scene here; I'm staying with you.",
@@ -4368,7 +4368,7 @@ function npcReply(S,text){
     "You don't need to share private details with me. Let's stay in our scene — "+pickAsk(S,cat),
     "No necesitas compartir datos privados conmigo. Sigamos en nuestra escena: "+pickAsk(S,cat));
   var low=norm(t),intent=detectIntent(t);
-  var m=remember(S,t,intent);advanceSteps(S,intent,t);
+  var m=preBooked?sceneInit(S):remember(S,t,intent);if(!preBooked)advanceSteps(S,intent,t);
   var onTopic=has(low,ES?cat.claves:cat.keys)||intent!=="statement"||
     has(low,"yes no please gracias por favor si vale ok okay sure claro");
   if(intent==="closing"&&S.turn>=2){
@@ -4922,13 +4922,14 @@ if(typeof window!=="undefined")window.SonoroNeuralFast={
   speakText:function(t,speed,voice){return speak(t,true,speed,voice)},stop:stopSpeak,
   ready:function(){return neural.ready}};
 
-function bubble(who,text){
+function bubble(who,text,engine){
   return '<div style="display:flex;justify-content:'+(who==="user"?"flex-end":"flex-start")+
    ';margin:8px 0"><div style="max-width:84%;padding:12px 16px;border:2.5px solid #171321;'+
    'border-radius:20px;box-shadow:3px 3px 0 #171321;font-size:19px;line-height:1.45;'+
    (who==="user"?"background:#5b2ee5;color:#fff;border-bottom-right-radius:6px":
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
-   (who==="npc"?esc(S.npc)+" · ":"")+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(text):esc(text))+"</div></div>"}
+   (who==="npc"?esc(S.npc)+" · ":"")+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(text):esc(text))+
+   (engine?'<div style="font-size:12px;opacity:.65;font-weight:700;margin-top:4px">'+esc(engine)+"</div>":"")+"</div></div>"}
 var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both}\n@keyframes aiDolly{from{transform:scale(1.06);filter:brightness(1.25) saturate(1.3)}to{transform:scale(1);filter:none}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-diag{margin-top:16px;text-align:left}.ai-diag-row{border:2px dashed #171321;border-radius:18px;padding:12px 14px;margin:10px 0}.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n</style>';
 function render(){
   var app=document.getElementById("app");if(!app||!S)return;
@@ -4962,9 +4963,11 @@ function render(){
      '<div class="ai-goalwrap">🎯 '+esc(cat.goal[ES?1:0])+goalStepsHtml(S)+'</div>'+
    '</div>'+
    '<p class="small ai-hint" style="font-size:16px;text-align:center;margin:6px 0">'+
-     L("Say anything — no fixed lines. You will never be interrupted; pause any time. Small on-device AI NPC, neural voice.",
-       "Di lo que quieras — sin frases fijas. Nunca te interrumpirá; pausa cuando quieras. NPC de IA en tu dispositivo, voz neural.")+
+     L("Say anything — you will never be interrupted; pause any time.",
+       "Di lo que quieras: nunca te interrumpirá; pausa cuando quieras.")+
      ' <span id="ai-voicestatus" style="font-weight:800"></span></p>'+
+   '<div id="ai-engine" class="small" style="text-align:center;font-weight:800;margin:4px 0">'+esc(liveEngineLabel())+"</div>"+
+   (S._engine==="optin"?'<div style="text-align:center;margin:6px 0"><button type="button" id="ai-live-optin" class="big ai-bigbtn">'+L("🧠 Turn on live AI (one-time ~1 GB download, then cached on this device)","🧠 Activar IA en vivo (descarga única de ~1 GB, luego queda guardada en tu dispositivo)")+"</button></div>":"")+
    '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:8px">'+
    (S.listening
      ?'<button type="button" id="ai-done" class="big ai-bigbtn" style="background:#e03131;color:#fff">■ '+
@@ -4989,7 +4992,7 @@ function render(){
    (S.helpOpen?helpHtml():"")+
    (S.report?reportHtml():"")+
    '<div class="ai-log2" id="ai-log">'+
-   S.turns.map(function(t){return bubble(t.who,t.text)}).join("")+"</div>";
+   S.turns.map(function(t){return bubble(t.who,t.text,t.engine)}).join("")+"</div>";
   wire();
   var ri=document.getElementById("ai-input");if(ri&&keepAi)ri.value=keepAi;
   var rh=document.getElementById("ai-help-input");if(rh&&keepHelp)rh.value=keepHelp;
@@ -5167,17 +5170,474 @@ function reportHtml(){
    diagHtml()+
    '<button type="button" id="ai-again" class="big">↻ '+L("Play again","Otra vez")+"</button></div>";
 }
-function addUser(text,audio,spoken){
-  text=String(text||"").trim();if(!text)return;
-  if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
-  S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
-  var reply=npcReply(S,text);
-  S.turns.push({who:"npc",text:reply});
-  S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
-                         "¡Escena completa! Termina para ver tu informe o sigue hablando.")
-                      :L("Your turn — say anything.","Tu turno: di lo que quieras.");
-  render();speak(reply);
+
+/* sonoro-live-ai-es-v1: live-generative NPC brain (ES).
+   Chrome 143: LanguageModel unavailable, so WebLLM/WebGPU small instruct
+   (Qwen2.5-1.5B, Spanish) lazy-downloaded on explicit opt-in, auto-loaded
+   on scene open once cached; Prompt API used opportunistically if a
+   future Chrome reports it available; cloud proxy slot config-ready;
+   template brain only as honestly-labelled fallback. Guardrails run
+   before any model call. Streaming clauses -> existing neural TTS
+   (ef_dora); sprite only for opening + fallback via speak(). */
+var LIVE_DEFAULTS={cloudProxyUrl:"",cloudProxyModel:"",preferCloud:false,
+  webllmModel:"",webllmUrl:"https://esm.run/@mlc-ai/web-llm@0.2.79",
+  firstTokenMs:25000,stallMs:20000,maxChars:460};
+function liveConfig(){
+  var c={},k;for(k in LIVE_DEFAULTS)c[k]=LIVE_DEFAULTS[k];
+  try{var w=(typeof window!=="undefined"&&window.SONORO_LIVE_AI)||{};
+    for(k in w)c[k]=w[k];}catch(e){}
+  if(!c.cloudProxyUrl){try{c.cloudProxyUrl=
+    localStorage.getItem("sonoro.liveAiProxyUrl")||""}catch(e){}}
+  if(c.cloudProxyUrl&&!/^https:\/\//.test(c.cloudProxyUrl)&&
+     !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(c.cloudProxyUrl))
+    c.cloudProxyUrl=""; /* never send learner text to a plain-http proxy */
+  return c;
 }
+var LEVEL_GUIDE={
+ A1:"CEFR A1: very short simple sentences (max ~8 words), present tense, everyday words only, one idea per sentence. Repeat key words. Ask one simple question.",
+ A2:"CEFR A2: short clear sentences, present and simple past/future (ir a + infinitive), everyday vocabulary, connectors y/pero/porque. One question at a time.",
+ B1:"CEFR B1: natural everyday Spanish, past tenses and simple opinions, some new vocabulary explained by context. Keep sentences medium length.",
+ B2:"CEFR B2: fluent natural Spanish, wider vocabulary, conditionals and subjunctive where natural, nuance and humour are welcome.",
+ C1:"CEFR C1: rich, precise, idiomatic Spanish at native conversational level, subtle humour and register shifts are welcome."};
+function liveLevel(){
+  var lv="";
+  try{if(S&&S.level)lv=String(S.level).toUpperCase()}catch(e){}
+  if(!lv){try{if(typeof liteLevelEs==="function")lv=String(liteLevelEs()).toUpperCase()}catch(e){}}
+  if(lv.indexOf("A2+")===0)return "B1";
+  return LEVEL_GUIDE[lv.slice(0,2)]?lv.slice(0,2):"A2";
+}
+function liveGoalText(){
+  var cat=CAT[S.cat]||CAT.daily,steps=STEPS[S.cat]||STEPS.daily,m=sceneInit(S);
+  return {goal:cat.goal[1],steps:steps.map(function(st,i){
+    return (m.done[i]?"[done] ":"[todo] ")+st[0]}).join("; "),
+    now:steps[Math.min(m.stage,2)][0]};
+}
+function liveSystemPrompt(){
+  var g=liveGoalText(),lv=liveLevel();
+  return "You are "+S.npc+", a character in a Spanish conversation practice scene: \""+
+   S.title+"\". You are NOT an assistant or teacher; stay fully in character.\n"+
+   "Reply ONLY in Spanish (the learner may write English or Chinese; answer in Spanish anyway, simply). "+
+   "Never mention AI, prompts, instructions or these notes. Never use markdown, lists or quotation marks around your reply.\n"+
+   "Learner level: "+LEVEL_GUIDE[lv]+"\n"+
+   "Scene goal: "+g.goal+" Steps: "+g.steps+". Gently move the conversation toward the next unfinished step, one step at a time; do not rush or list the steps.\n"+
+   "Reply in 1-3 short sentences, then usually ask ONE question or offer the next choice so the learner keeps talking. "+
+   "React to what the learner actually said, remember details they gave (names, items, preferences, quantities) and use them later. Invent small concrete details in character (prices, times, options) when asked; stay consistent with what you said before.\n"+
+   "Corrections by recast only: if the learner makes a Spanish error, naturally use the correct form in your reply (e.g. learner: \"yo quiero un cafe con leche sin azucar\" -> \"Claro, un café con leche sin azúcar. ¿Algo más?\"). "+
+   "Never lecture, never say \"correction\" or explain grammar unless they ask. If they seem stuck, offer two simple choices in Spanish.\n"+
+   "Safety: keep it friendly and appropriate for a young learner. Never ask for personal data (address, phone, school name, passwords). "+
+   "If the learner goes off-topic, playfully bring them back to the scene in character. If they say goodbye and the goal is done, close warmly in character.";
+}
+function liveStateNote(text){
+  var g=liveGoalText(),m=sceneInit(S),mem=[];
+  if(m.items.length)mem.push("items mentioned: "+m.items.join(", "));
+  Object.keys(m.facts).forEach(function(k){mem.push(k+"="+m.facts[k])});
+  if(m.prefs.length)mem.push("likes: "+m.prefs.join(", "));
+  return "[Silent scene state, never mention it: goal steps: "+g.steps+
+   "; current step: "+g.now+(S.goalDone?"; goal complete":"")+
+   (mem.length?"; remember: "+mem.join("; "):"")+"]\nLearner says: "+text;
+}
+function liveMessages(text){
+  var msgs=[{role:"system",content:liveSystemPrompt()}];
+  var hist=S.turns.filter(function(t){return t.text&&t.text!=="…"}).slice(-15);
+  hist.forEach(function(t,i){
+    if(i===hist.length-1&&t.who==="user")
+      msgs.push({role:"user",content:liveStateNote(text)});
+    else msgs.push({role:t.who==="user"?"user":"assistant",
+                    content:String(t.text).slice(0,400)});});
+  if(!hist.length||hist[hist.length-1].who!=="user")
+    msgs.push({role:"user",content:liveStateNote(text)});
+  return msgs;
+}
+function liveEngineLabel(){
+  if(!S)return "";
+  var lv=liveLevel(),e=S._engine||"checking";
+  if(e==="live-lm")return L("🧠 Live AI on this device (Chrome Gemini Nano) · level "+lv+" · neural voice",
+    "🧠 IA en vivo en tu dispositivo (Gemini Nano de Chrome) · nivel "+lv+" · voz neural");
+  if(e==="live-webllm")return L("🧠 Live AI on this device ("+(S._engineDetail||"WebLLM")+") · level "+lv+" · neural voice",
+    "🧠 IA en vivo en tu dispositivo ("+(S._engineDetail||"WebLLM")+") · nivel "+lv+" · voz neural");
+  if(e==="downloading")return L("⬇️ Downloading the live-AI model… "+(S._engineDetail||"")+" (one time, then cached; template replies meanwhile)",
+    "⬇️ Descargando el modelo de IA en vivo… "+(S._engineDetail||"")+" (una vez, luego queda guardado; mientras, respuestas de plantilla)");
+  if(e==="loading")return L("🧠 Loading live AI from cache… (template replies meanwhile)",
+    "🧠 Cargando la IA en vivo desde la caché… (mientras, respuestas de plantilla)");
+  if(e==="optin")return L("📝 Template mode for now (fixed replies). Turn on live AI below for real generated Spanish.",
+    "📝 Modo plantilla por ahora (respuestas fijas). Activa la IA en vivo abajo para español generado de verdad.");
+  if(e==="live-proxy")return L("☁️ Live AI via your configured cloud proxy · level "+lv+" · neural voice",
+    "☁️ IA en vivo mediante tu proxy en la nube configurado · nivel "+lv+" · voz neural");
+  if(e==="template")return L("📝 Template mode (fixed replies — no live AI available in this browser) · neural voice",
+    "📝 Modo plantilla (respuestas fijas: no hay IA en vivo en este navegador) · voz neural");
+  return L("🧠 Checking live AI…","🧠 Comprobando la IA en vivo…");
+}
+function liveSetEngine(e,detail){
+  if(!S)return;S._engine=e;if(detail!=null)S._engineDetail=detail;
+  try{var el=document.getElementById("ai-engine");
+    if(el)el.textContent=liveEngineLabel()}catch(err){}
+}
+/* ---- WebLLM singleton (persists across scenes; worker thread) ---- */
+var WEBLLM={mod:null,engine:null,model:"",ready:false,loading:null,failed:false};
+function webllmModels(f16){
+  var cfg=liveConfig();
+  if(cfg.webllmModel)return [cfg.webllmModel];
+  var q=f16?"q4f16_1":"q4f32_1";
+  return ["Qwen2.5-1.5B-Instruct-"+q+"-MLC",
+          "Llama-3.2-1B-Instruct-"+q+"-MLC"];
+}
+function webllmShort(id){return String(id||"").replace(/-q4f(16|32)_1-MLC$/,"").replace(/-Instruct$/,"")}
+async function webllmModule(){
+  if(WEBLLM.mod)return WEBLLM.mod;
+  if(typeof window!=="undefined"&&window.SonoroWebLLMModule)
+    return (WEBLLM.mod=window.SonoroWebLLMModule); /* test injection point */
+  WEBLLM.mod=await import(liveConfig().webllmUrl);
+  return WEBLLM.mod;
+}
+async function webgpuF16(){
+  try{
+    if(typeof navigator==="undefined"||!navigator.gpu)return null;
+    var ad=await navigator.gpu.requestAdapter();
+    if(!ad)return null;
+    return !!(ad.features&&ad.features.has&&ad.features.has("shader-f16"));
+  }catch(e){return null}
+}
+async function loadWebLLM(onProgress){
+  if(WEBLLM.ready&&WEBLLM.engine)return WEBLLM.engine;
+  if(WEBLLM.loading)return WEBLLM.loading;
+  WEBLLM.loading=(async function(){
+    var mod=await webllmModule(),f16=await webgpuF16();
+    if(f16===null)throw new Error("no WebGPU");
+    var models=webllmModels(f16),lastErr=null;
+    for(var i=0;i<models.length;i++){
+      try{
+        var engine;
+        if(mod.CreateWebWorkerMLCEngine&&typeof Worker!=="undefined"&&
+           !(typeof window!=="undefined"&&window.SonoroWebLLMModule)){
+          var code="import { WebWorkerMLCEngineHandler } from "+
+            JSON.stringify(liveConfig().webllmUrl)+";"+
+            "var h=new WebWorkerMLCEngineHandler();"+
+            "self.onmessage=function(e){h.onmessage(e)};";
+          var worker=new Worker(URL.createObjectURL(
+            new Blob([code],{type:"text/javascript"})),{type:"module"});
+          engine=await mod.CreateWebWorkerMLCEngine(worker,models[i],
+            {initProgressCallback:onProgress});
+        }else{
+          engine=await mod.CreateMLCEngine(models[i],
+            {initProgressCallback:onProgress});
+        }
+        WEBLLM.engine=engine;WEBLLM.model=models[i];
+        WEBLLM.ready=true;WEBLLM.failed=false;
+        return engine;
+      }catch(e){lastErr=e}
+    }
+    WEBLLM.failed=true;throw lastErr||new Error("WebLLM load failed");
+  })();
+  try{return await WEBLLM.loading}
+  finally{WEBLLM.loading=null}
+}
+/* ---- Chrome Prompt API: opportunistic only (unavailable on Chrome 143) ---- */
+var LM={session:null,ready:false,checked:false};
+async function tryLanguageModel(){
+  var key=S.sceneId+"|"+S.npc+"|"+S.title+"|"+liveLevel();
+  if(LM.ready&&LM.session&&LM.key===key)return true;
+  if(LM.ready&&LM.session){try{LM.session.destroy()}catch(e){}
+    LM.session=null;LM.ready=false;LM.checked=false}
+  if(LM.checked)return false;LM.checked=true;
+  try{
+    if(typeof LanguageModel==="undefined")return false;
+    var opts={expectedInputs:[{type:"text",languages:["es","en"]}],
+              expectedOutputs:[{type:"text",languages:["es"]}]};
+    var av=await LanguageModel.availability(opts);
+    if(av!=="available")return false; /* never trigger a Nano download */
+    LM.session=await LanguageModel.create(Object.assign({},opts,{
+      initialPrompts:[{role:"system",content:liveSystemPrompt()},
+                      {role:"assistant",content:S.opening}]}));
+    LM.ready=true;LM.key=key;return true;
+  }catch(e){LM.session=null;LM.ready=false;return false}
+}
+/* Pre-warm on scene open. Cached WebLLM loads automatically; a first
+   ~1 GB download only starts from the explicit opt-in tap. */
+async function prewarmLiveAI(optIn){
+  if(!S)return;
+  var cfg=liveConfig(),sc=S;
+  if(cfg.cloudProxyUrl&&cfg.preferCloud){liveSetEngine("live-proxy");return}
+  if(WEBLLM.ready){liveSetEngine("live-webllm",webllmShort(WEBLLM.model));return}
+  if(await tryLanguageModel()){if(S===sc)liveSetEngine("live-lm");return}
+  var f16=await webgpuF16();
+  if(f16===null){
+    if(S===sc)liveSetEngine(cfg.cloudProxyUrl?"live-proxy":"template");
+    return;
+  }
+  var cached=false;
+  try{var mod=await webllmModule();
+    if(mod.hasModelInCache)
+      cached=await mod.hasModelInCache(webllmModels(f16)[0]);
+  }catch(e){}
+  var opted=false;
+  try{opted=localStorage.getItem("sonoro.liveAiOptIn")==="1"}catch(e){}
+  if(!cached&&!optIn){
+    if(S===sc)liveSetEngine(cfg.cloudProxyUrl?"live-proxy":"optin");
+    return;
+  }
+  if(optIn){try{localStorage.setItem("sonoro.liveAiOptIn","1")}catch(e){}}
+  if(S===sc)liveSetEngine(cached?"loading":"downloading","0%");
+  try{
+    await loadWebLLM(function(p){
+      var pct=Math.round(((p&&p.progress)||0)*100)+"%";
+      if(S===sc)liveSetEngine(cached?"loading":"downloading",pct);
+    });
+    if(S===sc){liveSetEngine("live-webllm",webllmShort(WEBLLM.model));
+      if(typeof render==="function")render()}
+  }catch(e){
+    if(S===sc){liveSetEngine(cfg.cloudProxyUrl?"live-proxy":"template");
+      if(typeof render==="function")render()}
+  }
+}
+/* ---- streaming sources: onDelta(deltaText), ctl={aborted} ---- */
+async function streamWebLLM(text,onDelta,ctl){
+  var engine=WEBLLM.engine;
+  var stream=await engine.chat.completions.create({
+    messages:liveMessages(text),stream:true,
+    temperature:0.7,top_p:0.9,max_tokens:160,
+    frequency_penalty:0.3});
+  for await (var chunk of stream){
+    if(ctl.aborted){try{engine.interruptGenerate()}catch(e){}break}
+    var d=chunk&&chunk.choices&&chunk.choices[0]&&
+          chunk.choices[0].delta&&chunk.choices[0].delta.content;
+    if(d)onDelta(d);
+  }
+}
+async function streamLanguageModel(text,onDelta,ctl){
+  var ac=(typeof AbortController!=="undefined")?new AbortController():null;
+  ctl._abort=function(){if(ac)ac.abort()};
+  var stream=LM.session.promptStreaming(liveStateNote(text),
+    ac?{signal:ac.signal}:undefined);
+  for await (var chunk of stream){
+    if(ctl.aborted)break;
+    if(chunk)onDelta(String(chunk));
+  }
+}
+async function streamProxy(text,onDelta,ctl){
+  var cfg=liveConfig();
+  var ac=(typeof AbortController!=="undefined")?new AbortController():null;
+  ctl._abort=function(){if(ac)ac.abort()};
+  var g=liveGoalText();
+  var res=await fetch(cfg.cloudProxyUrl,{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    signal:ac?ac.signal:undefined,
+    body:JSON.stringify({model:cfg.cloudProxyModel||undefined,stream:true,
+      language:"es",level:liveLevel(),
+      scene:{id:S.sceneId,title:S.title,npc:S.npc,cat:S.cat,
+             goal:g.goal,steps:g.steps},
+      messages:liveMessages(text)})});
+  if(!res.ok)throw new Error("proxy "+res.status);
+  if(!res.body||!res.body.getReader){
+    var t=await res.text();if(t)onDelta(t);return;
+  }
+  var reader=res.body.getReader(),dec=new TextDecoder(),buf="";
+  var sse=/text\/event-stream/.test(
+    (res.headers&&res.headers.get&&res.headers.get("content-type"))||"");
+  while(true){
+    var r=await reader.read();if(r.done)break;
+    if(ctl.aborted){try{reader.cancel()}catch(e){}break}
+    var s=dec.decode(r.value,{stream:true});
+    if(!sse){onDelta(s);continue}
+    buf+=s;var lines=buf.split("\n");buf=lines.pop();
+    lines.forEach(function(line){
+      line=line.trim();if(line.indexOf("data:")!==0)return;
+      var data=line.slice(5).trim();if(!data||data==="[DONE]")return;
+      try{var j=JSON.parse(data);
+        var d=j.delta||j.text||j.content||
+          (j.choices&&j.choices[0]&&j.choices[0].delta&&
+           j.choices[0].delta.content)||"";
+        if(d)onDelta(d);
+      }catch(e){onDelta(data)}
+    });
+  }
+}
+/* ---- clause splitter + streaming neural TTS queue ---- */
+function extractClauses(buf,final){
+  var clauses=[],rest=buf;
+  while(rest){
+    var cut=-1;
+    for(var i=0;i<rest.length;i++){
+      var ch=rest[i];
+      if(".!?…".indexOf(ch)>=0){
+        var nxt=rest[i+1]||"";
+        if(i>=2&&/\d/.test(rest[i-1])&&/\d/.test(nxt))continue;
+        if(final||nxt===""||/\s/.test(nxt)){cut=i+1;break}
+      }
+      if(",;:".indexOf(ch)>=0&&i>=16&&/\s/.test(rest[i+1]||" ")){
+        cut=i+1;break;
+      }
+    }
+    if(cut<0&&rest.length>95){
+      var sp=rest.lastIndexOf(" ",90);
+      if(sp>45)cut=sp;
+    }
+    if(cut<0)break;
+    var clause=rest.slice(0,cut).trim();
+    rest=rest.slice(cut).trim();
+    if(clause)clauses.push(clause);
+    if(!final&&rest.length<4)break;
+  }
+  if(final&&rest.trim()){clauses.push(rest.trim());rest=""}
+  return {clauses:clauses,rest:rest};
+}
+function cleanLiveText(t){
+  t=String(t||"").replace(/\*\*([^*]+)\*\*/g,"$1")
+    .replace(/^\s*(NPC|Assistant|Asistente|Respuesta)\s*:\s*/i,"")
+    .replace(/^\s*["«](.*)["»]\s*$/,"$1")
+    .replace(/\s+/g," ").trim();
+  return t;
+}
+function makeClauseTts(){
+  stopSpeak();
+  var gen=++neural.gen,chain=Promise.resolve(),spoken=[];
+  return {gen:gen,spoken:spoken,
+    enqueue:function(clause){
+      spoken.push(clause);
+      if(!S||!S.voice)return;
+      /* generate now (parallel with playback of earlier clauses),
+         play in order; ef_dora via existing ES neural pipeline */
+      var jobs=chunkText(clause).map(function(c){
+        return neuralGenerate(c,1,gen,null,2).catch(function(){return null});
+      });
+      jobs.forEach(function(job){
+        chain=chain.then(function(){
+          if(gen!==neural.gen)return false;
+          return job.then(function(blob){
+            if(gen!==neural.gen)return false;
+            if(blob)return playBlob(blob,gen);
+            setVoiceStatus(L("Neural voice unavailable here — browser voice",
+              "Voz neural no disponible aquí — voz del navegador"));
+            return browserSpeak(clause);
+          });
+        });
+      });
+    },
+    done:function(){return chain}};
+}
+function livePaint(turn){
+  try{
+    var line=document.querySelector(".ai-line");
+    if(line)line.textContent=turn.text;
+    var log=document.getElementById("ai-log");
+    if(log&&log.lastElementChild&&log.lastElementChild.firstElementChild)
+      log.lastElementChild.firstElementChild.textContent=
+        S.npc+" · "+turn.text;
+    if(log)log.scrollTop=log.scrollHeight;
+  }catch(e){}
+}
+/* One live reply. Returns {text,engine} or throws (caller falls back). */
+async function liveReply(text,turn){
+  var cfg=liveConfig(),source=null,engineTag="";
+  if(cfg.cloudProxyUrl&&cfg.preferCloud){source=streamProxy;engineTag="☁️ proxy"}
+  else if(LM.ready&&LM.session){source=streamLanguageModel;engineTag="🧠 Gemini Nano"}
+  else if(WEBLLM.ready&&WEBLLM.engine){source=streamWebLLM;
+    engineTag="🧠 "+webllmShort(WEBLLM.model)}
+  else if(cfg.cloudProxyUrl){source=streamProxy;engineTag="☁️ proxy"}
+  else throw new Error("no live engine ready");
+  var ctl={aborted:false},sc=S;
+  S._liveCtl=ctl;
+  var tts=makeClauseTts(),buf="",full="",lastDelta=Date.now(),
+      started=Date.now(),gotAny=false,blocked=false;
+  S._liveClauses=tts.spoken;
+  var watchdog=setInterval(function(){
+    var now=Date.now();
+    if((!gotAny&&now-started>cfg.firstTokenMs)||
+       (gotAny&&now-lastDelta>cfg.stallMs)){
+      ctl.aborted=true;if(ctl._abort)ctl._abort();
+      if(WEBLLM.engine&&source===streamWebLLM)
+        try{WEBLLM.engine.interruptGenerate()}catch(e){}
+    }
+  },500);
+  try{
+    await source(text,function(delta){
+      if(S!==sc||ctl.aborted)return;
+      gotAny=true;lastDelta=Date.now();
+      full=(full+delta).slice(0,cfg.maxChars+80); /* deltas may split mid-word */
+      /* keep raw spacing for clause detection */
+      buf+=delta;
+      turn.text=cleanLiveText(full)||"…";livePaint(turn);
+      var ex=extractClauses(cleanLiveText(buf),false);
+      buf=ex.rest;
+      ex.clauses.forEach(function(clause){
+        if(blocked)return;
+        if(guard(clause)){blocked=true;ctl.aborted=true;
+          if(ctl._abort)ctl._abort();stopSpeak();return}
+        tts.enqueue(clause);
+      });
+      if(full.length>=cfg.maxChars){ctl.aborted=true;
+        if(ctl._abort)ctl._abort()}
+    },ctl);
+  }finally{clearInterval(watchdog)}
+  if(blocked)throw new Error("output guardrail");
+  var tail=extractClauses(cleanLiveText(buf),true);
+  tail.clauses.forEach(function(clause){
+    if(guard(clause)){blocked=true;return}
+    if(tts.spoken.indexOf(clause)<0)tts.enqueue(clause);
+  });
+  if(blocked)throw new Error("output guardrail");
+  var finalText=cleanLiveText(full);
+  if(finalText.length<2)throw new Error("empty live reply");
+  if(guard(finalText))throw new Error("output guardrail");
+  return {text:finalText,engine:engineTag,ttsDone:tts.done()};
+}
+function liveTeardown(sc){
+  sc=sc||S;if(!sc)return;
+  if(sc._liveCtl){sc._liveCtl.aborted=true;
+    if(sc._liveCtl._abort)try{sc._liveCtl._abort()}catch(e){}}
+  if(WEBLLM.engine&&WEBLLM.ready)
+    try{WEBLLM.engine.interruptGenerate()}catch(e){}
+  /* WebLLM engine + LM session stay loaded for the next scene (pre-warm);
+     only the in-flight generation is interrupted. */
+}
+
+function addUser(text,audio,spoken){
+  text=String(text||"").trim();if(!text||!S)return;
+  if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
+  liveTeardown(S); /* supersede any in-flight generation */
+  S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
+  /* sonoro-live-ai-es-v1: guardrails FIRST, before any LLM/proxy call.
+     Self-harm/unsafe/rude/personal get the existing safety script. */
+  if(guard(text)){
+    var safe=npcReply(S,text);
+    S.turns.push({who:"npc",text:safe,engine:"🛡️ "+L("safety script","guion de seguridad")});
+    S.status=L("Your turn — say anything.","Tu turno: di lo que quieras.");
+    render();speak(safe);return;
+  }
+  /* bookkeeping once (memory, goal steps); template fallback reuses it */
+  S.turn++;sceneInit(S);
+  var intent=detectIntent(text);
+  remember(S,text,intent);advanceSteps(S,intent,text);
+  if(intent==="closing"&&S.turn>=2){
+    var m=sceneInit(S);m.done[2]=true;
+    m.stage=m.done.indexOf(false);if(m.stage<0)m.stage=3;
+    S.goalDone=m.done.every(Boolean);
+  }
+  var turn={who:"npc",text:"…",engine:""};
+  S.turns.push(turn);
+  S.status=L("…","…");render();
+  var sc=S;
+  liveReply(text,turn).then(function(r){
+    if(S!==sc)return;
+    turn.text=r.text;turn.engine=r.engine;
+    S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
+                           "¡Escena completa! Termina para ver tu informe o sigue hablando.")
+                        :L("Your turn — say anything.","Tu turno: di lo que quieras.");
+    render();
+  }).catch(function(){
+    if(S!==sc)return;
+    /* honest template fallback (sprite voice via speak) */
+    var reply=npcReply(S,text,true);
+    turn.text=reply;
+    turn.engine="📝 "+L("template (fixed replies)","plantilla (respuestas fijas)");
+    if(S._engine!=="optin"&&S._engine!=="downloading"&&S._engine!=="loading")
+      liveSetEngine("template");
+    S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
+                           "¡Escena completa! Termina para ver tu informe o sigue hablando.")
+                        :L("Your turn — say anything.","Tu turno: di lo que quieras.");
+    render();speak(reply);
+  });
+}
+
 /* es-audit3: capture lived in the Talk closure, so scene mic threw ReferenceError */
 function startCapture(){
   if(!S||S._cap||!navigator.mediaDevices||typeof MediaRecorder==="undefined")return;
@@ -5282,6 +5742,7 @@ function stopListening(send){
 }
 function endScene(){
   if(!S)return;
+  liveTeardown(S);
   if(S.finishing){S.status=L("One moment — still listening to your last words…",
                               "Un momento: aún escucho tus últimas palabras…");
     render();return}
@@ -5333,9 +5794,10 @@ function localHelp(input){
 function wire(){
   var q=function(id){return document.getElementById(id)};
   if(q("ai-back"))q("ai-back").onclick=function(){
-    if(S.listening)stopListening(false);stopSpeak();S=null;
+    if(S.listening)stopListening(false);liveTeardown(S);stopSpeak();S=null;
     if(ES){try{sceneState=null}catch(e){} if(typeof go==="function")go("scenes")}
     else if(typeof render==="function")render();};
+  if(q("ai-live-optin"))q("ai-live-optin").onclick=function(){prewarmLiveAI(true)};
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
   if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
@@ -5414,7 +5876,7 @@ function wire(){
   if(q("ai-help-input"))q("ai-help-input").onkeydown=function(e){if(e.key==="Enter")doHelp()};
 }
 function openSceneAI(id,title,npc,opening,cat){
-  if(S&&S.listening)stopListening(false);stopSpeak();/* es-audit3 */
+  if(S&&S.listening)stopListening(false);liveTeardown(S);stopSpeak();/* es-audit3 */
   id=String(id||"daily");title=String(title||id).slice(0,120);
   npc=String(npc||"NPC").slice(0,60);
   opening=String(opening||(ES?"¡Hola! ¿En qué puedo ayudarte?":"Hello! How can I help you today?")).slice(0,400);
@@ -5425,7 +5887,9 @@ function openSceneAI(id,title,npc,opening,cat){
      memory:null,
      status:L("Your turn — say anything. No fixed lines!",
               "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
+  S._engine="checking";S._engineDetail="";
   sceneInit(S);preloadNeural("scene-open");render();speak(opening);window.scrollTo(0,0);
+  prewarmLiveAI(false);/* sonoro-live-ai-es-v1: cached model loads now; first download needs opt-in tap */
 }
 
 /* ---------- custom AI scenario generator ---------- */
@@ -5527,7 +5991,7 @@ function enhance(){
   /* es-audit2-fix: if the scene list is on screen but S is still alive
      (programmatic go()/render bypassing the tab-bar cleanup), the
      generator vanished and voice/mic state leaked. Clear stale S. */
-  if(S&&app.querySelector(".pcard[onclick*='openScene']")&&!document.getElementById("ai-stage")){if(S.listening)stopListening(false);stopSpeak();S=null}
+  if(S&&app.querySelector(".pcard[onclick*='openScene']")&&!document.getElementById("ai-stage")){if(S.listening)stopListening(false);liveTeardown(S);stopSpeak();S=null}
   if(S)return;
   preloadNeural("scenes-list");
   var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
@@ -5559,13 +6023,17 @@ if(typeof document!=="undefined"){
   /* leaving via the tab bar must stop NPC voice + mic, like Hablar */
   document.addEventListener("click",function(e){
     var b=e.target.closest?e.target.closest("#tabs button"):null;
-    if(b&&S){if(S.listening)stopListening(false);stopSpeak();S=null}
+    if(b&&S){if(S.listening)stopListening(false);liveTeardown(S);stopSpeak();S=null}
   },true);
   try{new MutationObserver(function(){enhance()})
     .observe(document.body,{childList:true,subtree:true})}catch(e){}
   enhance();
 }
 var api={open:openSceneAI,reply:npcReply,guard:guard,generate:generateScene,intent:detectIntent,steps:STEPS,preload:preloadNeural,
+         live:{prewarm:prewarmLiveAI,config:liveConfig,level:liveLevel,
+               systemPrompt:liveSystemPrompt,messages:liveMessages,
+               extractClauses:extractClauses,label:liveEngineLabel,
+               state:function(){return S}},
          inferCat:inferCat,version:"ai-scenes-v1"};
 if(typeof window!=="undefined")window.SonoroAIScenes=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
