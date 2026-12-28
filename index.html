@@ -5179,15 +5179,15 @@ function reportHtml(){
    template brain only as honestly-labelled fallback. Guardrails run
    before any model call. Streaming clauses -> existing neural TTS
    (ef_dora); sprite only for opening + fallback via speak(). */
-var LIVE_DEFAULTS={cloudProxyUrl:"",cloudProxyModel:"",preferCloud:false,
+var LIVE_DEFAULTS={cloudProxyUrl:"https://sonoro-ai.sichengformuse.workers.dev/",cloudProxyModel:"",preferCloud:true,
   webllmModel:"",webllmUrl:"https://esm.run/@mlc-ai/web-llm@0.2.79",
   firstTokenMs:25000,stallMs:20000,maxChars:460};
 function liveConfig(){
   var c={},k;for(k in LIVE_DEFAULTS)c[k]=LIVE_DEFAULTS[k];
   try{var w=(typeof window!=="undefined"&&window.SONORO_LIVE_AI)||{};
     for(k in w)c[k]=w[k];}catch(e){}
-  if(!c.cloudProxyUrl){try{c.cloudProxyUrl=
-    localStorage.getItem("sonoro.liveAiProxyUrl")||""}catch(e){}}
+  try{var ov=localStorage.getItem("sonoro.liveAiProxyUrl");
+    if(ov)c.cloudProxyUrl=ov;}catch(e){} /* local override wins */
   if(c.cloudProxyUrl&&!/^https:\/\//.test(c.cloudProxyUrl)&&
      !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(c.cloudProxyUrl))
     c.cloudProxyUrl=""; /* never send learner text to a plain-http proxy */
@@ -5413,6 +5413,20 @@ async function streamLanguageModel(text,onDelta,ctl){
     if(chunk)onDelta(String(chunk));
   }
 }
+function liveProxyText(j){
+  if(!j)return "";
+  if(typeof j==="string")return j;
+  /* Groq gpt-oss streams reasoning separately: never show/speak it. */
+  var ch=j.choices&&j.choices[0];
+  if(ch){
+    if(ch.delta)return ch.delta.content||"";
+    if(ch.message)return ch.message.content||"";
+    return ch.text||"";
+  }
+  if(j.reasoning||j.channel==="analysis")return "";
+  return (typeof j.delta==="string"?j.delta:"")
+    ||j.text||j.reply||j.content||"";
+}
 async function streamProxy(text,onDelta,ctl){
   var cfg=liveConfig();
   var ac=(typeof AbortController!=="undefined")?new AbortController():null;
@@ -5443,9 +5457,7 @@ async function streamProxy(text,onDelta,ctl){
       line=line.trim();if(line.indexOf("data:")!==0)return;
       var data=line.slice(5).trim();if(!data||data==="[DONE]")return;
       try{var j=JSON.parse(data);
-        var d=j.delta||j.text||j.content||
-          (j.choices&&j.choices[0]&&j.choices[0].delta&&
-           j.choices[0].delta.content)||"";
+        var d=liveProxyText(j);
         if(d)onDelta(d);
       }catch(e){onDelta(data)}
     });
