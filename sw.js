@@ -1,10 +1,11 @@
+/* phoneme-es */
 /* Sonoro ES service worker.
    - Page: network-first, cached shell fallback (offline works).
    - Sprites/icon/manifest: cache-first runtime (versioned ?v= on sprites;
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v12";
+var VERSION = "sonoro-es-v28";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png"];
 
 self.addEventListener("install", function (e) {
