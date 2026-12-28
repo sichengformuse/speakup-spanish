@@ -7110,4 +7110,237 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
 })();
 </script>
 
+
+<!-- sonoro-tutorial-reminders-v1 -->
+<style>
+#sn-bell{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:80;width:52px;height:52px;border-radius:50%;border:3px solid #171321;background:#ffd166;font-size:24px;cursor:pointer;box-shadow:3px 3px 0 #171321}
+#sn-bell .n{position:absolute;top:-6px;right:-6px;background:#e03131;color:#fff;border:2px solid #fff;border-radius:999px;min-width:24px;height:24px;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 5px}
+#sn-panel,#sn-tour{position:fixed;inset:0;z-index:90;background:rgba(23,19,33,.55);display:flex;align-items:flex-end;justify-content:center}
+#sn-card{background:#fff;color:#171321;width:min(560px,100vw);max-height:88vh;overflow:auto;border:3px solid #171321;border-radius:26px 26px 0 0;padding:20px;box-sizing:border-box}
+@media(min-width:640px){#sn-panel,#sn-tour{align-items:center}#sn-card{border-radius:26px}}
+#sn-card h2{margin:0 44px 8px 0;font-size:28px}#sn-card p{font-size:18px;line-height:1.55}
+.sn-msg{border:2px solid #171321;border-radius:16px;padding:12px;margin:10px 0;background:#fff8e1}.sn-msg.read{opacity:.65;background:#fff}
+.sn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.sn-row button{flex:1 1 120px;min-height:56px;border:2.5px solid #171321;border-radius:999px;font-size:17px;font-weight:900;cursor:pointer;background:#ffd166;color:#171321}.sn-row button.alt{background:#fff}
+.sn-dots{display:flex;gap:7px;justify-content:center;margin:14px 0}.sn-dots i{width:11px;height:11px;border-radius:50%;border:2px solid #171321;background:#fff}.sn-dots i.on{background:#7c3aed}
+.sn-x{float:right;width:44px;height:44px;border-radius:50%;border:2.5px solid #171321;background:#fff;font-size:19px;font-weight:900;cursor:pointer}
+.sn-extra{border:3px solid #171321;border-radius:22px;padding:16px;margin:14px 0;background:#fff;color:#171321}
+.sn-extra label{font-size:17px;font-weight:800;display:block;margin:10px 0}.sn-extra input[type=time]{font-size:18px;padding:9px;border:2px solid #171321;border-radius:12px}
+.sn-task{border:3px solid #171321;border-radius:20px;padding:12px 14px;margin:10px auto;background:#fff;color:#171321;max-width:760px;text-align:left}
+.sn-task b{font-size:17px}.sn-task .crit{font-size:15px;line-height:1.45;margin-top:6px}
+@media(max-width:480px){#sn-card{padding:16px}#sn-card h2{font-size:24px}#sn-card p{font-size:17px}}
+</style>
+<script>
+(function(){"use strict";
+var ES=(document.documentElement.lang||"").indexOf("es")===0;
+var L=ES?"es":"en";
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function jget(k,d){try{var v=JSON.parse(ls(k)||"null");return v==null?d:v}catch(e){return d}}
+function jset(k,v){ls(k,JSON.stringify(v))}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function dayKey(d){d=d||new Date();try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Singapore",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}catch(e){return d.toISOString().slice(0,10)}}
+function daysBetween(a,b){return Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/864e5)}
+var T=ES?{
+ tut:"Tutorial / 新手教程",skip:"Saltar 跳过",back:"← Atrás",next:"Siguiente →",done:"¡Empezar! 开始",
+ steps:[
+  ["👋 Bienvenido a Sonoro","Practica un poco cada día. Nori y tu jardín crecen contigo. 每天练一点，花园会长大。"],
+  ["📖 Lecturas","Elige una lectura, escucha, luego graba leyendo toda la sección. Verde = bien, amarillo = se entiende, rojo = a practicar. Toca una palabra para ver cada sonido."],
+  ["🎭 Escenas","Habla libremente, sin frases fijas. Si te atascas, pulsa 🆘 Ayúdame y escribe en chino o español sencillo. Al final pulsa Terminar para ver tu informe."],
+  ["📚 Palabras","Toca cualquier palabra y añádela a Palabras solo si quieres guardarla. 单词本只保存你自己添加的词。"],
+  ["🌱 Jardín de Sonidos","Practicar riega tu planta. Si faltas unos días se marchita un poco; una práctica la revive. Tu progreso nunca se borra."],
+  ["👤 Perfil","Entra con usuario y contraseña o Google para guardar tu progreso en todos tus dispositivos."],
+  ["🌐 Traducir","Pulsa Traducir en cualquier momento: escribe en chino y escucha el español."]],
+ inbox:"Mensajes 消息",empty:"Sin mensajes. ¡Todo en orden! 🌱",close:"Cerrar 关闭",
+ lite:"Tu lectura de hoy está lista 📖",liteB:"Una lectura corta a tu nivel te espera. Cinco minutos bastan.",
+ risk:"Tu racha te espera 🔥",riskB:"Practicaste ayer. Una práctica cortita hoy mantiene viva tu planta.",
+ wilt:"Tu jardín te echa de menos 🌱",wiltB:"Sin presión: una práctica pequeña y Nori riega tu planta otra vez.",
+ daily:"Hora de practicar 🎤",dailyB:"Unos minutos con Sonoro y tu jardín crece.",
+ rem:"Recordatorios 提醒",remOn:"Recordatorio diario",remTime:"Hora",notif:"Activar notificaciones del navegador",
+ honest:"Los recordatorios funcionan en esta app/navegador. Aún no hay notificaciones push del servidor.",
+ task:"🎯 Tu tarea",crit:"Para completar: termina los 3 pasos ✓. Habla con frases completas y termina con gracias / adiós.",
+ nextP:"🌱 Próxima práctica:",nextDone:"Prueba una escena un nivel más difícil, o repite esta buscando frases más largas.",
+ nextMiss:"Repite esta escena y completa el paso que falta: ",
+ scenes:[["clinic2","🏥","En la clínica","clinic","A2","Recepcionista","Hola, bienvenido a la clínica. ¿Qué te pasa hoy?","health"],
+         ["bus2","🚌","En el autobús","transport","A1","Conductor","Hola. ¿A dónde vas hoy?","directions"],
+         ["school2","🎒","Pedir ayuda en clase","school","A2","Profesora","Hola. ¿En qué puedo ayudarte hoy?","school"],
+         ["market2","🧺","En el mercado","shopping","A2","Vendedora","Hola. ¿Qué buscas hoy?","shop"]]
+}:{
+ tut:"Tutorial / 新手教程",skip:"Skip 跳过",back:"← Back 上一步",next:"Next 下一步 →",done:"Start! 开始练习",
+ steps:[
+  ["👋 Welcome to Sonoro 欢迎","Practise a little each day. Nori and your Sound Garden grow with you. 每天练一点，花园就会长大。"],
+  ["📖 Passages 文章","Pick a passage, listen first, then Record and read the whole section. Green = accurate, yellow = understandable, red = needs work. Tap any word to see each sound. 点单词看每个音。"],
+  ["🎭 Scenes 场景","Say anything — no fixed lines. Stuck? Tap 🆘 Help me out and type in simple English or Chinese. Tap End & report when you finish. 可以自由说话，卡住就点求助。"],
+  ["📚 Words 单词本","Tap a word anywhere for its meaning in that sentence. Add it to Words only if you want to keep it."],
+  ["🌱 Sound Garden 花园","Practising waters your plant. Skip a few days and it droops; one practice revives it. Your progress never resets."],
+  ["👤 Profile 个人主页","Sign in with username + password or Google to keep progress on every device. 登录后换设备也不丢进度。"],
+  ["🌐 Translate 翻译","Tap Translate any time: type Chinese, get natural English, tap Hear."]],
+ inbox:"Messages 消息",empty:"No messages. All good! 🌱 没有新消息。",close:"Close 关闭",
+ lite:"Today's Lite passage is ready 📖 今日文章",liteB:"One short passage at your level is waiting. Five minutes is enough.",
+ risk:"Your streak is waiting 🔥",riskB:"You practised yesterday. One short practice today keeps your plant happy.",
+ wilt:"Your garden misses you 🌱",wiltB:"No pressure — one small practice and Nori waters your plant back.",
+ daily:"Time to practise 🎤 练习时间",dailyB:"A few minutes with Sonoro and your garden grows.",
+ rem:"Reminders 提醒",remOn:"Daily reminder 每日提醒",remTime:"Time 时间",notif:"Turn on browser notifications 开启浏览器通知",
+ honest:"Reminders work in this app/browser. Server push notifications are not set up yet. 暂无服务器推送。",
+ task:"🎯 Your task 你的任务",crit:"To succeed: finish all 3 steps ✓. Speak in full sentences and end politely (thank you / goodbye). 完成3步，用完整句，礼貌结束。",
+ nextP:"🌱 Next practice 下一步练习:",nextDone:"Try a scene one level harder, or repeat this one with longer sentences.",
+ nextMiss:"Repeat this scene and finish the missing step: ",
+ scenes:[["clinic2","🏥","At the clinic 诊所","clinic","A2","Receptionist","Hello, welcome to the clinic. What seems to be the problem today?","health"],
+         ["bus2","🚌","On the bus 公交车","transport","A1","Bus driver","Hello there. Where are you heading today?","directions"],
+         ["school2","🎒","Asking the teacher 问老师","school","A2","Teacher","Hello. What can I help you with today?","school"],
+         ["market2","🧺","At the market 市场","shopping","A2","Stall holder","Hello! What are you looking for today?","shop"]]
+};
+/* ---------- inbox + reminders ---------- */
+var IK="sonoro-inbox-"+L,RK="sonoro-reminder-"+L,PK="sonoro-last-practice-"+L,VK="sonoro-last-visit-"+L;
+function inbox(){var v=jget(IK,[]);return Array.isArray(v)?v:[]}
+function pushMsg(id,title,body){
+ var list=inbox(),today=dayKey();
+ if(list.some(function(m){return m.id===id&&m.day===today}))return false;
+ list.unshift({id:id,day:today,title:title,body:body,read:false,at:Date.now()});
+ jset(IK,list.slice(0,30));renderBell();return true}
+function unread(){return inbox().filter(function(m){return !m.read}).length}
+function reminderCfg(){var c=jget(RK,{on:true,time:"19:00"});return{on:c.on!==false,time:/^\d{2}:\d{2}$/.test(c.time||"")?c.time:"19:00"}}
+function notify(title,body){
+ pushMsg("daily",title,body);
+ try{if("Notification" in window&&Notification.permission==="granted")
+   new Notification(title,{body:body})}catch(e){}}
+function checkReminders(now){
+ now=now||new Date();var today=dayKey(now),cfg=reminderCfg();
+ var lastP=ls(PK),lastV=ls(VK);
+ pushMsg("lite",T.lite,T.liteB);
+ if(lastP&&lastP!==today){
+   var gap=daysBetween(lastP,today);
+   if(gap===1)pushMsg("streak",T.risk,T.riskB);
+   if(gap>=3)pushMsg("wilt",T.wilt,T.wiltB);}
+ if(cfg.on){
+   var hm=("0"+now.getHours()).slice(-2)+":"+("0"+now.getMinutes()).slice(-2);
+   if(hm>=cfg.time&&lastP!==today)pushMsg("daily",T.daily,T.dailyB);}
+ ls(VK,today);scheduleReminder();renderBell()}
+var timer=null;
+function scheduleReminder(){
+ if(timer)clearTimeout(timer);var cfg=reminderCfg();if(!cfg.on)return;
+ var p=cfg.time.split(":"),next=new Date();next.setHours(+p[0],+p[1],0,0);
+ if(next<=new Date())next.setDate(next.getDate()+1);
+ timer=setTimeout(function(){
+   if(ls(PK)!==dayKey())notify(T.daily,T.dailyB);
+   scheduleReminder()},Math.min(next-Date.now(),2147483647))}
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest("button"):null;if(!b)return;
+ if(/record|录音|grabar/i.test(b.textContent||""))ls(PK,dayKey())},true);
+/* ---------- bell / panel ---------- */
+function renderBell(){
+ var bell=document.getElementById("sn-bell");if(!bell)return;
+ var n=unread(),badge=bell.querySelector(".n");
+ badge.textContent=n;badge.style.display=n?"flex":"none";
+ bell.setAttribute("aria-label",T.inbox+" ("+n+")")}
+function panel(html){
+ closePanel();var d=document.createElement("div");d.id="sn-panel";
+ d.innerHTML='<div id="sn-card" role="dialog" aria-modal="true">'+html+"</div>";
+ d.addEventListener("click",function(e){if(e.target===d)closePanel()});
+ document.body.appendChild(d);return d}
+function closePanel(){var d=document.getElementById("sn-panel");if(d)d.remove();
+ var t=document.getElementById("sn-tour");if(t)t.remove()}
+function openInbox(){
+ var list=inbox();
+ var html='<button class="sn-x" id="sn-x" aria-label="'+esc(T.close)+'">✕</button><h2>🔔 '+esc(T.inbox)+"</h2>"+
+  (list.length?list.map(function(m){return '<div class="sn-msg'+(m.read?" read":"")+'"><b>'+esc(m.title)+"</b><p>"+esc(m.body)+'</p><small>'+esc(m.day)+"</small></div>"}).join("")
+   :"<p>"+esc(T.empty)+"</p>")+
+  '<p><small>'+esc(T.honest)+'</small></p><div class="sn-row"><button class="alt" id="sn-close">'+esc(T.close)+"</button></div>";
+ panel(html);
+ document.getElementById("sn-x").onclick=closePanel;
+ document.getElementById("sn-close").onclick=closePanel;
+ list.forEach(function(m){m.read=true});jset(IK,list);renderBell()}
+/* ---------- tutorial ---------- */
+var TK="sonoro-tutorial-done-"+L;
+function accountKey(){try{return (window.__SPEAKUP__&&window.__SPEAKUP__.state&&window.__SPEAKUP__.state.accountId)||"guest"}catch(e){return "guest"}}
+function tourDone(){var v=jget(TK,{});return !!(v&&v[accountKey()])}
+function markTour(){var v=jget(TK,{});v[accountKey()]=dayKey();jset(TK,v);
+ /* returning users who finished old beta guide are not nagged again */
+ ls("sonoro-beta-onboarded-"+L+"-v1","1")}
+function openTour(step){
+ step=step||0;closePanel();
+ var s=T.steps[step],last=step===T.steps.length-1;
+ var d=document.createElement("div");d.id="sn-tour";
+ d.innerHTML='<div id="sn-card" role="dialog" aria-modal="true" aria-label="'+esc(T.tut)+'">'+
+  '<button class="sn-x" id="sn-skip-x" aria-label="'+esc(T.skip)+'">✕</button>'+
+  "<h2>"+esc(s[0])+"</h2><p>"+esc(s[1])+"</p>"+
+  '<div class="sn-dots">'+T.steps.map(function(_,i){return '<i class="'+(i===step?"on":"")+'"></i>'}).join("")+"</div>"+
+  '<div class="sn-row">'+(step>0?'<button class="alt" id="sn-back">'+esc(T.back)+"</button>":"")+
+  '<button class="alt" id="sn-skip">'+esc(T.skip)+"</button>"+
+  '<button id="sn-next">'+esc(last?T.done:T.next)+"</button></div></div>";
+ document.body.appendChild(d);
+ document.getElementById("sn-skip").onclick=function(){markTour();closePanel()};
+ document.getElementById("sn-skip-x").onclick=function(){markTour();closePanel()};
+ if(step>0)document.getElementById("sn-back").onclick=function(){openTour(step-1)};
+ document.getElementById("sn-next").onclick=function(){
+   if(last){markTour();closePanel()}else openTour(step+1)}}
+/* ---------- settings/profile extras + scene task clarity ---------- */
+function extrasHtml(){
+ var cfg=reminderCfg();
+ return '<div class="sn-extra" id="sn-extra"><h3>🎓 '+esc(T.tut)+'</h3>'+
+ '<div class="sn-row"><button id="sn-replay" type="button">▶ '+esc(T.tut)+"</button></div>"+
+ "<h3>🔔 "+esc(T.rem)+"</h3>"+
+ '<label><input type="checkbox" id="sn-rem-on" '+(cfg.on?"checked":"")+"> "+esc(T.remOn)+"</label>"+
+ '<label>'+esc(T.remTime)+' <input type="time" id="sn-rem-time" value="'+esc(cfg.time)+'"></label>'+
+ '<div class="sn-row"><button class="alt" id="sn-notif" type="button">'+esc(T.notif)+"</button></div>"+
+ "<p><small>"+esc(T.honest)+"</small></p></div>"}
+function wireExtras(root){
+ var r=root.querySelector("#sn-replay");if(r)r.onclick=function(){openTour(0)};
+ var on=root.querySelector("#sn-rem-on"),tm=root.querySelector("#sn-rem-time");
+ function save(){jset(RK,{on:on.checked,time:tm.value||"19:00"});scheduleReminder()}
+ if(on)on.onchange=save;if(tm)tm.onchange=save;
+ var nb=root.querySelector("#sn-notif");
+ if(nb)nb.onclick=function(){
+   if(!("Notification" in window)){nb.textContent="✕";return}
+   Notification.requestPermission().then(function(p){
+     nb.textContent=p==="granted"?"✓":"✕"})}}
+function enhance(){
+ var app=document.getElementById("app");if(!app)return;
+ var head=app.querySelector("h1,h2");
+ var ht=head?head.textContent:"";
+ if(/settings|ajustes|profile|perfil|设置|个人主页/i.test(ht)&&!app.querySelector("#sn-extra")){
+   var wrap=document.createElement("div");wrap.innerHTML=extrasHtml();
+   app.appendChild(wrap.firstChild);wireExtras(app)}
+ /* scene task checklist card above goal chips */
+ var steps=app.querySelector(".ai-goalsteps");
+ if(steps&&!app.querySelector("#sn-task")){
+   var card=document.createElement("div");card.className="sn-task";card.id="sn-task";
+   card.innerHTML="<b>"+esc(T.task)+'</b><div class="crit">'+esc(T.crit)+"</div>";
+   steps.parentNode.insertBefore(card,steps)}
+ /* new everyday scenario cards */
+ var grid=app.querySelector(".scene-grid")||(ES?app.querySelector(".grid"):null);
+ if(grid&&/escenas|scenes|场景/i.test(app.textContent.slice(0,400))&&!grid.querySelector("[data-sn-scene]")){
+   T.scenes.forEach(function(sc){
+     var b=document.createElement("button");b.type="button";
+     b.className=ES?"pcard":"scene-card";b.dataset.snScene=sc[0];
+     b.innerHTML=ES?('<div style="font-size:40px">'+sc[1]+"</div><b>"+esc(sc[2])+'</b><div class="small">'+esc(sc[4])+" · "+esc(sc[5])+"</div>")
+       :('<span class="emo">'+sc[1]+"</span><b>"+esc(sc[2])+'</b><span class="small">'+esc(sc[4])+" · with the "+esc(sc[5].toLowerCase())+"</span>");
+     b.onclick=function(){
+       if(window.SonoroAIScenes&&SonoroAIScenes.open)
+         SonoroAIScenes.open(sc[0],sc[2],sc[5],sc[6],sc[7])};
+     grid.appendChild(b)})}
+ /* end report next-practice suggestion */
+ var txt=app.textContent||"";
+ if(/report|informe|报告/i.test(txt)&&steps&&!app.querySelector("#sn-nextp")){
+   var chips=[].slice.call(steps.querySelectorAll("span"));
+   var missing=chips.filter(function(c){return !c.classList.contains("done")});
+   var sug=document.createElement("div");sug.className="sn-task";sug.id="sn-nextp";
+   sug.innerHTML="<b>"+esc(T.nextP)+"</b> "+esc(missing.length?T.nextMiss+missing[0].textContent.trim():T.nextDone);
+   app.appendChild(sug)}}
+function init(){
+ if(!document.getElementById("sn-bell")){
+   var bell=document.createElement("button");bell.id="sn-bell";bell.type="button";
+   bell.innerHTML='🔔<span class="n" style="display:none">0</span>';
+   bell.onclick=openInbox;document.body.appendChild(bell)}
+ checkReminders();enhance();
+ try{new MutationObserver(function(){enhance()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+ /* first visit: tutorial once per account; beta-guide veterans skipped */
+ var veteran=ls("sonoro-beta-onboarded-"+L+"-v1")==="1";
+ if(!tourDone()&&!veteran)setTimeout(function(){openTour(0)},900);
+ else if(veteran&&!tourDone())markTour()}
+window.SonoroGuide={openTour:openTour,openInbox:openInbox,checkReminders:checkReminders,
+ pushMsg:pushMsg,inbox:inbox,reminderCfg:reminderCfg,dayKey:dayKey,daysBetween:daysBetween};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
+<!-- /sonoro-tutorial-reminders-v1 -->
+
 </body></html>
