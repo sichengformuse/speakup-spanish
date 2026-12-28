@@ -5,8 +5,9 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v36";
-var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png", "firebase-config.js"];
+var VERSION = "sonoro-es-v37";
+var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png",
+  "assets/icon-512.png", "firebase-config.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
@@ -37,10 +38,17 @@ self.addEventListener("fetch", function (e) {
 
   var isPage = req.mode === "navigate"
     || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
-  var isCode = /\/(firebase-config\.js|manifest\.webmanifest)$/.test(url.pathname);
+  /* engine-es.js is unversioned: cache-first would pin a stale engine
+     forever, so treat it like code (network-first, cache fallback) */
+  var isCode = /\/(firebase-config\.js|manifest\.webmanifest|engine-es\.js)$/.test(url.pathname);
   if (isPage || isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
+        if (isPage && res && !res.ok) {
+          return caches.open(VERSION).then(function (c) {
+            return c.match("./index.html", { ignoreSearch: true });
+          }).then(function (hit) { return hit || res; });
+        }
         if (res && res.status === 200) {
           var copy = res.clone();
           e.waitUntil(caches.open(VERSION).then(function (c) {
@@ -61,14 +69,26 @@ self.addEventListener("fetch", function (e) {
      audio responses pass through uncached). */
   e.respondWith(
     caches.open(VERSION).then(function (c) {
-      return c.match(req).then(function (hit) {
+      return c.match(req, { ignoreSearch: false }).then(function (hit) {
         if (hit) return hit;
         return fetch(req).then(function (res) {
           if (res && res.status === 200) {
             var copy = res.clone();
-            e.waitUntil(c.put(req, copy));
+            e.waitUntil(c.put(req, copy).catch(function () {}));
+          } else if (res && res.status === 206) {
+            /* audit-fix: media elements fetch sprites with Range, so the
+               206 was never cached and offline audio always failed even
+               after playing online. Populate the cache with the full
+               file in the background; the range reply is untouched. */
+            e.waitUntil(fetch(url.href).then(function (full) {
+              if (full && full.status === 200) return c.put(req, full);
+            }).catch(function () {}));
           }
           return res;
+        }).catch(function () {
+          return c.match(req).then(function (hit2) {
+            return hit2 || new Response("", { status: 504, statusText: "offline" });
+          });
         });
       });
     })
