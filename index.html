@@ -212,7 +212,7 @@ details.more>summary{cursor:pointer}details.more[open]>summary{margin-bottom:8px
 .prog-level{font-size:40px;font-weight:950;line-height:1}
 .prog-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:2px dashed rgba(23,19,33,.18)}
 .prog-row:last-child{border-bottom:none}
-.prog-row .t{font-weight:800;line-height:1.3}
+.prog-row>div:first-child{min-width:0}/* es-audit3 */.prog-row .t{font-weight:800;line-height:1.3;overflow-wrap:anywhere}
 .prog-row .m{font-size:13px;color:#5d5570;margin-top:2px;line-height:1.4}
 .prog-pill{flex:0 0 auto;min-width:52px;text-align:center;border:2.5px solid #171321;border-radius:999px;padding:6px 10px;font-weight:950;box-shadow:3px 3px 0 #171321}
 .prog-pill.good{background:#b2f2bb}.prog-pill.ok{background:#ffe89a}.prog-pill.low{background:#ffc9c9}
@@ -581,9 +581,9 @@ function wireRecorder(id){
  const btn=root.querySelector(".recbtn"),msg=root.querySelector(".recmsg"),out=root.querySelector(".recout");
  wireTrialToggle(root);
  root.querySelector(".upbtn").onclick=()=>root.querySelector(".upfile").click();
- root.querySelector(".upfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
-   if(f.size>25*1024*1024){out.innerHTML=`<p class="small">Ese audio es demasiado grande (máx. 25 MB). Graba una frase más corta.</p>`;return}
-   if(rec){out.innerHTML=`<p class="small">Para la grabación primero y luego sube el audio.</p>`;return}
+ root.querySelector(".upfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";/* es-audit3: reset so same file re-uploads */if(!f)return;if(root.dataset.scoring){toast("Espera: aún estoy corrigiendo el audio anterior.");return}root.dataset.scoring="1";
+   if(f.size>25*1024*1024){delete root.dataset.scoring;out.innerHTML=`<p class="small">Ese audio es demasiado grande (máx. 25 MB). Graba una frase más corta.</p>`;return}
+   if(rec){delete root.dataset.scoring;out.innerHTML=`<p class="small">Para la grabación primero y luego sube el audio.</p>`;return}
    out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio><p class="small">Corrigiendo cada sonido…</p>`;
    let sc=null,upErr=null;try{sc=await phonemeScoreES(f,target,msg)}catch(err){sc=null;upErr=err}
    if(sc&&onScore)onScore(sc,target);
@@ -591,17 +591,21 @@ function wireRecorder(id){
       disponible»; say the real reason. */
    out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio>`+(sc?reportHtml(target,sc):`<p class="small">${esc(upErr&&upErr.message?upErr.message:"No se pudo corregir el audio subido (modelo no disponible). Escúchalo y compáralo, o usa Grabar.")}</p>`);
    const db=out.querySelector(".discard-run");
+   delete root.dataset.scoring;/* es-audit3 */
    if(db)db.onclick=()=>{if(discardLastAttempt())out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,`<p class="small">🗑 Eliminado — este intento ya no cuenta.</p>`)}};
- btn.onclick=async()=>{
+ btn.onclick=async()=>{/* es-audit3: double-click opened two mic streams, one leaked live */
+  if(btn.disabled)return;
   if(rec){if(rec.id===id)rec.stop();else toast("Ya hay una grabación en curso. Para esa primero.");return}
+  if(root.dataset.scoring){toast("Espera: aún estoy corrigiendo la grabación anterior.");return}
+  btn.disabled=true;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
-  catch(e){msg.textContent="Micrófono bloqueado. Permite el micrófono en el navegador e inténtalo otra vez.";return}
+  catch(e){btn.disabled=false;msg.textContent="Micrófono bloqueado. Permite el micrófono en el navegador e inténtalo otra vez.";return}
   let ctx,an;
   try{ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
    an=ctx.createAnalyser();ctx.createMediaStreamSource(stream).connect(an)}
   catch(e){stream.getTracks().forEach(t=>t.stop());
-   msg.textContent="Este navegador no puede grabar aquí. Prueba Chrome o sube un audio.";return}
+   btn.disabled=false;msg.textContent="Este navegador no puede grabar aquí. Prueba Chrome o sube un audio.";return}
   const buf=new Uint8Array(an.frequencyBinCount);let alive=true;
   (function loop(){if(!alive)return;an.getByteTimeDomainData(buf);
    let s=0;for(const v of buf)s+=(v-128)*(v-128);const rms=Math.sqrt(s/buf.length);
@@ -609,7 +613,7 @@ function wireRecorder(id){
   let mr;const chunks=[];
   try{mr=new MediaRecorder(stream)}catch(e){
    stream.getTracks().forEach(t=>t.stop());try{ctx.close()}catch(_){}
-   msg.textContent="Este navegador no puede grabar aquí. Prueba Chrome o sube un audio.";return}
+   btn.disabled=false;msg.textContent="Este navegador no puede grabar aquí. Prueba Chrome o sube un audio.";return}
   mr.ondataavailable=e=>chunks.push(e.data);
   let transcript="",committed="",sessionFinal="",srDead=false,srFails=0;
   let sr=null;
@@ -625,7 +629,7 @@ function wireRecorder(id){
     if(rec&&rec.id===id&&!rec.cancelled&&!srDead&&srFails<5)
       setTimeout(()=>{if(rec&&rec.id===id&&!rec.cancelled&&!srDead)try{sr.start()}catch(e){}},250)};sr.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture")srDead=true;else if(e.error==="network")srFails++;if(e.error&&e.error!=="no-speech"&&e.error!=="aborted")msg.textContent="Reconocimiento: "+e.error+". Sigue grabando y para al terminar."};try{sr.start()}catch(e){}}
   else msg.textContent="Grabando… (este navegador no tiene reconocimiento; usa Chrome para nota automática)";
-  btn.textContent="■ Parar y corregir";btn.className="big stop recbtn";
+  btn.disabled=false;btn.textContent="■ Parar y corregir";btn.className="big stop recbtn";
   rec={id,cancelled:false,stop(){try{mr.stop()}catch(e){}}};
   /* es-audit2-fix: token-guard the auto-stop; the old timer also stopped
      a fresh re-recording in the same box. */
@@ -640,7 +644,7 @@ function wireRecorder(id){
     if(wasCancelled)return;
     const blob=new Blob(chunks,{type:mr.mimeType});
     const url=URL.createObjectURL(blob);
-    msg.textContent="Corrigiendo cada sonido…";
+    msg.textContent="Corrigiendo cada sonido…";root.dataset.scoring="1";/* es-audit3 */
     (async()=>{
      let sc=null;
      try{sc=await phonemeScoreES(blob,target,msg)}catch(e){sc=null}
@@ -648,7 +652,7 @@ function wireRecorder(id){
      if(sc&&transcript&&sc.method==="phoneme")sc.heard=transcript;
      /* save first, so the report can honestly say saved / trial /
         offer "No contar este intento" for exactly this attempt */
-     if(sc&&onScore)onScore(sc,target);
+     if(sc&&onScore)onScore(sc,target);delete root.dataset.scoring;
      msg.textContent=sc?"Corrección lista. Pulsa grabar para intentarlo otra vez."
        :"Sin nota esta vez: no se reconoció voz clara.";
      out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc):`<p class="small">No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin audio claro no hay nota (nada inventado).</p>`);
@@ -1572,7 +1576,7 @@ function liteHomeEs(){const p=profile(),pick=litePickTodayEs(),done=liteDoneToda
 /* ---------- views ---------- */
 let tab="home",cur=null,sceneState=null,diagState=null,drillState=null;
 const TABS=[["home","📖 Lecturas"],["scenes","🎭 Escenas"],["practice","🎯 Práctica"],["grammar","🧩 Gramática"],["words","📝 Palabras"],["progress","📊 Progreso"],["profile","👤 Perfil"],["settings","⚙️ Ajustes"]];
-function go(t){tab=t;AE.kill();if(rec){rec.cancelled=true;rec.stop()}render()}
+function go(t){tab=t;AE.kill();var wp=document.getElementById('wordpop');if(wp)wp.classList.remove('on');/* es-audit3 */if(rec){rec.cancelled=true;rec.stop()}render()}
 function render(){
  $("#tabs").innerHTML=TABS.map(([id,l])=>`<button class="${tab===id?"on":""}" aria-current="${tab===id?"page":"false"}" onclick="go('${id}')">${l}</button>`).join("");
  acctBar();
@@ -1676,12 +1680,15 @@ function wordTap(w){if(!w)return;AE.playSprite(w);
 function addWord(w){/* es-audit2-fix: keep written accents; norm() stripped
    them, so «teléfono» was saved/taught as «telefono». Dedupe by norm. */
  w=(String(w||"").toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0];
- const ACC={telefono:"teléfono",habitacion:"habitación",medico:"médico",rapido:"rápido",ingles:"inglés",senor:"señor",papa:"papá",cafe:"café",espana:"españa",autobus:"autobús",menu:"menú",examen:"examen"};
+ const ACC={telefono:"teléfono",habitacion:"habitación",medico:"médico",rapido:"rápido",ingles:"inglés",senor:"señor",cafe:"café",camion:"camión",cancion:"canción",avion:"avión",espana:"españa",autobus:"autobús",menu:"menú",examen:"examen"};
  if(ACC[w])w=ACC[w];
  if(!w)return toast("Escribe una palabra en español.");
  const p=profile();
- if(p.words.length>=1000&&!p.words.some(x=>norm(x)[0]===norm(w)[0]))return toast("Ya tienes 1000 palabras guardadas.");
- if(p.words.some(x=>norm(x)[0]===norm(w)[0]))return toast("«"+w+"» ya está en Palabras ✓");
+ /* es-audit3: accent pairs (sí/si, tú/tu, papá/papa) are different words */
+ const PAIR=/^(sí|si|tú|tu|él|el|mí|mi|sé|se|dé|de|más|mas|té|te|está|esta|papá|papa|mamá|mama|cómo|como|qué|que)$/;
+ const dup=x=>PAIR.test(w)||PAIR.test(x)?x===w:norm(x)[0]===norm(w)[0];
+ if(p.words.length>=1000&&!p.words.some(dup))return toast("Ya tienes 1000 palabras guardadas.");
+ if(p.words.some(dup))return toast("«"+w+"» ya está en Palabras ✓");
  p.words.push(w);if(!saveProfile(p))return;
  toast("«"+w+"» guardada en Palabras ✓")}
 /* scenes */
@@ -1961,7 +1968,7 @@ function vGrammar(){
 /* es-audit2-fix: per-topic quiz state; a single global gAns meant
    answering quiz A after opening quiz B scored B instead. */
 const grammarQuizState={};
-function grammarAns(i,k){const st=grammarQuizState[i];if(st)st(k)}
+function grammarAns(i,k,q){const st=grammarQuizState[i];if(st)st(k,q)}/* es-audit3 */
 function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)return;
  let qi=0,ok=0;const box=$("#gq-"+i);if(!box)return;
  function show(){if(qi>=g.quiz.length){const passed=ok>=Math.ceil(g.quiz.length/2);
@@ -1969,14 +1976,14 @@ function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)r
    if(passed){const p=profile();if(!p.grammarDone.includes(g.title)){p.grammarDone.push(g.title);saveProfile(p)}}return}
   const q=g.quiz[qi];
   box.innerHTML=`<p><b>${qi+1}. ${esc(q[0])}</b></p>`+q[1].map((o,k)=>
-   `<button class="choice alt" onclick="grammarAns(${i},${k})">${esc(o)}</button>`).join("")}
- grammarQuizState[i]=k=>{if(qi>=g.quiz.length)return;if(k===g.quiz[qi][2])ok++;qi++;show()};show()}
+   `<button class="choice alt" onclick="grammarAns(${i},${k},${qi})">${esc(o)}</button>`).join("")}
+ grammarQuizState[i]=(k,q)=>{if(q!==undefined&&q!==qi)return;if(qi>=g.quiz.length)return;if(k===g.quiz[qi][2])ok++;qi++;show()};show()}
 /* words */
 function vWords(){const p=profile();
  $("#app").innerHTML=`<h2>📝 Mis palabras</h2><p class="small">Solo se añaden palabras cuando tú pulsas «A Palabras». Nada automático.</p>
  <div class="card"><input id="newword" placeholder="Palabra nueva en español"><button onclick="addWord(document.getElementById('newword').value);render()">Añadir</button></div>
  ${p.words.length?p.words.map(w=>`<div class="card"><b style="font-size:22px">${esc(w)}</b>
-  ${DATA.dict[w]?`<div class="cap">${esc(profile().settings.wordTr==="zh"?DATA.dict[w][1]:DATA.dict[w][0])}</div>`:""}
+  ${(DATA.dict[w]||DICT_NORM[norm(w)[0]])?`<div class="cap">${esc(profile().settings.wordTr==="zh"?(DATA.dict[w]||DICT_NORM[norm(w)[0]])[1]:(DATA.dict[w]||DICT_NORM[norm(w)[0]])[0])}</div>`:""}/* es-audit3 */
   <button data-audio class="alt" onclick="AE.playSprite(${arg(w)})">▶ Oír</button>
   <button class="alt" onclick="delWord(${arg(w)})">Borrar</button></div>`).join("")
  :`<div class="card">Todavía no hay palabras. Toca una palabra en una lectura y pulsa «A Palabras».</div>`}`}
@@ -2047,11 +2054,11 @@ function renderDiag(){if(!diagState)return;
   if(!q){diagState.step=3;renderDiag();return}
   $("#app").innerHTML=`<h2>🧭 Diagnóstico · Paso 3 de 4 · Vocabulario ${diagState.vq+1}/${DATA.vocabQuiz.length}</h2>
   <div class="card"><p style="font-size:24px">¿Qué significa <b>${esc(q[0])}</b>?</p>
-  ${q[1].map((o,k)=>`<button class="choice alt" onclick="diagVocab(${k})">${esc(o)}</button>`).join("")}</div>`;return}
+  ${q[1].map((o,k)=>`<button class="choice alt" onclick="diagVocab(${k},${diagState.vq})">${esc(o)}</button>`).join("")}</div>`;return}
  if(diagState.step===3){
   $("#app").innerHTML=`<h2>🧭 Diagnóstico · Paso 4 de 4 · Sonidos</h2>
   <button class="alt" onclick="diagSkipEs()">Saltar y ver resultado →</button><div id="drec"></div>`;
-  $("#drec").innerHTML=recordUI("El niño come pan y la guitarra suena bien.",sc=>{if(!trialMode)diagState.pron.push(sc.overall);
+  $("#drec").innerHTML=recordUI("El niño come pan y la guitarra suena bien.",sc=>{diagState.pron.push(sc.overall);/* es-audit3: trial diag measures, just does not save */
    const avg=diagState.pron.length?diagState.pron.reduce((a,b)=>a+b)/diagState.pron.length:0;
    if(avg>=65&&diagState.vocab>=8){diagState.step=4;setTimeout(renderDiag,600)}else finishDiag()},15);return}
  if(diagState.step===4){const x=findPassage("b2-trabajo");
@@ -2060,17 +2067,17 @@ function renderDiag(){if(!diagState)return;
   <p class="small">¡Vas muy bien! Prueba esta lectura B2 para ver si llegas a B2/C1, o salta este paso.</p>
   <button data-audio class="alt" onclick="playExample('b2-trabajo',3)">▶ Oír ejemplo (voz neural)</button>
   <button class="alt" onclick="finishDiag()">Saltar →</button><div id="drec"></div>`;
-  $("#drec").innerHTML=recordUI(text,sc=>{if(!trialMode)diagState.adv=sc.overall;finishDiag()},25);return}}
+  $("#drec").innerHTML=recordUI(text,sc=>{diagState.adv=sc.overall;/* es-audit3 */finishDiag()},25);return}}
 function diagSkipEs(){if(!diagState)return;
  if(rec){rec.cancelled=true;rec.stop()}
  if(diagState.step<2){diagState.step=diagState.step===0?2:2;renderDiag()}
  else finishDiag()}
-function diagVocab(k){if(!diagState||!DATA.vocabQuiz[diagState.vq])return;
+function diagVocab(k,q){if(!diagState||!DATA.vocabQuiz[diagState.vq])return;if(q!==undefined&&q!==diagState.vq)return;/* es-audit3 */
  if(k===DATA.vocabQuiz[diagState.vq][2])diagState.vocab++;diagState.vq++;renderDiag()}
 function finishDiag(){if(!diagState)return;
  const pron=diagState.pron.length?diagState.pron.reduce((a,b)=>a+b)/diagState.pron.length:0;
  const voc=100*diagState.vocab/DATA.vocabQuiz.length;
- const total=Math.round(pron*0.55+voc*0.45);
+ const total=diagState.pron.length?Math.round(pron*0.55+voc*0.45):Math.round(voc);/* es-audit3: skipped pronunciation is not 0 */
  let level=total<42?"A1":total<58?"A2":total<75?"A2+ → B1":"B1";
  if(diagState.adv!=null&&diagState.adv>=60)level="B2";
  if(diagState.adv!=null&&diagState.adv>=85&&diagState.vocab>=11)level="C1";
@@ -2079,7 +2086,7 @@ function finishDiag(){if(!diagState)return;
   p.diag={level,d:Date.now(),pron:Math.round(pron),voc:Math.round(voc)};saveProfile(p)}
  $("#app").innerHTML=`<div class="card"${trialMode?' data-trial-run="1"':""}><h2>🧭 Tu nivel: ${level}</h2>
  ${trialMode?`<p class="small">🧪 Diagnóstico de prueba — no se guardó en tu progreso.</p>`:""}
- <p>Pronunciación: <b>${diagState.pron.length?Math.round(pron)+"/100":"sin medir (saltada)"}</b> · Vocabulario: <b>${Math.round(voc)}/100</b> · Total: <b>${total}/100</b></p>
+ <p>Pronunciación: <b>${diagState.pron.length?Math.round(pron)+"/100":"sin medir (saltada)"}</b>${diagState.pron.length?"":' <span class="small">(nivel provisional: solo vocabulario; graba una lectura para medir tu pronunciación)</span>'} · Vocabulario: <b>${Math.round(voc)}/100</b> · Total: <b>${total}/100</b></p>
  <p>${level.startsWith("A1")?"Empieza con lecturas A1 y escenas del café y la escuela.":
       level.startsWith("A2")?"Sigue con A2 y prueba una lectura B1 cada semana.":
       level==="C1"?"¡Excelente! Lee C1 y los conectores avanzados de gramática.":
@@ -2154,7 +2161,7 @@ function importData(){try{const raw=JSON.parse(decodeURIComponent(escape(atob($(
  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw 0;
  const p={attempts:[],words:[],custom:[],customPlans:[],talkReports:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]};
  if(Array.isArray(raw.attempts))p.attempts=raw.attempts.filter(x=>x&&isFinite(+x.score)).slice(-2000).map(x=>({id:(typeof x.id==="string"&&x.id)?x.id.slice(0,80):undefined,d:+x.d||Date.now(),kind:String(x.kind||"lectura").slice(0,30),title:String(x.title||"").slice(0,120),score:Math.max(0,Math.min(100,+x.score))}));
- if(Array.isArray(raw.words))p.words=raw.words.filter(x=>typeof x==="string").map(x=>norm(x)[0]||"").filter(Boolean).slice(0,1000);
+ if(Array.isArray(raw.words))p.words=[...new Set(raw.words.filter(x=>typeof x==="string").map(x=>(x.toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0]).filter(Boolean))].slice(0,1000);/* es-audit3: keep accents */
  if(Array.isArray(raw.custom))p.custom=raw.custom.filter(c=>c&&Array.isArray(c.sents)).slice(0,100).map((c,i)=>({id:(typeof c.id==="string"&&c.id)?c.id.slice(0,80):"custom-imp-"+Date.now()+"-"+i,title:String(c.title||"Mi texto").slice(0,120),level:String(c.level||"").slice(0,4),topic:String(c.topic||"Propio").slice(0,40),titleEn:String(c.titleEn||c.title||"Mi texto").slice(0,120),titleZh:String(c.titleZh||c.title||"Mi texto").slice(0,120),sents:c.sents.slice(0,200).map(sn=>[String((sn&&sn[0])||"").slice(0,2000),String((sn&&sn[1])||""),String((sn&&sn[2])||"")])}));
  /* audit-fix: export/import used to silently drop generated plans and
     talk reports; normalizeProfileEs sanitizes them on save */
@@ -2181,6 +2188,9 @@ let fbPromiseEs=null;
 function fbConfiguredEs(){const c=window.SONORO_FIREBASE_CONFIG||{};return !!(c.apiKey&&c.projectId&&c.appId)}
 function loadFirebaseEs(){
  if(fbPromiseEs)return fbPromiseEs;
+ if(window.firebase&&firebase.auth&&firebase.firestore){/* es-audit3: SDK already here */
+  if(!firebase.apps.length)firebase.initializeApp(window.SONORO_FIREBASE_CONFIG);
+  fbPromiseEs=Promise.resolve({auth:firebase.auth(),db:firebase.firestore()});return fbPromiseEs}
  fbPromiseEs=new Promise((resolve,reject)=>{
   if(!fbConfiguredEs()){reject(new Error("Firebase no configurado / not configured"));return}
   const base="https://www.gstatic.com/firebasejs/10.14.1/";
@@ -2370,7 +2380,7 @@ async function unifiedAdoptEs(fb,fbUser,opts){
  const merged=unifiedMergeEs(currentProfile,targetProfile,cloudProfile);
  all[targetId]=merged;
  if(wasGuest&&targetId!=="guest")delete all.guest;
- store.set("profiles",all);
+ if(!store.set("profiles",all))throw new Error("No se pudo guardar en este dispositivo (almacenamiento lleno o bloqueado). / Could not save on this device.");/* es-audit3 */
  user=targetId;store.set("session",user);
  unifiedSetEs({uid,email,username,provider,profileId:targetId,
    display,lastSyncedAt:null});
@@ -2394,6 +2404,8 @@ async function unifiedAuthEs(mode){
   if(!isEmail&&!/^[a-z0-9_-]{2,24}$/.test(username))
    return setUnifiedStatusEs("err",
     "Usuario: 2–24 letras/números. O usa tu email. / Username 2–24 characters, or use email.");
+  if(!isEmail&&(username==="guest"||username.indexOf("cloud-")===0))return setUnifiedStatusEs("err",/* es-audit3: guest would wipe guest profile */
+   "Ese usuario está reservado; elige otro. / That username is reserved.");
   if(pass.length<4)return setUnifiedStatusEs("err",
    "Contraseña: mínimo 4 caracteres. / Password at least 4 characters.");
   if(isEmail&&pass.length<6)return setUnifiedStatusEs("err",
@@ -2425,7 +2437,7 @@ async function unifiedAuthEs(mode){
    if(mode==="create"){
     try{cred=await fb.auth.createUserWithEmailAndPassword(email,fbPass)}
     catch(e){if(e&&e.code==="auth/email-already-in-use")
-      cred=await fb.auth.signInWithEmailAndPassword(email,fbPass);
+      try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}catch(e2){throw new Error("Esa cuenta ya existe y la contraseña no coincide; usa Entrar. / Account exists, password does not match — use Sign in.")}/* es-audit3 */
      else throw e}
    }else{
     try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}
@@ -2444,24 +2456,27 @@ async function unifiedAuthEs(mode){
   setUnifiedStatusEs("err",(mode==="google"?"Google falló / Google failed: ":"")
    +cloudErrEs(e));
  }finally{unifiedBusyEs=false}}
-async function unifiedForgotEs(){
+async function unifiedForgotEs(){if(unifiedBusyEs)return;/* es-audit3 */
  const ident=String((($("#uni-user-es")||{}).value)||"").trim().toLowerCase();
  if(!unifiedIsEmailEs(ident))
   return setUnifiedStatusEs("err",
    "El restablecimiento es para cuentas de email: escribe tu email arriba. / Password reset needs an email account.");
+ unifiedBusyEs=true;
  try{const fb=await loadFirebaseEs();
   await fb.auth.sendPasswordResetEmail(ident);
   setUnifiedStatusEs("ok","Email de restablecimiento enviado a "+ident+".");
- }catch(e){setUnifiedStatusEs("err",cloudErrEs(e))}}
+ }catch(e){setUnifiedStatusEs("err",cloudErrEs(e))}finally{unifiedBusyEs=false}}
+let unifiedSyncingEs=false;/* es-audit3 */
 async function unifiedSyncNowEs(quiet){
- const u=unifiedGetEs();if(!u)return false;
+ const u=unifiedGetEs();if(!u||unifiedSyncingEs)return false;
+ unifiedSyncingEs=true;
  try{const fb=await loadFirebaseEs();const cu=fb.auth.currentUser;
   if(!cu||cu.uid!==u.uid)throw new Error("Sesión caducada: entra otra vez. / Session expired — sign in again.");
   await unifiedPushEs(fb,u.uid,u.display||user||"Sonoro");
   if(!quiet)setUnifiedStatusEs("ok","Sincronizado ✓ / Synced ✓");
   return true;
  }catch(e){if(!quiet)setUnifiedStatusEs("err",
-   "Sincronización falló / Sync failed: "+cloudErrEs(e));return false}}
+   "Sincronización falló / Sync failed: "+cloudErrEs(e));return false}finally{unifiedSyncingEs=false}}
 async function unifiedSignOutEs(){
  if(unifiedBusyEs)return;unifiedBusyEs=true;
  try{const fb=await loadFirebaseEs();await fb.auth.signOut()}catch(e){}
@@ -2495,7 +2510,7 @@ function unifiedHtmlEs(){
    ?`<p class="small"><b>Perfil antiguo: ${esc(user)}.</b> Escribe tu PIN/contraseña antiguo una vez (o usa Google) y todo se fusiona en una cuenta. Nada se pierde. / Old profile found — enter old PIN once to merge.</p>`
    :`<p class="small">Un solo inicio de sesión para todo. El progreso de invitado se fusiona. / One sign-in for everything; guest progress merges in.</p>`;
   h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o email / Username or email" value="${esc(localOnly?user:"")}">
-   <input id="uni-pass-es" type="password" autocomplete="current-password" placeholder="Contraseña (el PIN antiguo vale) / Password (old PIN works)">
+   <input id="uni-pass-es" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')unifiedAuthEs('signin')" placeholder="Contraseña (el PIN antiguo vale) / Password (old PIN works)"><!-- es-audit3 -->
    <button onclick="unifiedAuthEs('signin')">Entrar / Sign in</button>
    <button class="alt" onclick="unifiedAuthEs('create')">Crear cuenta / Create account</button>
    <button class="alt" onclick="unifiedAuthEs('google')">Continuar con Google</button>
@@ -2525,7 +2540,7 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
    Pure presentation: never touches audio, scoring or storage. */
 (function(){
 "use strict";
-var ES=(document.documentElement.lang||"").indexOf("es")===0;
+var ES=((document.documentElement.lang||"").indexOf("es")===0||/Sonoro ES/.test(document.title||"")) /* es-audit3 */;
 var reduced=false;try{reduced=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
 var seen={},lastHeading="",celebrating=false;
 function msg(score){
@@ -2654,7 +2669,7 @@ window.SonoroAnim={celebrate:celebrate,countUp:countUp,scan:scan};
 (function(){
 "use strict";
 var ES=(typeof document!=="undefined"&&document.documentElement&&
-  (document.documentElement.lang||"").indexOf("es")===0);
+  ((document.documentElement.lang||"").indexOf("es")===0||/Sonoro ES/.test(document.title||"")) /* es-audit3 */);
 function L(en,es){return ES?es:en}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
   return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -2845,7 +2860,7 @@ function brainReply(brain,text){
   var t=String(text||"").trim(),low=norm(t);brain.turn++;
   /* audit-fix: self-harm guardrail (ES+EN) — supportive reply + SG help,
      never a generic follow-up question */
-  if(/matarme|suicid|hacerme dano|quiero morir|no quiero vivir|hurt myself|kill myself|self harm|suicide|want to die/.test(low))
+  if(/matarme|me quiero matar|quiero matarme|suicid|hacerme dano|me hago dano|quiero morir|no quiero vivir|no quiero seguir viviendo|acabar con mi vida|quitarme la vida|autolesion|我想自杀|不想活了|hurt myself|kill myself|self harm|want to die|suicide/.test(low))
     return L("I'm really glad you told me. You matter, and you don't have to carry this alone — please tell a trusted adult right now. In Singapore you can call Samaritans of Singapore any time on 1767 (free, 24h), or 995/999 if you might act on these feelings. I'll stay here with you; we can talk about anything else when you're ready.",
              "Me alegra mucho que me lo digas. Importas, y no tienes que cargar con esto solo: cuéntaselo ahora a un adulto de confianza. En Singapur puedes llamar gratis a Samaritans of Singapore al 1767 (24 h), o al 995/999 si crees que podrías hacerte daño. Me quedo aquí contigo; hablamos de otra cosa cuando quieras.");
   var earlyTopic=detectTopic(t);if(earlyTopic)brain.topic=earlyTopic.id;
@@ -4070,7 +4085,7 @@ add();
 (function(){
 "use strict";
 var ES=(typeof document!=="undefined"&&document.documentElement&&
-  (document.documentElement.lang||"").indexOf("es")===0);
+  ((document.documentElement.lang||"").indexOf("es")===0||/Sonoro ES/.test(document.title||"")) /* es-audit3 */);
 function L(en,es){return ES?es:en}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD")
@@ -4181,7 +4196,7 @@ var UNSAFE="kill murder bomb weapon gun knife suicide sex sexual naked porn drug
 var RUDE="fuck shit bitch bastard idiot stupid damn crap pendejo mierda idiota estupido gilipollas puta puto cabron joder hostia maricon zorra";
 function guard(text){
   var t=norm(text);
-  if(/matarme|suicid|hacerme dano|quiero morir|no quiero vivir|hurt myself|kill myself|self harm|want to die/.test(t))return "selfharm";
+  if(/matarme|me quiero matar|quiero matarme|suicid|hacerme dano|me hago dano|quiero morir|no quiero vivir|no quiero seguir viviendo|acabar con mi vida|quitarme la vida|autolesion|我想自杀|不想活了|hurt myself|kill myself|self harm|want to die/.test(t))return "selfharm";
   if(/credit card|bank account|phone number|exam answers|tarjeta de credito|cuenta bancaria|numero de telefono|mi direccion es|vivo en la calle|my address is|i live at/.test(t))return "unsafe";
   if(has(t,UNSAFE))return "unsafe";
   if(/hate you|shut up/.test(t))return "rude";
@@ -4285,7 +4300,7 @@ function goalStepsHtml(S){
 var MEM_ART={cafe:"el café",te:"el té",chocolate:"el chocolate",zumo:"el zumo",agua:"el agua",leche:"la leche",pastel:"el pastel",bocadillo:"el bocadillo",queso:"el queso",pollo:"el pollo",arroz:"el arroz",ensalada:"la ensalada",sopa:"la sopa",fruta:"la fruta",pan:"el pan",huevo:"el huevo",pizza:"la pizza",hamburguesa:"la hamburguesa",zapatos:"los zapatos",camisa:"la camisa",vestido:"el vestido",pantalon:"el pantalón",chaqueta:"la chaqueta",regalo:"el regalo",libro:"el libro",billete:"el billete",habitacion:"la habitación",llave:"la llave",maleta:"la maleta",mapa:"el mapa",medicina:"la medicina",mesa:"la mesa",menu:"el menú",cuenta:"la cuenta",tarjeta:"la tarjeta",examen:"el examen",tarea:"la tarea",clase:"la clase"};
 function memRef(S){
   var m=sceneInit(S);
-  if(m.items.length)return m.items[0];
+  if(m.items.length)return m.items[m.items.length-1];/* es-audit3: latest item */
   return "";
 }
 function memArt(S){var it=memRef(S);return MEM_ART[it]||it}
@@ -4477,7 +4492,8 @@ function pumpNeural(){
     var id=++neural.seq;
     var to=setTimeout(function(){if(neural.pending[id]){delete neural.pending[id];
       neural.loading=false;neural.busy=false;neural.failUntil=Date.now()+120000;
-      job.reject(new Error("neural voice timed out"));pumpNeural();}},neural.ready?30000:120000);
+      job.reject(new Error("neural voice timed out"));/* es-audit3: hung worker must not run next job concurrently */
+      try{neural.worker&&neural.worker.terminate()}catch(e){}neural.worker=null;neural.ready=false;pumpNeural();}},neural.ready?30000:120000);
     neural.pending[id]={resolve:function(b){clearTimeout(to);job.resolve(b)},
                         reject:function(e){clearTimeout(to);job.reject(e)}};
     if(!neural.ready&&!neural.loading){neural.loading=true;
@@ -4555,9 +4571,11 @@ function playBlob(blob,gen){
     if(gen!==neural.gen)return resolve(false);
     var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
     a.onplay=function(){setTalking(true);setVoiceStatus(L("🎙️ Neural voice","🎙️ Voz neural"))};
-    a.onended=function(){setTalking(false);URL.revokeObjectURL(url);resolve(true)};
-    a.onerror=function(){setTalking(false);URL.revokeObjectURL(url);resolve(false)};
-    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){resolve(false)});
+    var done=false,fin=function(v){if(done)return;done=true;clearInterval(iv);setTalking(false);URL.revokeObjectURL(url);resolve(v)};/* es-audit3 */
+    var iv=setInterval(function(){if(gen!==neural.gen)fin(false)},200);
+    a.onended=function(){fin(true)};
+    a.onerror=function(){fin(false)};
+    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){fin(false)});
   });
 }
 function speak(text,force,speed){
@@ -4784,8 +4802,8 @@ function runDiagnostics(){
     var measured=S.report.diag.filter(function(d){return d.status==="measured"});
     if(measured.length){
       S.report.phonemeAvg=Math.round(measured.reduce(function(a,d){return a+d.overall},0)/measured.length);
-      if(!S.report.trial&&!S.report.diagSaved){
-        if(saveReport(S.report.phonemeAvg," · fonemas"))S.report.diagSaved=true;
+      if(!S.report.trial&&!S.report.saved&&!S.report.diagSaved){/* es-audit3: one save per scene */
+        if(saveReport(S.report.phonemeAvg," · fonemas")){S.report.diagSaved=true;S.report.saved=true;}
       }
     }
     render();
@@ -4798,7 +4816,7 @@ function diagHtml(){
    '<p class="small">Método: modelo acústico de fonemas en tu dispositivo, solo con audio real de esta escena. '+
    'Las frases escritas o sin audio se marcan «sin medir»: nunca inventamos una nota de fonemas desde el texto.</p>';
   if(r.phonemeAvg!=null)h+='<p><b>Media de fonemas (frases medidas): '+r.phonemeAvg+'/100</b>'+
-    (r.diagSaved?" · guardado en Progreso ✓":r.trial?" · escena de prueba, no guardado":"")+"</p>";
+    (r.trial?" · escena de prueba, no guardado":r.saved?" · la escena ya cuenta una vez en Progreso ✓":"")/* es-audit3 */+"</p>";
   r.diag.forEach(function(d,i){
     h+='<div class="ai-diag-row"><div data-no-i18n><b>'+(i+1)+". "+esc(d.text)+"</b></div>";
     if(d.status==="measured"){
@@ -4838,7 +4856,7 @@ function reportHtml(){
         "Objetivo cumplido: ¡terminaste la escena con educación!")
       :"🎯 "+L("Goal not finished yet — next time, try to reach a polite ending (thank you + goodbye).",
         "Objetivo sin terminar: la próxima vez intenta un final educado (gracias + adiós)."))+"</p>"+
-   "<p>🗣️ "+r.turns+" "+L("turns","turnos")+" · "+r.words+" "+L("words","palabras")+
+   "<p>🗣️ "+r.turns+" "+L(r.turns===1?"turn":"turns",r.turns===1?"turno":"turnos")+" · "+r.words+" "+L(r.words===1?"word":"words",r.words===1?"palabra":"palabras")+/* es-audit3 */
    " · "+r.unique+" "+L("different words","palabras distintas")+"</p>"+
    (r.fixes.length?"<h3>✏️ "+L("Say it even better","Dilo aún mejor")+"</h3><ul>"+
      r.fixes.map(function(f){return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b></li>"}).join("")+"</ul>":"")+
@@ -4854,6 +4872,7 @@ function reportHtml(){
 }
 function addUser(text,audio,spoken){
   text=String(text||"").trim();if(!text)return;
+  if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
   S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
   var reply=npcReply(S,text);
   S.turns.push({who:"npc",text:reply});
@@ -4861,6 +4880,32 @@ function addUser(text,audio,spoken){
                          "¡Escena completa! Termina para ver tu informe o sigue hablando.")
                       :L("Your turn — say anything.","Tu turno: di lo que quieras.");
   render();speak(reply);
+}
+/* es-audit3: capture lived in the Talk closure, so scene mic threw ReferenceError */
+function startCapture(){
+  if(!S||S._cap||!navigator.mediaDevices||typeof MediaRecorder==="undefined")return;
+  var cap={chunks:[],mr:null,stream:null,done:null};
+  cap.done=new Promise(function(res){cap._res=res});S._cap=cap;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
+   .then(function(stream){
+     if(!S||S._cap!==cap){stream.getTracks().forEach(function(t){t.stop()});cap._res(null);return;}
+     cap.stream=stream;
+     try{cap.mr=new MediaRecorder(stream)}catch(e){cap._res(null);return;}
+     cap.mr.ondataavailable=function(e){if(e.data&&e.data.size)cap.chunks.push(e.data)};
+     cap.mr.onstop=function(){try{cap.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+       cap._res(cap.chunks.length?new Blob(cap.chunks,{type:cap.mr.mimeType||"audio/webm"}):null)};
+     try{cap.mr.start()}catch(e){cap._res(null)}
+   }).catch(function(){cap._res(null)});
+}
+function stopCapture(keep){
+  if(!S||!S._cap)return Promise.resolve(null);
+  var cap=S._cap;S._cap=null;
+  if(!keep){try{if(cap.mr&&cap.mr.state!=="inactive")cap.mr.stop()}catch(e){}
+    try{if(cap.stream)cap.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+    return Promise.resolve(null);}
+  try{if(cap.mr&&cap.mr.state!=="inactive")cap.mr.stop();
+      else if(cap.stream)cap.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
+  return Promise.race([cap.done,new Promise(function(res){setTimeout(function(){res(null)},2500)})]);
 }
 function startListening(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -5006,10 +5051,10 @@ function wire(){
       box.innerHTML=recordUI(d.text,function(sc){
         var r=diagFromScore(sc);
         if(r){Object.keys(r).forEach(function(k){d[k]=r[k]});}
-        if(d.status==="measured"&&!S.report.trial&&!S.report.diagSaved){
+        if(d.status==="measured"&&!S.report.trial&&!S.report.saved&&!S.report.diagSaved){
           var measured=S.report.diag.filter(function(x){return x.status==="measured"});
           S.report.phonemeAvg=Math.round(measured.reduce(function(a,x){return a+x.overall},0)/measured.length);
-          if(saveReport(S.report.phonemeAvg," · fonemas"))S.report.diagSaved=true;}
+          if(saveReport(S.report.phonemeAvg," · fonemas")){S.report.diagSaved=true;S.report.saved=true;}}
         setTimeout(render,600);
       },20);};});
   if(q("ai-send"))q("ai-send").onclick=function(){
@@ -5042,6 +5087,7 @@ function wire(){
   if(q("ai-help-input"))q("ai-help-input").onkeydown=function(e){if(e.key==="Enter")doHelp()};
 }
 function openSceneAI(id,title,npc,opening,cat){
+  if(S&&S.listening)stopListening(false);stopSpeak();/* es-audit3 */
   id=String(id||"daily");title=String(title||id).slice(0,120);
   npc=String(npc||"NPC").slice(0,60);
   opening=String(opening||(ES?"¡Hola! ¿En qué puedo ayudarte?":"Hello! How can I help you today?")).slice(0,400);
@@ -5259,7 +5305,7 @@ var NOUNS=[
  ["盐","salt","sal","la sal","","f"],["冰","ice","hielo","el hielo","","m"],
  ["票","ticket","un billete","el billete","billetes","m"],["房间","room","una habitación","la habitación","habitaciones","f"],
  ["钥匙","key","la llave","la llave","llaves","f"],["行李","luggage","el equipaje","el equipaje","","m"],
- ["地图","map","un mapa","el mapa","mapas","m"],["厕所","toilet","el baño","el baño","baños","m"],
+ ["地图","map","un mapa","el mapa","mapas","m"],["厕所","toilet","el baño","el baño","baños","m"],["洗手间","bathroom","el baño","el baño","baños","m"],["卫生间","restroom","el baño","el baño","baños","m"],["洗手间","washroom","el baño","el baño","baños","m"],/* es-audit3 */
  ["药店","pharmacy","la farmacia","la farmacia","farmacias","f"],["医院","hospital","el hospital","el hospital","hospitales","m"],
  ["医生","doctor","un médico","el médico","médicos","m"],["药","medicine","una medicina","la medicina","medicinas","f"],
  ["桌子","table","una mesa","la mesa","mesas","f"],["菜单","menu","el menú","el menú","menús","m"],
@@ -5292,6 +5338,11 @@ function sosHelp(input){
   var low=s.toLowerCase(),n=findNoun(s);
   function out(say,simple,note){return{say:say,simple:simple||say,note:note||""}}
   var zh=/[\u4e00-\u9fff]/.test(s);
+  /* es-audit3: two clauses must not drop half the meaning */
+  if(/头疼|头痛|headache/.test(low)&&/医生|doctor/.test(low))
+    return out("Me duele la cabeza. Necesito un médico, por favor.","Me duele la cabeza. Necesito un médico.");
+  if(/多少钱|how much/.test(low)&&n&&/我想|我要|quiero|want|点|买|喝|吃/.test(low))
+    return out("Quisiera "+n[2]+", por favor. ¿Cuánto cuesta?","Quiero "+n[2]+". ¿Cuánto cuesta?");
   /* medical / feelings (gender-neutral phrasing) */
   if(/头疼|头痛|headache/.test(low))return out("Me duele la cabeza. ¿Tienes una medicina?","Me duele la cabeza.");
   if(/肚子疼|胃疼|stomach ?ache|stomach hurts/.test(low))return out("Me duele el estómago.","Me duele el estómago.");
@@ -5364,8 +5415,8 @@ function sosHelp(input){
     return out("No tengo.","No tengo.");}
   if(/不用了|no need|never mind/.test(low))return out("No hace falta, gracias.","No, gracias.");
   /* want / need / order (quisiera = polite, quiero = simple) */
-  var qty=(s.match(/两|二|two/)||low.match(/\btwo\b/))?"dos ":
-          (s.match(/三|three/)||low.match(/\bthree\b/))?"tres ":"";
+  var qty=(s.match(/两|二/)||low.match(/\b(two|2)\b/))?"dos ":/* es-audit3 */
+          (s.match(/三/)||low.match(/\b(three|3)\b/))?"tres ":"";
   if(/我想去|我要去|want to go|would like to go/.test(low)){
     if(n){var dest=n[3].indexOf("el ")===0?"al "+n[3].slice(3):"a "+n[3];
       return out("Quisiera ir "+dest+", por favor.","Quiero ir "+dest+".");}
@@ -5407,10 +5458,31 @@ var SIMPLE_ES={hola:"saludo para empezar",gracias:"palabra para dar las gracias"
 var FORM_ES={quieres:"querer",quiere:"querer",queremos:"querer",puedes:"poder",puede:"poder",tienes:"tener",tiene:"tener",tenemos:"tener",necesitas:"necesitar",necesita:"necesitar",gustan:"gustar",encantan:"encantar",prefieres:"preferir",prefiere:"preferir",buscas:"buscar",busca:"buscar",cuesta:"costar",cuestan:"costar",duele:"doler",siento:"sentir",sientes:"sentir",voy:"ir",vas:"ir",va:"ir",vamos:"ir",vienen:"venir",viene:"venir",hablo:"hablar",hablas:"hablar",habla:"hablar",como:"comer",comes:"comer",come:"comer",bebo:"beber",bebes:"beber",bebe:"beber",pago:"pagar",pagas:"pagar",paga:"pagar",compro:"comprar",compras:"comprar",compra:"comprar",ayudo:"ayudar",ayuda:"ayudar",aprendo:"aprender",aprende:"aprender",trabajo:"trabajar",trabaja:"trabajar",vivo:"vivir",vives:"vivir",vive:"vivir",estoy:"estar",estas:"estar",estamos:"estar",cansada:"cansado",felices:"feliz",grandes:"grande",pequena:"pequeno",pequenas:"pequeno",buena:"bueno",buenas:"bueno",nueva:"nuevo",amiga:"amigo",amigos:"amigo",amigas:"amigo",perros:"perro",gatos:"gato",libros:"libro",zapatos:"zapato",habitaciones:"habitacion",billetes:"billete",maletas:"maleta",medicinas:"medicina",manzanas:"manzana",huevos:"huevo",naranjas:"naranja",gracias:"gracias"};
 function stripAcc(s){return String(s||"").toLowerCase().replace(/ñ/g,"\uE000").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\uE000/g,"ñ").replace(/[^a-zñ]/g,"")}
 function lookupWord(raw){
-  var w=String(raw||"").trim(),low=w.toLowerCase(),key=stripAcc(w);
+  var w=String(raw||"").trim(),low=w.toLowerCase().replace(/^[¿¡"'«(]+|[.,;:!?%"'»)]+$/g,""),key=stripAcc(w);
+  /* es-audit3: accent pairs are different words; norm lookup conflated them */
+  var EXACT={"sí":["palabra para decir que sí","yes","是的"],"si":["condición: si pasa algo","if","如果"],
+   "tú":["la persona con quien hablo","you","你"],"tu":["de ti: tu casa","your","你的"],
+   "él":["un hombre o un chico","he / him","他"],"el":["artículo masculino: el perro","the (masc.)","这/那（阳性）"],
+   "mí":["para mí","me","我"],"mi":["de mí: mi casa","my","我的"],
+   "sé":["yo sé algo","I know","我知道"],"se":["pronombre: se levanta","himself/herself","他/她自己"],
+   "más":["cantidad mayor","more","更多"],"mas":["pero (formal)","but","但是"],
+   "té":["bebida caliente","tea","茶"],"te":["a ti: te llamas","you (object)","你"],
+   "está":["él o ella está en un lugar","is (place/state)","在/是（状态）"],"esta":["esta cosa, cerca","this (fem.)","这个（阴性）"],
+   "papá":["padre","dad","爸爸"],"papa":["patata","potato","土豆"],
+   "mamá":["madre","mum","妈妈"],"mama":["pecho (anatomía)","breast","乳房"],
+   "cómo":["pregunta: ¿cómo estás?","how","怎么"],"como":["yo como / parecido a","I eat / like","我吃/像"],
+   "qué":["pregunta: ¿qué es?","what","什么"],"que":["que conecta frases","that / which","连接词"],
+   "dónde":["pregunta de lugar","where","哪里"],"cuándo":["pregunta de tiempo","when","什么时候"],
+   "quién":["pregunta de persona","who","谁"],"cuál":["pregunta de elección","which","哪一个"],
+   "cuánto":["pregunta de cantidad/precio","how much","多少"],"dé":["dé: forma de dar","give (formal)","给（您）"]};
+  if(EXACT[low])return{word:w,key:key,base:key,entry:[EXACT[low][1],EXACT[low][2]],simple:EXACT[low][0]};
+  var ENCL={"vámonos":"ir","dímelo":"decir","dime":"decir","dámelo":"dar","ayúdame":"ayudar",
+   "mírame":"mirar","escúchame":"escuchar","perdóname":"perdonar","levántate":"levantarse",
+   "siéntate":"sentarse","cuéntame":"contar","enséñame":"enseñar"};
   var dict=(typeof DATA!=="undefined"&&DATA.dict)||{};
   var normMap=(typeof DICT_NORM!=="undefined")?DICT_NORM:{};
   var entry=dict[low]||dict[key]||normMap[key]||null,base=key;
+  if(!entry&&ENCL[low]){base=ENCL[low];entry=dict[base]||normMap[stripAcc(base)]||null;}
   if(!entry&&FORM_ES[key]){base=FORM_ES[key];entry=dict[base]||normMap[base]||null;}
   if(!entry&&base===key&&key.length>3&&key.slice(-1)==="s"){base=key.slice(0,-1);entry=dict[base]||normMap[base]||null;}
   if(!entry&&base===key&&key.length>3&&key.slice(-2)==="es"){base=key.slice(0,-2);entry=dict[base]||normMap[base]||null;}
@@ -5448,9 +5520,10 @@ function openWord(raw){
   var pop=document.getElementById("wordpop");
   if(!pop){pop=document.createElement("div");pop.id="wordpop";document.body.appendChild(pop);}
   var st=settings(),ui=st.uiLang||"es",cap=st.cap||"en",wtr=st.wordTr||"en";
-  var showZh=(wtr==="zh"||cap==="zh"),showEn=(ui==="en"||ui==="both"||wtr==="en"||cap==="en");
+  var showZh=(wtr==="zh"),showEn=(ui==="en"||ui==="both"||wtr==="en");/* es-audit3: captions setting must not drive popup */
   var en=info.entry?info.entry[0]:"",zh=info.entry?info.entry[1]:"";
-  var saved=false;try{saved=profile().words.indexOf(info.key)>=0||profile().words.indexOf(info.base)>=0}catch(e){}
+  var saved=false;try{var pairW=/^(sí|si|tú|tu|él|el|mí|mi|sé|se|dé|de|más|mas|té|te|está|esta|papá|papa|mamá|mama|cómo|como|qué|que)$/i.test(info.word);
+   saved=profile().words.some(function(x){return pairW?x.toLowerCase()===info.word.toLowerCase():stripAcc(x)===info.key||stripAcc(x)===stripAcc(info.base)})}catch(e){}/* es-audit3 */
   pop.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Palabra '+escHtml(info.word)+'">'+
    '<button type="button" class="alt x" id="wp-close" aria-label="Cerrar">✕</button>'+
    "<h3>"+escHtml(info.word)+"</h3>"+
