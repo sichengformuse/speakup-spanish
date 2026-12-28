@@ -257,7 +257,7 @@ const FUNC_WORDS={el:["the (masc.)","这/那（阳性）"],la:["the (fem.)","这
 for(const k in FUNC_WORDS)if(!DATA.dict[k])DATA.dict[k]=FUNC_WORDS[k];
 /* es-audit2-fix: drill words that had no dictionary entry showed no
    translation in Práctica/Palabras; fill the gaps (EN + ZH). */
-Object.assign(DATA.dict,Object.fromEntries(Object.entries({mesa:["table","桌子"],luna:["moon","月亮"],"papá":["dad","爸爸"],"España":["Spain","西班牙"],"señor":["Mr / sir","先生"],llave:["key","钥匙"],yo:["I","我"],carro:["car","汽车"],"rápido":["fast","快"],ojo:["eye","眼睛"],junio:["June","六月"],zapato:["shoe","鞋"],cena:["dinner","晚餐"],cero:["zero","零"],hambre:["hunger","饿"],hotel:["hotel","酒店"],hijo:["son","儿子"],vaso:["glass","杯子"],abuelo:["grandfather","爷爷/外公"],"teléfono":["phone","电话"],"inglés":["English","英语"]}).filter(([k])=>!DATA.dict[k])));
+Object.assign(DATA.dict,Object.fromEntries(Object.entries({mesa:["table","桌子"],luna:["moon","月亮"],"papá":["dad","爸爸"],"España":["Spain","西班牙"],"señor":["Mr / sir","先生"],llave:["key","钥匙"],yo:["I","我"],carro:["car","汽车"],"rápido":["fast","快"],ojo:["eye","眼睛"],junio:["June","六月"],zapato:["shoe","鞋"],cena:["dinner","晚餐"],cero:["zero","零"],hambre:["hunger","饿"],hotel:["hotel","酒店"],hijo:["son","儿子"],vaso:["glass","杯子"],abuelo:["grandfather","爷爷/外公"],"teléfono":["phone","电话"],"inglés":["English","英语"],"conversación":["conversation","对话"],"sencilla":["simple (fem.)","简单的"],"sencillo":["simple","简单的"],"nivel":["level","水平"],"llegar":["to arrive / to reach","到达"],"llegaré":["I will arrive / reach","我将到达"]}).filter(([k])=>!DATA.dict[k])));
 const DICT_NORM={},WORDS_NORM={};
 for(const k in DATA.dict){const n=norm(k)[0];if(n&&!DICT_NORM[n])DICT_NORM[n]=DATA.dict[k]}
 for(const k in DATA.words){const n=norm(k)[0];if(n&&!WORDS_NORM[n])WORDS_NORM[n]=DATA.words[k]}
@@ -290,7 +290,7 @@ const AE={el:new Audio(),gen:0,src:null,timer:null,pending:null,
   return this.playFile("assets/audio/words-sprite.m4a?v=6",m[0],m[1],rate||1)},
  tts(text,rate){this.kill();const g=this.gen;return new Promise(res=>{
    if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){toast("Este navegador no tiene voz. Usa Chrome.");return res(false)}
-   const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=(rate||1)*0.92;
+   const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=(rate||1);
    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.startsWith("es"));if(v)u.voice=v;
    let done=false;const fin=v=>{if(!done){done=true;if(this.pending===fin)this.pending=null;res(v&&g===this.gen)}};this.pending=fin;
    u.onend=()=>fin(true);u.onerror=()=>fin(false);
@@ -299,6 +299,8 @@ const AE={el:new Audio(),gen:0,src:null,timer:null,pending:null,
    setTimeout(()=>{if(g===this.gen)try{speechSynthesis.speak(u)}catch(e){fin(false)}},60);
    setTimeout(()=>fin(true),Math.max(20000,String(text).length*220));});}
 };
+function uiBiEs(es,en){let m="es";try{m=profile().settings.uiLang||"es"}catch(e){} if(m==="en")return en;if(m==="both")return es.length>60?es+" ("+en+")":es+" / "+en;return es}
+function cardSubEs(x){const st=profile().settings; if(st.uiLang==="es"&&st.cap!=="zh")return ""; return st.cap==="zh"?(x.titleZh||""):(x.titleEn||"")}
 let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>t.style.display="none",3400)}
 /* ---------- accounts (local profiles, PIN hashed) ---------- */
 async function hashPin(pin,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+":"+pin));
@@ -324,7 +326,7 @@ function normalizeProfileEs(raw){
    title:String(x.title||"Práctica").slice(0,120),
    score:Math.max(0,Math.min(100,Math.round(+x.score)))}));
  p.words=(Array.isArray(p.words)?p.words:[])
-  .filter(w=>typeof w==="string"&&w.trim()).slice(0,1000);
+  .filter(w=>typeof w==="string"&&w.trim()&&w.trim().toLowerCase()!=="gole").slice(0,1000);
  p.custom=(Array.isArray(p.custom)?p.custom:[])
   .filter(c=>c&&typeof c==="object"&&Array.isArray(c.sents)).slice(0,100)
   .map((c,i)=>Object.assign({},c,{
@@ -564,35 +566,101 @@ function discardDiagEs(){
  p.diag=(lastDiagPrev===undefined?null:lastDiagPrev);
  lastDiagPrev=undefined;saveProfile(p);
  toast("Diagnóstico eliminado.");go("progress")}
+/* sonoro-es-audit4: energy/RMS silence gate. Silent or near-silent
+   audio gets NO score (never a transcript/phoneme fallback score),
+   completeness 0 and fluency capped at 0. Same audio + target is
+   cached, so re-checking identical audio cannot change the score. */
+function sonoroEnergyStatsEs(samples,sampleRate){
+ const n=samples?samples.length:0,sr=sampleRate||16000;
+ let peak=0,sum=0;for(let i=0;i<n;i++){const v=+samples[i]||0;
+  if(Math.abs(v)>peak)peak=Math.abs(v);sum+=v*v}
+ const rms=n?Math.sqrt(sum/n):0,frame=Math.max(1,Math.round(sr*0.02));
+ let frames=0,active=0;
+ for(let i=0;i+frame<=n;i+=frame){let fs=0;
+  for(let j=i;j<i+frame;j++)fs+=(+samples[j]||0)*(+samples[j]||0);
+  frames++;if(Math.sqrt(fs/frame)>0.01)active++}
+ const activeFrac=frames?active/frames:0,duration=n/sr;
+ const silent=duration<0.25||rms<0.0035||peak<0.02||activeFrac<0.02;
+ return{rms:rms,peak:peak,activeFrac:activeFrac,duration:duration,
+  silent:silent,completeness:silent?0:null,fluency:silent?0:null}}
+async function sonoroAudioGateEs(blob){
+ try{
+  const buf=await blob.arrayBuffer();
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  const ctx=new AC();
+  try{const dec=await ctx.decodeAudioData(buf.slice(0));
+   const ch=dec.getChannelData(0);
+   return sonoroEnergyStatsEs(ch,dec.sampleRate)}
+  finally{try{ctx.close()}catch(e){}}
+ }catch(e){return null}}
+function sonoroSilentErrorEs(gate){
+ const err=new Error("No se oyó voz clara (silencio o casi silencio). Sin nota: fluidez — · completitud 0%. Habla más cerca del micrófono y graba otra vez.");
+ err.silent=true;err.gate=gate||{silent:true,completeness:0,fluency:0};
+ err.completeness=0;err.fluency=0;err.overall=null;return err}
+const sonoroScoreCacheEs=new Map();
+async function sonoroBlobKeyEs(blob,target){
+ try{const buf=new Uint8Array(await blob.arrayBuffer());
+  let h=2166136261;for(let i=0;i<buf.length;i++){h^=buf[i];h=Math.imul(h,16777619)}
+  return String(target)+"|"+buf.length+"|"+(h>>>0).toString(36)}
+ catch(e){return null}}
 function recordUI(targetText,onScore,autoStopSec){
  if(typeof onScore==="number"){autoStopSec=onScore;onScore=null}
  const id="rec"+(++recSeq);recTargets[id]={target:targetText,onScore:onScore||null,auto:autoStopSec||0};
  setTimeout(()=>wireRecorder(id),0);
- return `<div class="card" id="${id}"><div class="small">🎤 Lee en voz alta:</div>
+ return `<div class="card rec-card" id="${id}"><div class="small">🎤 Lee en voz alta:</div>
  <div class="sent">${esc(targetText)}</div>
- <div class="meter"><i class="lvl"></i></div><div class="recmsg small">Pulsa grabar y lee. Corrección por fonemas en tu dispositivo (modelo acústico; la primera vez carga el modelo). Si no carga, reconocimiento es-ES de respaldo (en Chrome ese audio puede enviarse a Google).</div>
+ <div class="meter" aria-hidden="true"><i class="lvl"></i></div><div class="recmsg small" role="status">Pulsa Grabar, lee y pulsa Parar. Después pulsa Comprobar una sola vez para ver tu nota. Corrección por fonemas en tu dispositivo; si no carga, reconocimiento es-ES de respaldo (en Chrome ese audio puede enviarse a Google).</div>
  ${trialToggleHtml()}
- <button class="big rec recbtn">● Grabar</button>
- <button class="alt upbtn">Subir audio</button><input type="file" class="upfile" accept="audio/*" style="display:none">
- <div class="recout"></div></div>`}
+ <div class="rec-controls">
+ <button type="button" class="big rec recbtn">● Grabar</button>
+ <button type="button" class="big checkbtn" disabled>✓ Comprobar</button>
+ <button type="button" class="alt upbtn">Subir audio</button><input type="file" class="upfile" accept="audio/*" style="display:none" aria-label="Subir audio">
+ </div>
+ <div class="recout" aria-live="polite"></div></div>`}
 function wireRecorder(id){
  const root=document.getElementById(id);if(!root||root.dataset.wired)return;root.dataset.wired=1;
  const target=recTargets[id].target,autoStop=recTargets[id].auto,onScore=recTargets[id].onScore;
  const btn=root.querySelector(".recbtn"),msg=root.querySelector(".recmsg"),out=root.querySelector(".recout");
  wireTrialToggle(root);
+ const checkBtn=root.querySelector(".checkbtn");
+ let pendingBlob=null,pendingTranscript="",checked=false;
+ function setPending(blob,transcript){
+  pendingBlob=blob;pendingTranscript=transcript||"";checked=false;
+  if(checkBtn){checkBtn.disabled=!blob;checkBtn.textContent="✓ Comprobar"}
+  if(blob)msg.textContent="Grabación lista. Pulsa Comprobar para ver tu nota."}
+ function clearPending(){
+  pendingBlob=null;pendingTranscript="";checked=false;
+  if(checkBtn){checkBtn.disabled=true;checkBtn.textContent="✓ Comprobar"}}
+ if(checkBtn)checkBtn.onclick=async()=>{
+  if(!pendingBlob||checked||root.dataset.scoring)return;
+  checked=true;checkBtn.disabled=true;checkBtn.textContent="✓ Comprobando…";
+  root.dataset.scoring="1";msg.textContent="Corrigiendo cada sonido…";
+  const blob=pendingBlob,transcript=pendingTranscript,url=URL.createObjectURL(blob);
+  let sc=null,scoreErr=null;
+  try{sc=await phonemeScoreES(blob,target,msg)}
+  catch(err){sc=null;scoreErr=err}
+  if(!sc&&!(scoreErr&&scoreErr.silent))sc=transcript?scoreText(target,transcript):null;
+  if(sc&&transcript&&sc.method==="phoneme")sc.heard=transcript;
+  if(sc&&onScore)onScore(sc,target);
+  delete root.dataset.scoring;
+  checkBtn.textContent="✓ Comprobado";checkBtn.disabled=true;
+  msg.textContent=sc?"Corrección lista. Graba otra vez para un nuevo intento."
+   :(scoreErr&&scoreErr.silent?"Sin nota: no se oyó voz clara. Graba otra vez."
+     :"Sin nota esta vez: no se reconoció voz clara. Graba otra vez.");
+  out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc,blob)
+   :`<p class="small" role="alert">${esc(scoreErr&&scoreErr.message?scoreErr.message:"No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin audio claro no hay nota (nada inventado).")}</p>`);
+  const db=out.querySelector(".discard-run");
+  if(db)db.onclick=()=>{if(discardLastAttempt())
+    out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,
+      `<p class="small">🗑 Eliminado — este intento ya no cuenta en historial, jardín ni progreso.</p>`)}};
  root.querySelector(".upbtn").onclick=()=>root.querySelector(".upfile").click();
- root.querySelector(".upfile").onchange=async e=>{const f=e.target.files[0];e.target.value="";/* es-audit3: reset so same file re-uploads */if(!f)return;if(root.dataset.scoring){toast("Espera: aún estoy corrigiendo el audio anterior.");return}root.dataset.scoring="1";
-   if(f.size>25*1024*1024){delete root.dataset.scoring;out.innerHTML=`<p class="small">Ese audio es demasiado grande (máx. 25 MB). Graba una frase más corta.</p>`;return}
-   if(rec){delete root.dataset.scoring;out.innerHTML=`<p class="small">Para la grabación primero y luego sube el audio.</p>`;return}
-   out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio><p class="small">Corrigiendo cada sonido…</p>`;
-   let sc=null,upErr=null;try{sc=await phonemeScoreES(f,target,msg)}catch(err){sc=null;upErr=err}
-   if(sc&&onScore)onScore(sc,target);
-   /* es-audit2-fix: silence/too-short used to be reported as «modelo no
-      disponible»; say the real reason. */
-   out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio>`+(sc?reportHtml(target,sc,f):`<p class="small">${esc(upErr&&upErr.message?upErr.message:"No se pudo corregir el audio subido (modelo no disponible). Escúchalo y compáralo, o usa Grabar.")}</p>`);
-   const db=out.querySelector(".discard-run");
-   delete root.dataset.scoring;/* es-audit3 */
-   if(db)db.onclick=()=>{if(discardLastAttempt())out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,`<p class="small">🗑 Eliminado — este intento ya no cuenta.</p>`)}};
+ root.querySelector(".upfile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+   if(root.dataset.scoring){toast("Espera: aún estoy corrigiendo el audio anterior.");return}
+   if(f.size>25*1024*1024){out.innerHTML=`<p class="small" role="alert">Ese audio es demasiado grande (máx. 25 MB). Graba una frase más corta.</p>`;return}
+   if(rec){out.innerHTML=`<p class="small" role="alert">Para la grabación primero y luego sube el audio.</p>`;return}
+   out.innerHTML=`<audio controls src="${URL.createObjectURL(f)}"></audio><p class="small">Audio listo. Pulsa Comprobar para ver tu nota.</p>`;
+   setPending(f,"")};
  btn.onclick=async()=>{/* es-audit3: double-click opened two mic streams, one leaked live */
   if(btn.disabled)return;
   if(rec){if(rec.id===id)rec.stop();else toast("Ya hay una grabación en curso. Para esa primero.");return}
@@ -629,7 +697,7 @@ function wireRecorder(id){
     if(rec&&rec.id===id&&!rec.cancelled&&!srDead&&srFails<5)
       setTimeout(()=>{if(rec&&rec.id===id&&!rec.cancelled&&!srDead)try{sr.start()}catch(e){}},250)};sr.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture")srDead=true;else if(e.error==="network")srFails++;if(e.error&&e.error!=="no-speech"&&e.error!=="aborted")msg.textContent="Reconocimiento: "+e.error+". Sigue grabando y para al terminar."};try{sr.start()}catch(e){}}
   else msg.textContent="Grabando… (este navegador no tiene reconocimiento; usa Chrome para nota automática)";
-  btn.disabled=false;btn.textContent="■ Parar y corregir";btn.className="big stop recbtn";
+  clearPending();out.innerHTML="";btn.disabled=false;btn.textContent="■ Parar";btn.className="big stop recbtn";
   rec={id,cancelled:false,stop(){try{mr.stop()}catch(e){}}};
   /* es-audit2-fix: token-guard the auto-stop; the old timer also stopped
      a fresh re-recording in the same box. */
@@ -644,23 +712,8 @@ function wireRecorder(id){
     if(wasCancelled)return;
     const blob=new Blob(chunks,{type:mr.mimeType});
     const url=URL.createObjectURL(blob);
-    msg.textContent="Corrigiendo cada sonido…";root.dataset.scoring="1";/* es-audit3 */
-    (async()=>{
-     let sc=null;
-     try{sc=await phonemeScoreES(blob,target,msg)}catch(e){sc=null}
-     if(!sc)sc=transcript?scoreText(target,transcript):null;
-     if(sc&&transcript&&sc.method==="phoneme")sc.heard=transcript;
-     /* save first, so the report can honestly say saved / trial /
-        offer "No contar este intento" for exactly this attempt */
-     if(sc&&onScore)onScore(sc,target);delete root.dataset.scoring;
-     msg.textContent=sc?"Corrección lista. Pulsa grabar para intentarlo otra vez."
-       :"Sin nota esta vez: no se reconoció voz clara.";
-     out.innerHTML=`<audio controls src="${url}"></audio>`+(sc?reportHtml(target,sc,blob):`<p class="small">No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin audio claro no hay nota (nada inventado).</p>`);
-     const db=out.querySelector(".discard-run");
-     if(db)db.onclick=()=>{if(discardLastAttempt())
-       out.innerHTML=out.innerHTML.replace(/<div style="margin-top:10px">[\s\S]*?<\/div>/,
-         `<p class="small">🗑 Eliminado — este intento ya no cuenta en historial, jardín ni progreso.</p>`)};
-    })();
+    out.innerHTML=`<audio controls src="${url}"></audio><p class="small">Grabación lista. Pulsa Comprobar para ver tu nota.</p>`;
+    setPending(blob,transcript);
    },450);
   };
   try{mr.start()}catch(e){rec=null;alive=false;
@@ -688,6 +741,11 @@ function loadPhonemeES(){
  }).catch(e=>{phonemeESPromise=null;throw e});
  return phonemeESPromise}
 async function phonemeScoreES(blob,target,msgEl){
+ const gate=await sonoroAudioGateEs(blob);
+ if(gate&&gate.silent)throw sonoroSilentErrorEs(gate);
+ const cacheKey=await sonoroBlobKeyEs(blob,target);
+ if(cacheKey&&sonoroScoreCacheEs.has(cacheKey))
+  return JSON.parse(JSON.stringify(sonoroScoreCacheEs.get(cacheKey)));
  const eng=await loadPhonemeES();
  const variant=["A","C"].includes(profile().settings.calibration)?profile().settings.calibration:"B";
  if(eng.setCalibration)eng.setCalibration(variant);
@@ -700,9 +758,13 @@ async function phonemeScoreES(blob,target,msgEl){
  const checks=(rep.soundScores||[]).filter(s=>s.score<80).slice(0,4)
   .map(s=>[s.label,s.score+"/100 · "+s.weak+" de "+s.attempts+" sonidos flojos"]);
  rep.words.forEach(w=>{if(w.diagnosis&&checks.length<5)checks.push([w.display,w.diagnosis.message])});
- return{overall:rep.overall,words,checks,heard:rep.transcript||"",
+ words.forEach(w=>{try{if(window.SonoroEsAudit4&&SonoroEsAudit4.ipa)
+   w.ipa="/"+SonoroEsAudit4.ipa(w.w)+"/"}catch(e){}});
+ const result={overall:rep.overall,words,checks,heard:rep.transcript||"",
   calibration:rep.calibration,method:"phoneme",methodNote:rep.methodNote,
-  accuracy:rep.accuracy,completeness:rep.completeness,mismatch:rep.mismatch}}
+  accuracy:rep.accuracy,completeness:rep.completeness,mismatch:rep.mismatch};
+ if(cacheKey)sonoroScoreCacheEs.set(cacheKey,JSON.parse(JSON.stringify(result)));
+ return result}
 window.SonoroPhonemeES={load:loadPhonemeES,score:phonemeScoreES};
 function reportHtml(target,sc,blob){
  const col=s=>s>=80?"word-good":s>=45?"word-ok":"word-bad";
@@ -711,6 +773,7 @@ function reportHtml(target,sc,blob){
  ${sc.calibration?`<p class="small">Corrección ${sc.calibration.variant} · A ${sc.calibration.overallA} / B ${sc.calibration.overallB}${sc.calibration.overallC!=null?` / C ${sc.calibration.overallC}`:""} (misma grabación; cambia en Ajustes)</p>` :""}
  <div class="sent">${window.SonoroEsWordDetail?SonoroEsWordDetail.colouredWords(sc.words,blob||null,target):sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100">${esc(x.w)}</span>`).join(" ")}</div>
  <p class="small">Toca una palabra: nota, sonidos, tu voz y la muestra. Verde bien · amarillo casi · rojo practicar.</p>
+ ${sc.completeness!=null?`<p class="small">Completitud: ${Math.round(sc.completeness)}%${sc.fluency!=null?" · Fluidez: "+Math.round(sc.fluency)+"/100":""}</p>`:""}
  ${sc.method==="phoneme"?`<p class="small">🎯 ${esc(sc.methodNote||"Corrección por fonemas en este dispositivo.")}</p>`:`<p class="small">Corrección por reconocimiento de voz (el modelo de fonemas no cargó esta vez).</p>`}
  ${sc.words.some(x=>x.phonemes&&x.phonemes.length)?`<div class="sent" style="font-size:15px">${sc.words.map(x=>`<span style="display:inline-block;margin:2px 6px 2px 0"><b>${esc(x.w)}</b> ${esc(x.ipa||"")} ${(x.phonemes||[]).map(ph=>`<span class="${col(ph.s)}" title="${ph.s}/100${ph.deleted?" · no se oyó":ph.s<80&&ph.competing?" · sonó como /"+esc(ph.competing)+"/":""}" style="border:2px solid #171321;border-radius:999px;padding:0 7px;font-weight:800">/${esc(ph.ipa)}/ ${ph.s}</span>`).join(" ")}</span>`).join("")}</div>`:``}
  ${sc.checks.map(c=>`<p>🔊 <b>${esc(c[0])}</b>: ${esc(c[1])}</p>`).join("")}
@@ -1553,23 +1616,23 @@ function setPageModeEs(m){const p=profile();
   saveProfile(p);cur=null;tab="home";render()}
 window.setPageModeEs=setPageModeEs;
 function liteToggleHtmlEs(){const lite=liteModeEs();
-  return `<div class="card" data-no-i18n><h3>🌱 Lite / Standard · Modo de página</h3>
-  <p><strong>Lite:</strong> una lectura al día de tu nivel + el jardín de Nori. Todo lo demás sigue en las pestañas de abajo. · One passage a day at your level + Nori's garden; everything else stays in the tabs below. 每天一篇适合你水平的文章，花园还在，其他功能都在下方标签里。</p>
-  <p><strong>Standard:</strong> la biblioteca completa. · The full library. 完整的文章库。</p>
+  return `<div class="card"><h3>🌱 Modo de página</h3>
+  <p><strong>Lite:</strong> una lectura al día de tu nivel + el jardín de Nori. Todo lo demás sigue en las pestañas de abajo.</p>
+  <p><strong>Estándar:</strong> la biblioteca completa.</p>
   <button class="${lite?"big":"alt"}" onclick="setPageModeEs('lite')">🌱 Lite</button>
-  <button class="${lite?"alt":"big"}" onclick="setPageModeEs('standard')">📚 Standard</button></div>`}
+  <button class="${lite?"alt":"big"}" onclick="setPageModeEs('standard')">📚 Estándar</button></div>`}
 function liteHomeEs(){const p=profile(),pick=litePickTodayEs(),done=liteDoneTodayEs(pick),lvl=liteLevelEs();
   $("#app").innerHTML=`
-  <div class="card" data-no-i18n><h2>🌱 Sonoro ES Lite</h2>
-  <p>Una lectura hoy, de tu nivel (${esc(lvl)}). · One passage today, matched to your level. 今天就读这一篇，适合你的水平。</p>
-  ${done?`<p>✅ <b>Hecho hoy.</b> Mañana habrá una lectura nueva; puedes releer esta. · Done today — a new passage tomorrow. 今天已完成，明天有新文章。</p>`:""}
+  <div class="card"><h2>🌱 Sonoro ES Lite</h2>
+  <p>Una lectura hoy, de tu nivel (${esc(lvl)}).</p>
+  ${done?`<p>✅ <b>Hecho hoy.</b> Mañana habrá una lectura nueva; puedes releer esta.</p>`:""}
   </div>
   ${gardenHtml(true)}
   ${liteToggleHtmlEs()}
-  <h3 data-no-i18n>📖 Lectura de hoy · Today's passage 今日文章 · ${esc(pick.level)}</h3>
+  <h3>📖 Lectura de hoy · ${esc(pick.level)}</h3>
   <div class="grid"><button class="pcard" onclick="openPassage(${arg(pick.id)})"><span class="chip ${pick.level.toLowerCase()}">${esc(pick.level)}</span> <span class="chip">${esc(pick.topic)}</span>
-  <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(pick.title)}</div><div class="small">${esc(p.settings.cap==="zh"?pick.titleZh:pick.titleEn)}</div></button></div>
-  ${p.diag?"":`<div class="card" data-no-i18n><p class="small">Sin diagnóstico todavía: el nivel de hoy (${esc(lvl)}) es una estimación. · No diagnostic yet, so today's level is a guess. 还没做水平测试，今天的水平是估计的。</p><button class="big" onclick="startDiag()">🧭 Diagnóstico de nivel (2 min)</button></div>`}
+  <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(pick.title)}</div><div class="small">${esc(cardSubEs(pick))}</div></button></div>
+  ${p.diag?"":`<div class="card"><p class="small">Sin diagnóstico todavía: el nivel de hoy (${esc(lvl)}) es una estimación.</p><button class="big" onclick="startDiag()">🧭 Diagnóstico de nivel (2 min)</button></div>`}
   <div id="reader"></div>`;
   if(cur===pick.id)openPassage(cur,true)}
 /* sonoro-lite-v1-end */
@@ -1599,7 +1662,7 @@ function vHome(){
  ${liteToggleHtmlEs()}
  ${["A1","A2","B1","B2","C1"].map(lv=>`<h3>Nivel ${lv}</h3><div class="grid">${DATA.passages.filter(x=>x.level===lv).map(x=>
   `<button class="pcard" onclick="openPassage(${arg(x.id)})"><span class="chip ${lv.toLowerCase()}">${lv}</span> <span class="chip">${esc(x.topic)}</span>
-   <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(x.title)}</div><div class="small">${esc(profile().settings.cap==="zh"?x.titleZh:x.titleEn)}</div></button>`).join("")}</div>`).join("")}
+   <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(x.title)}</div><div class="small">${esc(cardSubEs(x))}</div></button>`).join("")}</div>`).join("")}
  <div class="card" id="custom"><h3>✍️ Texto propio</h3>
  <input id="ct" placeholder="Título"><textarea id="cx" rows="4" placeholder="Pega tu texto en español aquí…"></textarea>
  <button onclick="saveCustom()">Guardar y practicar</button>
@@ -1610,21 +1673,40 @@ function passageHtml(x,audioUrl,times){
  const s=profile().settings;
  return `<div class="card"><h2>${esc(x.title)} <span class="chip">${esc(x.level||"")}</span></h2>
  <div class="primary-actions"><button data-audio class="big" id="listenbtn" onclick="playPassage(${arg(x.id)})">▶ Escuchar</button></div><details class="more"><summary>Más opciones</summary>
- <button data-audio class="alt" onclick="playPassage(${arg(x.id)},0.75)">🐢 Despacio</button>
- <button class="alt" onclick="AE.kill()">■ Parar</button>
- <label class="tog">Velocidad <input type="range" min="0.6" max="1.3" step="0.05" value="${profile().settings.speed||1}" oninput="setSetting('speed',parseFloat(this.value));this.nextElementSibling.textContent=this.value+'×'"> <span>${profile().settings.speed||1}×</span></label>
- <button data-audio class="alt" onclick="loopSent(${arg(x.id)})">🔁 Repetir frases ×3</button>
+ <button data-audio class="alt" onclick="setSpeedEs(0.75);playPassage(${arg(x.id)},0.75)">🐢 Despacio (0.75×)</button>
+ <button class="alt" onclick="stopPassageEs()">■ Parar</button>
+ <label class="tog">Velocidad de escucha <input id="speed-slider" type="range" min="0.6" max="1.3" step="0.05" value="${profile().settings.speed||1}" aria-label="Velocidad de escucha" oninput="setSpeedEs(parseFloat(this.value))"> <span id="speed-val">${(+profile().settings.speed||1).toFixed(2).replace(/0$/,"")}×</span></label>
+ <span id="sent-counter" class="small" role="status">Frase 0 de ${x.sents.length}</span>
+ <button data-audio class="alt" id="loopbtn" onclick="loopSent(${arg(x.id)})">🔁 Repetir frases ×3</button>
  <button class="alt" onclick="micCheck()">🎤 Probar micrófono</button><span id="micmsg" class="small"></span>${!DATA.times[x.id]?`<button class="alt" style="color:#b00020" onclick="deleteCustom(${arg(x.id)})">🗑 Eliminar texto propio</button>`:""}</details>
  ${x.sents.map((sn,i)=>`<div class="sent" id="sent-${i}">${sn[0].split(" ").map(w=>{
    const clean=norm(w)[0]||"";return `<button type="button" class="w" aria-label="Palabra: ${esc(w)}" onclick="wordTap(${arg(w)})">${esc(w)}</button>`}).join(" ")}
-   <button data-audio class="alt" style="padding:4px 10px;font-size:14px" onclick="playSent(${arg(x.id)},${i})">▶ frase</button></div>
+   <button data-audio class="alt" style="padding:4px 10px;font-size:14px" aria-label="Oír frase ${i+1}" onclick="playSent(${arg(x.id)},${i})">▶ frase ${i+1}</button></div>
    ${capHtml(sn[1],sn[2])}`).join("")}
  <div id="wordbox"></div></div>
  <div class="card"><h3>🎤 Tu turno — todo el texto</h3><div id="recwhole"></div></div>
  <div class="card"><h3>🧩 Sección por sección</h3><div id="secbtns">${x.sents.map((sn,i)=>
   `<button class="alt" onclick="sectionRec(${arg(x.id)},${i})">Frase ${i+1}</button>`).join("")}</div><div id="secrec"></div></div>`}
 
-async function loopSent(id){const x=findPassage(id);if(!x)return;for(let r=0;r<3;r++){for(let i=0;i<x.sents.length;i++){const ok=await playSent(id,i);if(ok===false)return}}}
+let passagePlayToken=0;
+function fmtSpeedEs(v){return (+v).toFixed(2).replace(/0$/,"")+"×"}
+function setSpeedEs(v){v=Math.max(0.6,Math.min(1.3,+v||1));setSetting('speed',v);
+ const sl=$("#speed-slider"),val=$("#speed-val");
+ if(sl)sl.value=v;if(val)val.textContent=fmtSpeedEs(v);return v}
+function sentCounterEs(i,n,round){const c=$("#sent-counter");if(!c)return;
+ c.textContent=(round?"Vuelta "+round+" de 3 · ":"")+"Frase "+i+" de "+n}
+function stopPassageEs(){passagePlayToken++;AE.kill();
+ document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+ const x=findPassage(cur);sentCounterEs(0,x?x.sents.length:0)}
+async function loopSent(id){const x=findPassage(id);if(!x)return;
+ const token=++passagePlayToken;
+ for(let r=0;r<3;r++){for(let i=0;i<x.sents.length;i++){
+  if(token!==passagePlayToken)return;
+  sentCounterEs(i+1,x.sents.length,r+1);
+  const ok=await playSent(id,i,true);
+  if(ok===false||token!==passagePlayToken){sentCounterEs(0,x.sents.length);return}}}
+ document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+ sentCounterEs(0,x.sents.length)}
 async function micCheck(){const m=$("#micmsg");try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());if(m)m.textContent="✅ Micrófono OK"}catch(e){if(m)m.textContent="❌ Micrófono bloqueado: permite el acceso en el navegador"}}
 function findPassage(id){return DATA.passages.find(x=>x.id===id)||profile().custom.find(x=>x.id===id)}
 function openPassage(id,keep){const x=findPassage(id);if(!x){cur=null;return}cur=id;
@@ -1634,7 +1716,8 @@ function openPassage(id,keep){const x=findPassage(id);if(!x){cur=null;return}cur
  {const r=$("#reader");if(r)r.scrollIntoView({behavior:"smooth"})}}
 function sectionRec(id,i){const x=findPassage(id);
  if(!x||!x.sents[i]||!$("#secrec"))return;
- $("#secrec").innerHTML=recordUI(x.sents[i][0],(sc)=>saveAttempt("sección",x.title+" · frase "+(i+1),sc.overall))}
+ $("#secrec").innerHTML=recordUI(x.sents[i][0],(sc)=>saveAttempt("sección",x.title+" · frase "+(i+1),sc.overall));
+ const sr=$("#secrec");if(sr)setTimeout(()=>sr.scrollIntoView({behavior:"smooth",block:"start"}),60)}
 function openCustom(i){const c=profile().custom[i];if(!c)return;cur=c.id;openPassage(c.id)}
 function saveCustom(){const ct=$("#ct"),cx=$("#cx");if(!ct||!cx)return;
  const t=ct.value.trim().slice(0,120)||"Mi texto",x=cx.value.trim();
@@ -1655,18 +1738,30 @@ function deleteCustom(id){const p=profile();const c=p.custom.find(x=>x.id===id);
  if(cur===id)cur=null;
  toast(`Eliminado: ${c.title}`);renderKeep()}
 async function playPassage(id,rate){rate=rate||profile().settings.speed||1;const x=findPassage(id);
- if(!x)return;
+ if(!x)return;const token=++passagePlayToken;
  const times=DATA.times[id];
- if(!times){for(const sn of x.sents){if(await AE.tts(sn[0],rate)===false)return}return}
- for(let i=0;i<x.sents.length;i++){document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+ for(let i=0;i<x.sents.length;i++){
+  if(token!==passagePlayToken)return;
+  document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
   const el=$("#sent-"+i);if(el)el.classList.add("playing");
-  const off=(PASSAGE_SPRITE[id]||[0])[0];if(await AE.playSlice("passages",off+times[i][0],times[i][1]-times[i][0],rate||1)===false)break}
- document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"))}
-function playSent(id,i){const x=findPassage(id);
+  sentCounterEs(i+1,x.sents.length);
+  let ok;
+  if(!times)ok=await AE.tts(x.sents[i][0],rate);
+  else{const off=(PASSAGE_SPRITE[id]||[0])[0];
+   ok=await AE.playSlice("passages",off+times[i][0],times[i][1]-times[i][0],rate||1)}
+  if(ok===false||token!==passagePlayToken)break}
+ document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+ sentCounterEs(0,x.sents.length)}
+function playSent(id,i,keepCounter){const x=findPassage(id);
  if(!x||!x.sents[i])return Promise.resolve(false);
+ document.querySelectorAll(".sent").forEach(e=>e.classList.remove("playing"));
+ const el=$("#sent-"+i);if(el)el.classList.add("playing");
+ if(!keepCounter)sentCounterEs(i+1,x.sents.length);
  const t=(DATA.times[id]||[])[i];
- if(!t)return AE.tts(x.sents[i][0],profile().settings.speed||1);
- const off=(PASSAGE_SPRITE[id]||[0])[0];return AE.playSlice("passages",off+t[0],t[1]-t[0],profile().settings.speed||1)}
+ const done=v=>{if(el)el.classList.remove("playing");return v};
+ if(!t)return AE.tts(x.sents[i][0],profile().settings.speed||1).then(done);
+ const off=(PASSAGE_SPRITE[id]||[0])[0];
+ return AE.playSlice("passages",off+t[0],t[1]-t[0],profile().settings.speed||1).then(done)}
 async function playExample(id,n){const times=DATA.times[id];if(!times)return toast("Audio no disponible");
  const off=(PASSAGE_SPRITE[id]||[0])[0];
  for(let i=0;i<Math.min(n||3,times.length);i++){const ok=await AE.playSlice("passages",off+times[i][0],times[i][1]-times[i][0],1);if(!ok)break}}
@@ -1676,7 +1771,7 @@ function wordTap(w){if(!w)return;AE.playSprite(w);
  box.innerHTML=`<div class="card"><b style="font-size:22px">${esc(w)}</b>
  ${d?`<div>${esc(s==="zh"?d[1]:d[0])}</div>`:`<div class="small">Sin traducción en el diccionario básico.</div>`}
  <button data-audio class="alt" onclick="AE.playSprite(${arg(w)})">▶ Oír</button>
- <button data-audio class="alt" onclick="AE.playSprite(${arg(w)},0.65)">🐢 Despacio</button>
+ <button data-audio class="alt" onclick="AE.playSprite(${arg(w)},0.75)">🐢 Despacio (0.75×)</button>
  <button class="alt" onclick="addWord(${arg(w)})">＋ A Palabras</button></div>`}
 function addWord(w){/* es-audit2-fix: keep written accents; norm() stripped
    them, so «teléfono» was saved/taught as «telefono». Dedupe by norm. */
@@ -1684,6 +1779,7 @@ function addWord(w){/* es-audit2-fix: keep written accents; norm() stripped
  const ACC={telefono:"teléfono",habitacion:"habitación",medico:"médico",rapido:"rápido",ingles:"inglés",senor:"señor",cafe:"café",camion:"camión",cancion:"canción",avion:"avión",espana:"españa",autobus:"autobús",menu:"menú",examen:"examen"};
  if(ACC[w])w=ACC[w];
  if(!w)return toast("Escribe una palabra en español.");
+ if(w==="gole")return toast("«gole» no es una palabra española; prueba «gol» o «goles».");
  const p=profile();
  /* es-audit3: accent pairs (sí/si, tú/tu, papá/papa) are different words */
  const PAIR=/^(sí|si|tú|tu|él|el|mí|mi|sé|se|dé|de|más|mas|té|te|está|esta|papá|papa|mamá|mama|cómo|como|qué|que)$/;
@@ -1698,7 +1794,7 @@ function vScenes(){
  <p class="small">Habla libremente con cada personaje: sin frases fijas, con ayuda 🆘 si te atascas.</p>
  <div class="grid">${DATA.scenes.map(s=>`<button class="pcard" onclick="openScene(${arg(s.id)})">
   <div style="font-size:40px">${s.emoji}</div><b>${esc(s.title)}</b>
-  <div class="small">${esc(profile().settings.cap==="zh"?s.titleZh:s.titleEn)} · ${s.level}</div></button>`).join("")}</div>`;return}
+  <div class="small">${esc(cardSubEs(s))} · ${s.level}</div></button>`).join("")}</div>`;return}
  const s=DATA.scenes.find(x=>x.id===sceneState.id);if(!s){sceneState=null;return vScenes()}
  const t=s.turns[Math.min(sceneState.turn,s.turns.length-1)];
  const cap=profile().settings.cap;
@@ -1949,19 +2045,21 @@ function vPractice(){
  <div class="card" style="text-align:center"><div style="font-size:52px;font-weight:900">${esc(w)}</div>
  ${DATA.dict[w]?`<div class="cap">${esc(profile().settings.wordTr==="zh"?DATA.dict[w][1]:DATA.dict[w][0])}</div>`:""}
  <button data-audio class="big" onclick="AE.playSprite(${arg(w)})">▶ Oír</button>
- <button data-audio class="alt" onclick="AE.playSprite(${arg(w)},0.65)">🐢 Despacio</button></div>
+ <button data-audio class="alt" onclick="AE.playSprite(${arg(w)},0.75)">🐢 Despacio (0.75×)</button></div>
  <div id="drillrec"></div>
  <button class="big" onclick="nextDrill()">${drillState.w<d[3].length-1?"Siguiente palabra →":"Terminar ✓"}</button>`;
  $("#drillrec").innerHTML=recordUI(w,(sc)=>saveAttempt("práctica",d[0]+" · "+w,sc.overall),6)}
-function openDrill(i){if(!DATA.drills[i])return;drillState={i,w:0};render()}
+function scrollToRecorderEs(){setTimeout(()=>{const r=document.getElementById("drillrec")||document.querySelector(".rec-card");
+ if(r)r.scrollIntoView({behavior:"smooth",block:"start"})},80)}
+function openDrill(i){if(!DATA.drills[i])return;drillState={i,w:0};render();scrollToRecorderEs()}
 function nextDrill(){if(!drillState)return;const d=DATA.drills[drillState.i];if(!d){drillState=null;render();return}
- if(drillState.w<d[3].length-1){drillState.w++;render()}else{drillState=null;render();toast("¡Ejercicio terminado! 🎉")}}
+ if(drillState.w<d[3].length-1){drillState.w++;render();scrollToRecorderEs()}else{drillState=null;render();toast("¡Ejercicio terminado! 🎉")}}
 /* grammar */
 function vGrammar(){
  $("#app").innerHTML=`<h2>🧩 Gramática y conjugaciones</h2>
  <p class="small">Reglas claras para A1→C1, con tablas y mini-tests. Toca un tema.</p>
  ${DATA.grammar.map((g,i)=>`<div class="card"><h3>${esc(g.title)}</h3>
- <div class="small">${esc(profile().settings.cap==="zh"?g.titleZh:g.titleEn)}</div>
+ <div class="small">${esc(cardSubEs(g))}</div>
  <div id="g-${i}" class="hidden">${g.body}
  <div id="gq-${i}"></div>
  <button class="alt" onclick="grammarQuiz(${i})">✏️ Mini-test</button></div>
@@ -1978,13 +2076,28 @@ function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)r
   const q=g.quiz[qi];
   box.innerHTML=`<p><b>${qi+1}. ${esc(q[0])}</b></p>`+q[1].map((o,k)=>
    `<button class="choice alt" onclick="grammarAns(${i},${k},${qi})">${esc(o)}</button>`).join("")}
- grammarQuizState[i]=(k,q)=>{if(q!==undefined&&q!==qi)return;if(qi>=g.quiz.length)return;if(k===g.quiz[qi][2])ok++;qi++;show()};show()}
+ grammarQuizState[i]=(k,q)=>{if(q!==undefined&&q!==qi)return;if(qi>=g.quiz.length)return;
+  const correct=g.quiz[qi][2],isOk=k===correct;if(isOk)ok++;
+  box.querySelectorAll("button.choice").forEach((b,bi)=>{
+   b.disabled=true;
+   if(bi===correct){b.style.background="#dcfce7";b.setAttribute("aria-label",b.textContent+" (correcta)")}
+   if(bi===k&&!isOk){b.style.background="#fee2e2";b.setAttribute("aria-label",b.textContent+" (tu respuesta, incorrecta)")}
+  });
+  const fb=document.createElement("div");
+  fb.setAttribute("role","status");fb.className="grammar-feedback";
+  fb.innerHTML=(isOk?'<p><b>✅ ¡Correcto!</b></p>'
+    :'<p><b>❌ No es esa.</b> La respuesta correcta es <b>'+esc(g.quiz[qi][1][correct])+'</b>.</p>')
+   +'<button type="button" class="big grammar-next">'+(qi+1<g.quiz.length?"Siguiente pregunta →":"Ver resultado")+"</button>";
+  box.appendChild(fb);
+  fb.querySelector(".grammar-next").onclick=()=>{qi++;show()};
+  fb.querySelector(".grammar-next").focus()};
+ show()}
 /* words */
 function vWords(){const p=profile();
  $("#app").innerHTML=`<h2>📝 Mis palabras</h2><p class="small">Solo se añaden palabras cuando tú pulsas «A Palabras». Nada automático.</p>
  <div class="card"><input id="newword" placeholder="Palabra nueva en español"><button onclick="addWord(document.getElementById('newword').value);render()">Añadir</button></div>
  ${p.words.length?p.words.map(w=>`<div class="card"><b style="font-size:22px">${esc(w)}</b>
-  ${(DATA.dict[w]||DICT_NORM[norm(w)[0]])?`<div class="cap">${esc(profile().settings.wordTr==="zh"?(DATA.dict[w]||DICT_NORM[norm(w)[0]])[1]:(DATA.dict[w]||DICT_NORM[norm(w)[0]])[0])}</div>`:""}/* es-audit3 */
+  ${(DATA.dict[w]||DICT_NORM[norm(w)[0]])?`<div class="cap">${esc(profile().settings.wordTr==="zh"?(DATA.dict[w]||DICT_NORM[norm(w)[0]])[1]:(DATA.dict[w]||DICT_NORM[norm(w)[0]])[0])}</div>`:""}
   <button data-audio class="alt" onclick="AE.playSprite(${arg(w)})">▶ Oír</button>
   <button class="alt" onclick="delWord(${arg(w)})">Borrar</button></div>`).join("")
  :`<div class="card">Todavía no hay palabras. Toca una palabra en una lectura y pulsa «A Palabras».</div>`}`}
@@ -2104,23 +2217,23 @@ function noriSvg(size){const s=profile().settings.nori||{};const cols={sunset:["
 function setNori(k,v){const p=profile();p.settings.nori=Object.assign({},p.settings.nori,{[k]:v});saveProfile(p);render()}
 function noriCustomHtml(){const s=profile().settings.nori||{};const sel=(k,opts)=>`<select onchange="setNori('${k}',this.value)" style="width:auto">${opts.map(([v,l])=>`<option value="${v}" ${(s[k]||opts[0][0])===v?"selected":""}>${l}</option>`).join("")}</select>`;
  return `<div class="card"><h3>${noriSvg(56)} Nori, tu avatar</h3><p>Cambia Nori como quieras. Se guarda en tu cuenta.</p>
- <label class="tog">Color ${sel("color",[["sunset","🌅 Sunset"],["mint","🌿 Mint"],["grape","🍇 Grape"],["ocean","🌊 Ocean"],["berry","🍓 Berry"]])}</label>
+ <label class="tog">Color ${sel("color",[["sunset","🌅 Atardecer"],["mint","🌿 Menta"],["grape","🍇 Uva"],["ocean","🌊 Océano"],["berry","🍓 Baya"]])}</label>
  <label class="tog">Accesorio ${sel("accessory",[["headphones","🎧 Auriculares"],["cap","🧢 Gorra"],["star","⭐ Estrella"],["bow","🎀 Lazo"],["none","Sin accesorio"]])}</label>
  <label class="tog">Expresión ${sel("expression",[["singing","🎵 Cantando"],["wink","😉 Guiño"],["cheering","🎉 Celebrando"],["calm","😌 Tranquilo"]])}</label></div>`}
 function vSettings(){
  $("#app").innerHTML=`<h2>⚙️ Ajustes</h2>
  ${liteToggleHtmlEs()}
- <div class="card" data-no-i18n><h3>🌐 Idioma de la interfaz / Interface language</h3>
- <p>Elige cómo se ven los botones y menús. El español que practicas no cambia. · Choose how buttons and menus look. The Spanish you practise does not change.</p>
+ <div class="card"><h3>🌐 Idioma de la interfaz</h3>
+ <p>Elige cómo se ven los botones y menús. El español que practicas no cambia.</p>
  <button data-uilang="es" onclick="setUiLang('es')">Español</button>
  <button data-uilang="en" onclick="setUiLang('en')">English</button>
  <button data-uilang="both" onclick="setUiLang('both')">Bilingüe · Bilingual</button></div>
- <div class="card"><h3>🎚️ Corrección / Scoring</h3>
+ <div class="card"><h3>🎚️ Corrección</h3>
  <p><strong>B (calibrada)</strong> entiende la fonética española: h muda, b=v, ll=y, c/z=s. <strong>A (clásica)</strong> es la corrección original. Cada informe muestra A, B y C de la misma grabación; C pesa más las palabras de contenido y castiga más pero/perro o niño/nino.</p>
  <button class="${profile().settings.calibration==="B"||!profile().settings.calibration?"big":"alt"}" onclick="setSetting('calibration','B');render()">B · Calibrada</button>
  <button class="${profile().settings.calibration==="C"?"big":"alt"}" onclick="setSetting('calibration','C');render()">C · Candidata</button>
  <button class="${profile().settings.calibration==="A"?"big":"alt"}" onclick="setSetting('calibration','A');render()">A · Clásica</button></div>
- <div class="card"><h3>Subtítulos / Captions / 字幕</h3>
+ <div class="card"><h3>Subtítulos</h3>
  <label class="tog">Subtítulos bajo las frases
  <select id="cap" style="width:auto" onchange="setSetting('cap',this.value)">
  ${[["en","English"],["zh","中文"],["none","Sin subtítulos"]].map(([v,l])=>`<option value="${v}" ${profile().settings.cap===v?"selected":""}>${l}</option>`).join("")}</select></label>
@@ -2128,12 +2241,12 @@ function vSettings(){
  <select id="wtr" style="width:auto" onchange="setSetting('wordTr',this.value)">
  ${[["en","English"],["zh","中文"]].map(([v,l])=>`<option value="${v}" ${profile().settings.wordTr===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
  <div class="card"><h3>👤 Perfil</h3>
- <p>Entrar, salir, la nube, exportar/importar y tu Nori están en Perfil. · Login, cloud, export/import and Nori live in Profile.</p>
- <button class="big" onclick="go('profile')">Abrir Perfil / Open Profile</button></div>`}
+ <p>Entrar, salir, la nube, exportar/importar y tu Nori están en Perfil.</p>
+ <button class="big" onclick="go('profile')">Abrir Perfil</button></div>`}
 /* sonoro-profile-tab-v1: Perfil = cuenta local + nube + Nori. */
 function vProfile(){
  $("#app").innerHTML=`<h2>👤 Perfil</h2>
- <p class="small">Tu cuenta y tu Nori — un solo inicio de sesión, progreso sincronizado. · Your account and Nori, one sign-in.</p>
+ <p class="small">Tu cuenta y tu Nori — un solo inicio de sesión, progreso sincronizado.</p>
  ${unifiedHtmlEs()}
  ${noriCustomHtml()}`;
  unifiedCheckSessionEs()}
@@ -2162,7 +2275,7 @@ function importData(){try{const raw=JSON.parse(decodeURIComponent(escape(atob($(
  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw 0;
  const p={attempts:[],words:[],custom:[],customPlans:[],talkReports:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]};
  if(Array.isArray(raw.attempts))p.attempts=raw.attempts.filter(x=>x&&isFinite(+x.score)).slice(-2000).map(x=>({id:(typeof x.id==="string"&&x.id)?x.id.slice(0,80):undefined,d:+x.d||Date.now(),kind:String(x.kind||"lectura").slice(0,30),title:String(x.title||"").slice(0,120),score:Math.max(0,Math.min(100,+x.score))}));
- if(Array.isArray(raw.words))p.words=[...new Set(raw.words.filter(x=>typeof x==="string").map(x=>(x.toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0]).filter(Boolean))].slice(0,1000);/* es-audit3: keep accents */
+ if(Array.isArray(raw.words))p.words=[...new Set(raw.words.filter(x=>typeof x==="string").map(x=>(x.toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0]).filter(w=>Boolean(w)&&w!=="gole"))].slice(0,1000);/* es-audit3: keep accents */
  if(Array.isArray(raw.custom))p.custom=raw.custom.filter(c=>c&&Array.isArray(c.sents)).slice(0,100).map((c,i)=>({id:(typeof c.id==="string"&&c.id)?c.id.slice(0,80):"custom-imp-"+Date.now()+"-"+i,title:String(c.title||"Mi texto").slice(0,120),level:String(c.level||"").slice(0,4),topic:String(c.topic||"Propio").slice(0,40),titleEn:String(c.titleEn||c.title||"Mi texto").slice(0,120),titleZh:String(c.titleZh||c.title||"Mi texto").slice(0,120),sents:c.sents.slice(0,200).map(sn=>[String((sn&&sn[0])||"").slice(0,2000),String((sn&&sn[1])||""),String((sn&&sn[2])||"")])}));
  /* audit-fix: export/import used to silently drop generated plans and
     talk reports; normalizeProfileEs sanitizes them on save */
@@ -2193,10 +2306,10 @@ function loadFirebaseEs(){
   if(!firebase.apps.length)firebase.initializeApp(window.SONORO_FIREBASE_CONFIG);
   fbPromiseEs=Promise.resolve({auth:firebase.auth(),db:firebase.firestore()});return fbPromiseEs}
  fbPromiseEs=new Promise((resolve,reject)=>{
-  if(!fbConfiguredEs()){reject(new Error("Firebase no configurado / not configured"));return}
+  if(!fbConfiguredEs()){reject(new Error(uiBiEs("Firebase no configurado","Firebase not configured")));return}
   const base="https://www.gstatic.com/firebasejs/10.14.1/";
   const script=src=>new Promise((res,rej)=>{const sc=document.createElement("script");sc.src=src;
-   sc.onload=res;sc.onerror=()=>rej(new Error("No se pudo cargar la nube (conexión). Inténtalo otra vez. / Cloud failed to load — try again."));
+   sc.onload=res;sc.onerror=()=>rej(new Error(uiBiEs("No se pudo cargar la nube (conexión). Inténtalo otra vez.","Cloud failed to load — try again.")));
    document.head.appendChild(sc)});
   script(base+"firebase-app-compat.js")
    .then(()=>script(base+"firebase-auth-compat.js"))
@@ -2211,14 +2324,14 @@ function loadFirebaseEs(){
  fbPromiseEs.catch(()=>{fbPromiseEs=null}); /* a failed load must be retryable */
  return fbPromiseEs}
 function cloudErrEs(err){const c=(err&&err.code)||"";
- if(c==="auth/operation-not-allowed")return "La nube aún no está activada en Firebase (activa Email/Password + Google en Authentication). / Cloud sign-in not switched on yet in Firebase.";
+ if(c==="auth/operation-not-allowed")return uiBiEs("La nube aún no está activada en Firebase (activa Email/Password + Google en Authentication).","Cloud sign-in not switched on yet in Firebase.");
  if(c==="auth/unauthorized-domain")return "Este sitio aún no es un dominio autorizado en Firebase Authentication.";
  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found")return "Email o contraseña no reconocidos; revisa o crea la cuenta primero.";
  if(c==="auth/email-already-in-use")return "Ese email ya tiene cuenta en la nube; usa Entrar.";
  if(c==="auth/weak-password")return "Contraseña débil: mínimo 6 caracteres.";
  if(c==="auth/popup-closed-by-user")return "Google se cerró antes de terminar.";
  if(c==="permission-denied")return "Faltan las reglas de Firestore (reglas en firebase-config.js).";
- return (err&&err.message)||"Error de nube. Revisa tu conexión e inténtalo otra vez. / Cloud error — check your connection and try again."}
+ return (err&&err.message)||uiBiEs("Error de nube. Revisa tu conexión e inténtalo otra vez.","Cloud error — check your connection and try again.")}
 let cloudStatusEs=null,cloudCheckedEs=false,cloudPromptLaterEs=false,
  cloudBusyEs=false,cloudEmailDraftEs="";
 function cloudStatusHtmlEs(){
@@ -2226,14 +2339,14 @@ function cloudStatusHtmlEs(){
  const bg=st.kind==="err"?"#ffe3e3":st.kind==="ok"?"#d3f9d8":"#fff3bf";
  const icon=st.kind==="err"?"⚠️":st.kind==="ok"?"✅":"☁️";
  let h=`<div role="status" aria-live="polite" style="background:${bg};border:2.5px solid #171321;border-radius:16px;padding:12px 14px;margin:10px 0"><strong>${icon} ${esc(st.text)}</strong>`;
- if(st.email)h+=`<div class="small">Sesión iniciada como / Signed in as <strong>${esc(st.email)}</strong></div>`;
+ if(st.email)h+=`<div class="small">Sesión iniciada como <strong>${esc(st.email)}</strong></div>`;
  if(st.prompt){
   h+=`<p class="small" style="margin:8px 0">¿Y ahora? <strong>Subir</strong> guarda este dispositivo en la nube. <strong>Bajar</strong> trae la copia de la nube y reemplaza este perfil. · Push saves this device; Pull replaces this profile with the cloud copy.</p>
-  <button onclick="cloudPushEs()">⬆ Subir este dispositivo / Push</button>
-  <button class="alt" onclick="cloudPullEs()">⬇ Bajar de la nube / Pull</button>
-  <button class="alt" onclick="cloudPromptLaterEsFn()">Más tarde / Later</button>`;
+  <button onclick="cloudPushEs()">⬆ Subir este dispositivo</button>
+  <button class="alt" onclick="cloudPullEs()">⬇ Bajar de la nube</button>
+  <button class="alt" onclick="cloudPromptLaterEsFn()">Más tarde</button>`;
  }else{
-  h+=`<div style="margin-top:8px"><button class="alt" onclick="cloudDismissEs()">Cerrar / Dismiss</button></div>`;
+  h+=`<div style="margin-top:8px"><button class="alt" onclick="cloudDismissEs()">Cerrar</button></div>`;
  }
  return h+"</div>"}
 function cloudMsgEs(t,kind,email,prompt){
@@ -2250,7 +2363,7 @@ function checkCloudSessionEs(){
  loadFirebaseEs().then(fb=>{
   const u=fb.auth.currentUser;
   if(u&&u.email&&!(cloudStatusEs&&cloudStatusEs.email)){
-   cloudStatusEs={kind:"ok",text:"Sesión de nube iniciada. / Signed in to cloud.",
+   cloudStatusEs={kind:"ok",text:uiBiEs("Sesión de nube iniciada.","Signed in to cloud."),
     email:u.email,prompt:!cloudPromptLaterEs};
    if(tab==="profile")renderKeep()}
  }).catch(()=>{})}
@@ -2261,54 +2374,54 @@ async function cloudAuthEs(kind){
   email=(($("#cloud-email-es")||{}).value||"").trim();
   pass=($("#cloud-pass-es")||{}).value||"";
   cloudEmailDraftEs=email;
-  if(!email||!pass)return cloudMsgEs("Escribe email y contraseña. / Enter email and password.","err");
+  if(!email||!pass)return cloudMsgEs(uiBiEs("Escribe email y contraseña.","Enter email and password."),"err");
  }
  cloudBusyEs=true;
- cloudMsgEs(kind==="google"?"Abriendo Google… / Opening Google sign-in…"
-  :kind==="up"?"Creando cuenta… / Creating cloud account…"
-  :"Entrando… / Signing in…","info");
+ cloudMsgEs(kind==="google"?uiBiEs("Abriendo Google…","Opening Google sign-in…")
+  :kind==="up"?uiBiEs("Creando cuenta…","Creating cloud account…")
+  :uiBiEs("Entrando…","Signing in…"),"info");
  try{const fb=await loadFirebaseEs();let cred;
   if(kind==="google")cred=await fb.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
   else cred=kind==="up"?await fb.auth.createUserWithEmailAndPassword(email,pass)
                    :await fb.auth.signInWithEmailAndPassword(email,pass);
   cloudBusyEs=false;cloudPromptLaterEs=false;
-  cloudMsgEs(kind==="google"?"Google: sesión iniciada. / Google sign-in successful."
-   :"Sesión de nube iniciada. / Signed in to cloud.","ok",
+  cloudMsgEs(kind==="google"?uiBiEs("Google: sesión iniciada.","Google sign-in successful.")
+   :uiBiEs("Sesión de nube iniciada.","Signed in to cloud."),"ok",
    (cred.user&&cred.user.email)||email,true)}
  catch(e){cloudBusyEs=false;
-  cloudMsgEs((kind==="google"?"Google falló / Google sign-in failed: "
-   :"La nube falló / Cloud failed: ")+cloudErrEs(e),"err")}}
+  cloudMsgEs((kind==="google"?uiBiEs("Google falló: ","Google sign-in failed: ")
+   :uiBiEs("La nube falló: ","Cloud failed: "))+cloudErrEs(e),"err")}}
 async function cloudPushEs(){
  if(cloudBusyEs)return;cloudBusyEs=true;
  try{const fb=await loadFirebaseEs();const u=fb.auth.currentUser;
-  if(!u){cloudBusyEs=false;return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.","err")}
+  if(!u){cloudBusyEs=false;return cloudMsgEs(uiBiEs("Entra en la nube primero.","Sign in to cloud first."),"err")}
   const t=new Date().toISOString();
   await fb.db.collection("sonoro-es").doc(u.uid).set({username:(typeof user==="string"&&user)?user:"guest",updatedAt:t,data:profile()});
   cloudBusyEs=false;
-  cloudMsgEs("⬆ Guardado en la nube / Pushed "+t,"ok",u.email||"")}
- catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
+  cloudMsgEs(uiBiEs("⬆ Guardado en la nube ","⬆ Pushed ")+t,"ok",u.email||"")}
+ catch(e){cloudBusyEs=false;cloudMsgEs(uiBiEs("La nube falló: ","Cloud failed: ")+cloudErrEs(e),"err")}}
 async function cloudPullEs(){
  if(cloudBusyEs)return;cloudBusyEs=true;
  try{const fb=await loadFirebaseEs();const u=fb.auth.currentUser;
-  if(!u){cloudBusyEs=false;return cloudMsgEs("Entra en la nube primero. / Sign in to cloud first.","err")}
+  if(!u){cloudBusyEs=false;return cloudMsgEs(uiBiEs("Entra en la nube primero.","Sign in to cloud first."),"err")}
   const doc=await fb.db.collection("sonoro-es").doc(u.uid).get();
-  if(!doc.exists){cloudBusyEs=false;return cloudMsgEs("Aún no hay copia en la nube; sube primero. / No cloud copy yet — push first.","err",u.email||"")}
+  if(!doc.exists){cloudBusyEs=false;return cloudMsgEs(uiBiEs("Aún no hay copia en la nube; sube primero.","No cloud copy yet — push first."),"err",u.email||"")}
   const payload=doc.data();
   if(!payload||!payload.data||typeof payload.data!=="object"){cloudBusyEs=false;return cloudMsgEs("Copia en la nube no válida.","err",u.email||"")}
-  if(!confirm("Bajar reemplaza el progreso de este perfil. ¿Seguir? / Pull replaces this profile. Continue?")){
-   cloudBusyEs=false;return cloudMsgEs("Bajada cancelada; tu progreso no cambió. / Pull cancelled — local progress unchanged.","info",u.email||"")}
+  if(!confirm(uiBiEs("Bajar reemplaza el progreso de este perfil. ¿Seguir?","Pull replaces this profile. Continue?"))){
+   cloudBusyEs=false;return cloudMsgEs(uiBiEs("Bajada cancelada; tu progreso no cambió.","Pull cancelled — local progress unchanged."),"info",u.email||"")}
   const p=Object.assign({attempts:[],words:[],custom:[],customPlans:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]},payload.data);
   if(!p.settings||typeof p.settings!=="object")p.settings={cap:"en",wordTr:"en",uiLang:"es"};
   cloudBusyEs=false;
-  if(saveProfile(p))cloudMsgEs("⬇ Progreso bajado / Pulled "+(payload.updatedAt||""),"ok",u.email||"")}
- catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
+  if(saveProfile(p))cloudMsgEs(uiBiEs("⬇ Progreso bajado ","⬇ Pulled ")+(payload.updatedAt||""),"ok",u.email||"")}
+ catch(e){cloudBusyEs=false;cloudMsgEs(uiBiEs("La nube falló: ","Cloud failed: ")+cloudErrEs(e),"err")}}
 async function cloudOutEs(){
  if(cloudBusyEs)return;cloudBusyEs=true;
  try{const fb=await loadFirebaseEs();await fb.auth.signOut();
   cloudBusyEs=false;cloudCheckedEs=true;
-  cloudStatusEs={kind:"info",text:"Sesión de nube cerrada. / Cloud signed out.",email:"",prompt:false};
+  cloudStatusEs={kind:"info",text:uiBiEs("Sesión de nube cerrada.","Cloud signed out."),email:"",prompt:false};
   if(tab==="profile")renderKeep();toast(cloudStatusEs.text)}
- catch(e){cloudBusyEs=false;cloudMsgEs("La nube falló / Cloud failed: "+cloudErrEs(e),"err")}}
+ catch(e){cloudBusyEs=false;cloudMsgEs(uiBiEs("La nube falló: ","Cloud failed: ")+cloudErrEs(e),"err")}}
 
 /* sonoro-unified-account-v1:start — UNA cuenta: usuario/email+contraseña
    o Google. Local + nube fusionados; progreso se sincroniza solo. */
@@ -2381,14 +2494,14 @@ async function unifiedAdoptEs(fb,fbUser,opts){
  const merged=unifiedMergeEs(currentProfile,targetProfile,cloudProfile);
  all[targetId]=merged;
  if(wasGuest&&targetId!=="guest")delete all.guest;
- if(!store.set("profiles",all))throw new Error("No se pudo guardar en este dispositivo (almacenamiento lleno o bloqueado). / Could not save on this device.");/* es-audit3 */
+ if(!store.set("profiles",all))throw new Error(uiBiEs("No se pudo guardar en este dispositivo (almacenamiento lleno o bloqueado).","Could not save on this device."));/* es-audit3 */
  user=targetId;store.set("session",user);
  unifiedSetEs({uid,email,username,provider,profileId:targetId,
    display,lastSyncedAt:null});
  tab="profile";renderKeep();
  try{await unifiedPushEs(fb,uid,display);
   setUnifiedStatusEs("ok","Sesión iniciada como "+display
-   +". Progreso fusionado y sincronizado ✓ / Signed in, merged and synced ✓");
+   +uiBiEs(". Progreso fusionado y sincronizado ✓",". Signed in, merged and synced ✓"));
  }catch(e){
   setUnifiedStatusEs("err","Sesión iniciada como "+display
    +", pero la sincronización falló: "+cloudErrEs(e))}}
@@ -2401,21 +2514,21 @@ async function unifiedAuthEs(mode){
  const username=isEmail?"":ident;
  if(mode!=="google"){
   if(!ident||!pass)return setUnifiedStatusEs("err",
-   "Escribe usuario o email y contraseña. / Enter username or email and password.");
+   uiBiEs("Escribe usuario o email y contraseña.","Enter username or email and password."));
   if(!isEmail&&!/^[a-z0-9_-]{2,24}$/.test(username))
    return setUnifiedStatusEs("err",
-    "Usuario: 2–24 letras/números. O usa tu email. / Username 2–24 characters, or use email.");
+    uiBiEs("Usuario: 2–24 letras/números. O usa tu email.","Username 2–24 characters, or use email."));
   if(!isEmail&&(username==="guest"||username.indexOf("cloud-")===0))return setUnifiedStatusEs("err",/* es-audit3: guest would wipe guest profile */
-   "Ese usuario está reservado; elige otro. / That username is reserved.");
+   uiBiEs("Ese usuario está reservado; elige otro.","That username is reserved."));
   if(pass.length<4)return setUnifiedStatusEs("err",
-   "Contraseña: mínimo 4 caracteres. / Password at least 4 characters.");
+   uiBiEs("Contraseña: mínimo 4 caracteres.","Password at least 4 characters."));
   if(isEmail&&pass.length<6)return setUnifiedStatusEs("err",
-   "Contraseña de email: mínimo 6. / Email password at least 6 characters.");
+   uiBiEs("Contraseña de email: mínimo 6.","Email password at least 6 characters."));
  }
  unifiedBusyEs=true;
- setUnifiedStatusEs("info",mode==="google"?"Abriendo Google… / Opening Google…"
-  :mode==="create"?"Creando tu cuenta… / Creating your account…"
-  :"Entrando… / Signing in…");
+ setUnifiedStatusEs("info",mode==="google"?uiBiEs("Abriendo Google…","Opening Google…")
+  :mode==="create"?uiBiEs("Creando tu cuenta…","Creating your account…")
+  :uiBiEs("Entrando…","Signing in…"));
  try{
   let localVerified=false,localExists=false;
   if(username){
@@ -2426,7 +2539,7 @@ async function unifiedAuthEs(mode){
    if(localExists&&/^\d{4,8}$/.test(pass)&&window.crypto&&crypto.subtle)
     localVerified=(await hashPin(pass,rec.salt))===rec.hash;
    if(mode==="create"&&localExists&&!localVerified)
-    throw new Error("Ese usuario ya existe en este dispositivo con otro PIN/contraseña. Entra con el PIN antiguo. / That username exists here with a different PIN.");
+    throw new Error(uiBiEs("Ese usuario ya existe en este dispositivo con otro PIN/contraseña. Entra con el PIN antiguo.","That username exists here with a different PIN."));
   }
   const fb=await loadFirebaseEs();let cred,provider="password",email=ident;
   if(mode==="google"){
@@ -2438,7 +2551,7 @@ async function unifiedAuthEs(mode){
    if(mode==="create"){
     try{cred=await fb.auth.createUserWithEmailAndPassword(email,fbPass)}
     catch(e){if(e&&e.code==="auth/email-already-in-use")
-      try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}catch(e2){throw new Error("Esa cuenta ya existe y la contraseña no coincide; usa Entrar. / Account exists, password does not match — use Sign in.")}/* es-audit3 */
+      try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}catch(e2){throw new Error(uiBiEs("Esa cuenta ya existe y la contraseña no coincide; usa Entrar.","Account exists, password does not match — use Sign in."))}/* es-audit3 */
      else throw e}
    }else{
     try{cred=await fb.auth.signInWithEmailAndPassword(email,fbPass)}
@@ -2447,21 +2560,21 @@ async function unifiedAuthEs(mode){
       cred=await fb.auth.createUserWithEmailAndPassword(email,fbPass);
      else if(code==="auth/user-not-found"||code==="auth/invalid-credential")
       throw new Error(localExists
-       ?"Contraseña/PIN incorrecto. / Wrong password/PIN."
-       :"Cuenta no encontrada. Revisa o pulsa Crear cuenta. / No account found — check or tap Create account.");
+       ?uiBiEs("Contraseña/PIN incorrecto.","Wrong password/PIN.")
+       :uiBiEs("Cuenta no encontrada. Revisa o pulsa Crear cuenta.","No account found — check or tap Create account."));
      else throw e}
    }
   }
   await unifiedAdoptEs(fb,cred.user,{username,email,provider});
  }catch(e){
-  setUnifiedStatusEs("err",(mode==="google"?"Google falló / Google failed: ":"")
+  setUnifiedStatusEs("err",(mode==="google"?uiBiEs("Google falló: ","Google failed: "):"")
    +cloudErrEs(e));
  }finally{unifiedBusyEs=false}}
 async function unifiedForgotEs(){if(unifiedBusyEs)return;/* es-audit3 */
  const ident=String((($("#uni-user-es")||{}).value)||"").trim().toLowerCase();
  if(!unifiedIsEmailEs(ident))
   return setUnifiedStatusEs("err",
-   "El restablecimiento es para cuentas de email: escribe tu email arriba. / Password reset needs an email account.");
+   uiBiEs("El restablecimiento es para cuentas de email: escribe tu email arriba.","Password reset needs an email account."));
  unifiedBusyEs=true;
  try{const fb=await loadFirebaseEs();
   await fb.auth.sendPasswordResetEmail(ident);
@@ -2472,19 +2585,19 @@ async function unifiedSyncNowEs(quiet){
  const u=unifiedGetEs();if(!u||unifiedSyncingEs)return false;
  unifiedSyncingEs=true;
  try{const fb=await loadFirebaseEs();const cu=fb.auth.currentUser;
-  if(!cu||cu.uid!==u.uid)throw new Error("Sesión caducada: entra otra vez. / Session expired — sign in again.");
+  if(!cu||cu.uid!==u.uid)throw new Error(uiBiEs("Sesión caducada: entra otra vez.","Session expired — sign in again."));
   await unifiedPushEs(fb,u.uid,u.display||user||"Sonoro");
-  if(!quiet)setUnifiedStatusEs("ok","Sincronizado ✓ / Synced ✓");
+  if(!quiet)setUnifiedStatusEs("ok",uiBiEs("Sincronizado ✓","Synced ✓"));
   return true;
  }catch(e){if(!quiet)setUnifiedStatusEs("err",
-   "Sincronización falló / Sync failed: "+cloudErrEs(e));return false}finally{unifiedSyncingEs=false}}
+   uiBiEs("Sincronización falló: ","Sync failed: ")+cloudErrEs(e));return false}finally{unifiedSyncingEs=false}}
 async function unifiedSignOutEs(){
  if(unifiedBusyEs)return;unifiedBusyEs=true;
  try{const fb=await loadFirebaseEs();await fb.auth.signOut()}catch(e){}
  unifiedBusyEs=false;unifiedSetEs(null);
  user=null;store.set("session",null);
  unifiedStatusEs={kind:"info",
-  text:"Sesión cerrada. Tu progreso está guardado en tu cuenta; entra otra vez para verlo aquí. / Signed out — sign in again to see your progress here."};
+  text:uiBiEs("Sesión cerrada. Tu progreso está guardado en tu cuenta; entra otra vez para verlo aquí.","Signed out — sign in again to see your progress here.")};
  tab="profile";renderKeep()}
 function unifiedCheckSessionEs(){
  if(unifiedCheckedEs||!fbConfiguredEs())return;
@@ -2498,26 +2611,26 @@ function unifiedCheckSessionEs(){
 function unifiedHtmlEs(){
  const u=unifiedGetEs();
  const localOnly=!u&&!!user;
- let h=`<div class="card"><h3>👤 Tu cuenta / Your account</h3>${unifiedStatusHtmlEs()}`;
+ let h=`<div class="card"><h3>👤 Tu cuenta</h3>${unifiedStatusHtmlEs()}`;
  if(u){
   h+=`<p style="font-size:19px">Sesión iniciada como <b>${esc(u.display||u.username||u.email||user||"")}</b></p>`
    +(u.email&&!/@users\.sonoro\.app$/i.test(u.email)
      ?`<p class="small">${esc(u.email)}</p>`:"")
-   +`<p class="small">✅ Una cuenta en todas partes. El progreso se guarda aquí y se sincroniza solo${u.lastSyncedAt?" · última sincronización "+esc(String(u.lastSyncedAt).slice(0,16).replace("T"," ")):""}. / One account everywhere, auto-sync on.</p>
-   <button onclick="unifiedSyncNowEs(false)">☁️ Sincronizar / Sync now</button>
-   <button class="alt" onclick="unifiedSignOutEs()">Salir / Sign out</button>`;
+   +`<p class="small">✅ Una cuenta en todas partes. El progreso se guarda aquí y se sincroniza solo${u.lastSyncedAt?" · última sincronización "+esc(String(u.lastSyncedAt).slice(0,16).replace("T"," ")):""}.</p>
+   <button onclick="unifiedSyncNowEs(false)">☁️ Sincronizar ahora</button>
+   <button class="alt" onclick="unifiedSignOutEs()">Salir</button>`;
  }else{
   h+=localOnly
-   ?`<p class="small"><b>Perfil antiguo: ${esc(user)}.</b> Escribe tu PIN/contraseña antiguo una vez (o usa Google) y todo se fusiona en una cuenta. Nada se pierde. / Old profile found — enter old PIN once to merge.</p>`
-   :`<p class="small">Un solo inicio de sesión para todo. El progreso de invitado se fusiona. / One sign-in for everything; guest progress merges in.</p>`;
-  h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o email / Username or email" value="${esc(localOnly?user:"")}">
-   <input id="uni-pass-es" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')unifiedAuthEs('signin')" placeholder="Contraseña (el PIN antiguo vale) / Password (old PIN works)"><!-- es-audit3 -->
-   <button onclick="unifiedAuthEs('signin')">Entrar / Sign in</button>
-   <button class="alt" onclick="unifiedAuthEs('create')">Crear cuenta / Create account</button>
+   ?`<p class="small"><b>Perfil antiguo: ${esc(user)}.</b> Escribe tu PIN/contraseña antiguo una vez (o usa Google) y todo se fusiona en una cuenta. Nada se pierde.</p>`
+   :`<p class="small">Un solo inicio de sesión para todo. El progreso de invitado se fusiona.</p>`;
+  h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o correo" value="${esc(localOnly?user:"")}">
+   <input id="uni-pass-es" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')unifiedAuthEs('signin')" placeholder="Contraseña (el PIN antiguo vale)"><!-- es-audit3 -->
+   <button onclick="unifiedAuthEs('signin')">Entrar</button>
+   <button class="alt" onclick="unifiedAuthEs('create')">Crear cuenta</button>
    <button class="alt" onclick="unifiedAuthEs('google')">Continuar con Google</button>
-   <button class="alt" onclick="unifiedForgotEs()">¿Olvidaste tu contraseña? / Forgot password?</button>`;
+   <button class="alt" onclick="unifiedForgotEs()">¿Olvidaste tu contraseña?</button>`;
  }
- h+=`<details style="margin-top:14px"><summary class="small">Copia de seguridad / Backup</summary>
+ h+=`<details style="margin-top:14px"><summary class="small">Copia de seguridad</summary>
   <button class="alt" onclick="exportData()">📤 Exportar código</button>
   <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
   <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></details></div>`;
@@ -2684,7 +2797,15 @@ window.SonoroAnim={celebrate:celebrate,countUp:countUp,scan:scan};
 "use strict";
 var ES=(typeof document!=="undefined"&&document.documentElement&&
   ((document.documentElement.lang||"").indexOf("es")===0||/Sonoro ES/.test(document.title||"")) /* es-audit3 */);
-function L(en,es){return ES?es:en}
+function L(en,es){var m="es";try{m=(window.SonoroUiLang&&window.SonoroUiLang.mode&&window.SonoroUiLang.mode())||"es"}catch(e){}
+ if(m==="en")return en;if(m!=="both"||en===es)return es;
+ if(es.indexOf(en)>=0||en.indexOf(es)>=0)return es;
+ var strip=function(x){return String(x).replace(/^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ¡¿]+/,"")};
+ var e2=strip(en),s2=strip(es);
+ if(e2===s2)return es;
+ if(es.trim().length<=52&&!/[.!?]$/.test(es.trim()))
+  return es.replace(s2,s2.replace(/:\s*$/,"")+" / "+e2);
+ return es+" ("+en+")"}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){
   return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD")
@@ -3643,7 +3764,7 @@ var D={
  "Tap a word to hear it. Green good · yellow close · red practise.",
 "No se reconoció voz. Habla más cerca del micrófono e inténtalo otra vez. Sin transcripción no hay nota (nada inventado).":
  "No voice recognised. Speak closer to the microphone and try again. No transcript, no score (nothing invented).",
-"■ Parar y corregir":"■ Stop and check","● Grabar otra vez":"● Record again",
+"● Grabar otra vez":"● Record again",
 "Audio subido: escúchalo y compáralo. Para nota automática usa Grabar (reconocimiento es-ES).":
  "Audio uploaded: listen and compare. For an automatic score use Record (es-ES recognition).",
 "Micrófono bloqueado. Permite el micrófono en el navegador e inténtalo otra vez.":
@@ -3754,6 +3875,43 @@ var D={
 "👋 Bienvenido a Sonoro":"👋 Welcome to Sonoro",
 "📖 Lecturas":"📖 Readings","🎭 Escenas":"🎭 Scenes","📚 Palabras":"📚 Words",
 "🌱 Jardín de Sonidos":"🌱 Sound Garden","👤 Perfil":"👤 Profile","🌐 Traducir":"🌐 Translate"
+,"🌱 Modo de página":"🌱 Page mode","⬆ Subir este dispositivo":"⬆ Push this device","⬇ Bajar de la nube":"⬇ Pull from cloud","Más tarde":"Later","Sesión iniciada como":"Signed in as","Nota de fonemas":"Phoneme score","Sin medir":"Not measured","🌐 Idioma de la interfaz":"🌐 Interface language",
+"Elige cómo se ven los botones y menús. El español que practicas no cambia.":"Choose how buttons and menus look. The Spanish you practise does not change.",
+"🎚️ Corrección":"🎚️ Scoring","Subtítulos":"Captions","Abrir Perfil":"Open Profile",
+"Entrar, salir, la nube, exportar/importar y tu Nori están en Perfil.":"Login, cloud, export/import and Nori live in Profile.",
+"Tu cuenta y tu Nori — un solo inicio de sesión, progreso sincronizado.":"Your account and Nori — one sign-in, progress synced.",
+"👤 Tu cuenta":"👤 Your account","☁️ Sincronizar ahora":"☁️ Sync now","Usuario o correo":"Username or email",
+"Contraseña (el PIN antiguo vale)":"Password (old PIN works)","¿Olvidaste tu contraseña?":"Forgot your password?",
+"Copia de seguridad":"Backup","🌅 Atardecer":"🌅 Sunset","🌿 Menta":"🌿 Mint","🍇 Uva":"🍇 Grape","🌊 Océano":"🌊 Ocean","🍓 Baya":"🍓 Berry",
+"✓ Comprobar":"✓ Check","✓ Comprobado":"✓ Checked","✓ Comprobando…":"✓ Checking…",
+"Grabación lista. Pulsa Comprobar para ver tu nota.":"Recording ready. Tap Check to see your score.",
+"Audio listo. Pulsa Comprobar para ver tu nota.":"Audio ready. Tap Check to see your score.",
+"Corrección lista. Graba otra vez para un nuevo intento.":"Correction ready. Record again for a new try.",
+"Sin nota: no se oyó voz clara. Graba otra vez.":"No score: no clear voice was heard. Record again.",
+"Velocidad de escucha":"Listening speed","🐢 Despacio (0.75×)":"🐢 Slowly (0.75×)",
+"Mensajes":"Messages","Sin mensajes. ¡Todo en orden! 🌱":"No messages. All good! 🌱","Cerrar":"Close",
+"Recordatorios":"Reminders","Guía":"Guide","Privacidad":"Privacy","Términos":"Terms",
+"Empezar a practicar":"Start practising","Saltar":"Skip","Bienvenido a Sonoro":"Welcome to Sonoro",
+"Calendario del jardín":"Garden calendar","Abrir calendario del jardín":"Open garden calendar",
+"Calendario · racha":"Calendar · streak","Mes anterior":"Previous month","Mes siguiente":"Next month",
+"Toca un día para ver tu práctica.":"Tap a day to see what you practised.",
+"Tema":"Topic","Nivel":"Level","Minutos":"Minutes",
+"✅ ¡Correcto!":"✅ Correct!","Siguiente pregunta →":"Next question →","Ver resultado":"See result",
+"En español simple:":"In simple Spanish:","Forma base:":"Base form:","▶ Oírla":"▶ Hear it",
+"✓ Ya está en Palabras":"✓ Already in Words","todavía no está en el diccionario básico.":"not in the basic dictionary yet.",
+"Informe de la escena":"Scene report","Diagnóstico de sonidos por frase":"Per-sentence sound diagnostic",
+"Sonidos más flojos":"Weakest sounds","Grabar esta frase para medirla":"Record this sentence to measure it",
+"🎤 Grabar esta frase para medirla":"🎤 Record this sentence to measure it",
+"Escribe algo primero.":"Write something first.","Describe la escena primero.":"Describe the scene first.",
+"La escena terminó. Mira tu informe.":"The scene has ended. See your report.",
+"Escena terminada":"Scene ended","Traductor":"Translator","Detectar":"Auto-detect","Oírla":"Hear it","Copiar":"Copy",
+"Usar en la escena":"Use in scene","Traduciendo…":"Translating…",
+"Escribe un texto para traducir.":"Write some text to translate.",
+"Una lectura hoy, de tu nivel":"One passage today, at your level",
+"📖 Lectura de hoy":"📖 Today's passage","Hecho hoy.":"Done today.",
+"Sin diagnóstico todavía":"No diagnostic yet",
+"En la clínica — recepción":"At the clinic — reception","En el autobús — billete":"On the bus — ticket",
+"En el mercado — puestos":"At the market — stalls",
 }; /* bilingual-v2 dict es */
 /* ---- patterns for dynamic strings ---- */
 var KINDS={lectura:"reading",escena:"scene","práctica":"drill","sección":"section",
@@ -3811,7 +3969,16 @@ var P=[
  [/^Eliminar este intento \(pulsación accidental \/ prueba\)$/,
   "Delete this run (misclick / trial)"],
  [/^¿Qué significa $/,"What does "],
- [/^¿Qué significa (.+) ?\?$/,"What does $1 mean?"]
+ [/^¿Qué significa (.+) ?\?$/,"What does $1 mean?"],
+ [/^Frase (\d+) de (\d+)$/,"Sentence $1 of $2"],
+ [/^Vuelta (\d+) de 3 · Frase (\d+) de (\d+)$/,"Round $1 of 3 · Sentence $2 of $3"],
+ [/^Mensajes \((\d+)\)$/,"Messages ($1)"],
+ [/^Completitud: (\d+)%$/,"Completeness: $1%"],
+ [/^Nivel ([A-C][12])$/,"Level $1"],
+ [/^📖 Lectura de hoy · ([A-C][12])$/,"📖 Today's passage · $1"],
+ [/^Una lectura hoy, de tu nivel \(([A-C][12])\)\.$/,"One passage today, at your level ($1)."],
+ [/^Sin diagnóstico todavía: el nivel de hoy \(([A-C][12])\) es una estimación\.$/,
+  "No diagnostic yet: today's level ($1) is a guess."]
 ];
 function translateEn(s){
   if(D[s])return D[s];
@@ -3828,6 +3995,8 @@ function renderString(es){
   if(mode==="en")return en;
   /* both: short labels dual, sentences Spanish + (English) */
   var t=es.trim();if(t.indexOf(en)>=0)return null; /* bilingual-v2 no-double */
+  var parts=t.split(" / ");
+  if(parts.length>1&&parts.some(function(p){return p.trim()===en.trim()||en.indexOf(p.trim())>=0}))return null;
   if(t.length<=48&&!/[.!?]$/.test(t)){
     var e=stripEmoji(en),s2=stripEmoji(es);
     if(e===s2)return null;
@@ -4132,7 +4301,15 @@ add();
 "use strict";
 var ES=(typeof document!=="undefined"&&document.documentElement&&
   ((document.documentElement.lang||"").indexOf("es")===0||/Sonoro ES/.test(document.title||"")) /* es-audit3 */);
-function L(en,es){return ES?es:en}
+function L(en,es){var m="es";try{m=(window.SonoroUiLang&&window.SonoroUiLang.mode&&window.SonoroUiLang.mode())||"es"}catch(e){}
+ if(m==="en")return en;if(m!=="both"||en===es)return es;
+ if(es.indexOf(en)>=0||en.indexOf(es)>=0)return es;
+ var strip=function(x){return String(x).replace(/^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ¡¿]+/,"")};
+ var e2=strip(en),s2=strip(es);
+ if(e2===s2)return es;
+ if(es.trim().length<=52&&!/[.!?]$/.test(es.trim()))
+  return es.replace(s2,s2.replace(/:\s*$/,"")+" / "+e2);
+ return es+" ("+en+")"}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function norm(s){return String(s||"").toLowerCase().normalize("NFD")
   .replace(/[\u0300-\u036f]/g,"")}
@@ -4341,7 +4518,7 @@ function goalStepsHtml(S){
   return '<div class="ai-goalsteps" aria-label="'+L("Goal steps","Pasos del objetivo")+'">'+
    steps.map(function(st,i){
      var cls=m.done[i]?"done":(i===m.stage?"now":"");
-     return '<span class="ai-gstep '+cls+'">'+(m.done[i]?"✓":(i+1))+" "+esc(st[ES?0:1])+"</span>"}).join("")+"</div>";
+     return '<span class="ai-gstep '+cls+'">'+(m.done[i]?"✓":(i+1))+" "+esc(L(st[1],st[0]))+"</span>"}).join("")+"</div>";
 }
 var MEM_ART={cafe:"el café",te:"el té",chocolate:"el chocolate",zumo:"el zumo",agua:"el agua",leche:"la leche",pastel:"el pastel",bocadillo:"el bocadillo",queso:"el queso",pollo:"el pollo",arroz:"el arroz",ensalada:"la ensalada",sopa:"la sopa",fruta:"la fruta",pan:"el pan",huevo:"el huevo",pizza:"la pizza",hamburguesa:"la hamburguesa",zapatos:"los zapatos",camisa:"la camisa",vestido:"el vestido",pantalon:"el pantalón",chaqueta:"la chaqueta",regalo:"el regalo",libro:"el libro",billete:"el billete",habitacion:"la habitación",llave:"la llave",maleta:"la maleta",mapa:"el mapa",medicina:"la medicina",mesa:"la mesa",menu:"el menú",cuenta:"la cuenta",tarjeta:"la tarjeta",examen:"el examen",tarea:"la tarea",clase:"la clase"};
 function memRef(S){
@@ -4984,7 +5161,7 @@ function render(){
   app.innerHTML=
    AI_CSS+
    '<button type="button" class="alt ai-bigbtn" id="ai-back">← '+
-     L("All scenes · 返回","Todas las escenas · 返回")+'</button>'+
+     L("All scenes","Todas las escenas")+'</button>'+
    '<div class="ai-stage" id="ai-stage" style="background:'+grad+'">'+motes+
      '<span class="ai-blob" style="width:180px;height:180px;left:-50px;top:-40px;background:#fff"></span>'+
      '<span class="ai-blob" style="width:130px;height:130px;right:-30px;bottom:20px;background:#ffe066;animation-delay:1.2s"></span>'+
@@ -4993,7 +5170,7 @@ function render(){
      '<div class="ai-npc">'+cat.emo+'<span class="ai-ring"></span><span class="ai-ring r2"></span></div>'+
      '<div class="ai-npcname">'+esc(S.npc)+'</div>'+
      '<div class="ai-line" data-no-i18n>'+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(lastNpc):esc(lastNpc))+'</div>'+
-     '<div class="ai-goalwrap">🎯 '+esc(cat.goal[ES?1:0])+goalStepsHtml(S)+'</div>'+
+     '<div class="ai-goalwrap">🎯 '+esc(L(cat.goal[0],cat.goal[1]))+goalStepsHtml(S)+'</div>'+
    '</div>'+
    '<p class="small ai-hint" style="font-size:16px;text-align:center;margin:6px 0">'+
      L("Say anything — you will never be interrupted; pause any time.",
@@ -5001,29 +5178,30 @@ function render(){
      ' <span id="ai-voicestatus" style="font-weight:800"></span></p>'+
    '<div id="ai-engine" class="small" style="text-align:center;font-weight:800;margin:4px 0">'+esc(liveEngineLabel())+"</div>"+
    (S._engine==="optin"?'<div style="text-align:center;margin:6px 0"><button type="button" id="ai-live-optin" class="big ai-bigbtn">'+L("🧠 Turn on live AI (one-time ~1 GB download, then cached on this device)","🧠 Activar IA en vivo (descarga única de ~1 GB, luego queda guardada en tu dispositivo)")+"</button></div>":"")+
-   '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:8px">'+
+   (S.report?'<div id="ai-report-top">'+reportHtml()+"</div>":"")+
+   '<div class="scene-controls" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:8px">'+
    (S.listening
-     ?'<button type="button" id="ai-done" class="big ai-bigbtn" style="background:#e03131;color:#fff">■ '+
-       L("Done — your turn · 说完了","Listo — tu turno · 说完了")+"</button>"
-     :'<button type="button" id="ai-mic" class="big ai-bigbtn">🎤 '+
-       L("Start speaking · 开始说","Empezar a hablar · 开始说")+"</button>")+
-   '<button type="button" id="ai-help-open" class="alt ai-bigbtn">🆘 '+
+     ?'<button type="button" id="ai-done" class="big ai-bigbtn" style="background:#e03131;color:#fff"'+(S.ended?" disabled":"")+'>■ '+
+       L("Done — your turn","Listo — tu turno")+"</button>"
+     :'<button type="button" id="ai-mic" class="big ai-bigbtn"'+(S.ended?" disabled":"")+'>🎤 '+
+       L("Start speaking","Empezar a hablar")+"</button>")+
+   '<button type="button" id="ai-help-open" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
-   '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
-     L("End & report","Terminar e informe · 结束")+"</button>"+
-   '</div><details class="ai-more"><summary>'+L("More options · 更多","Más opciones · 更多")+'</summary><div class="ai-secondary">'+
+   '<button type="button" id="ai-end" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🏁 '+
+     L("End & report","Terminar e informe")+"</button>"+
+   '</div><details class="ai-more"><summary>'+L("More options","Más opciones")+'</summary><div class="ai-secondary">'+
    '<button type="button" id="ai-voice" class="alt ai-bigbtn">'+
      (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
 "</div></details>"+
    '<div class="small" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
    (S.listening?'<div class="ai-line" style="border-style:dashed">'+esc(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo."))+"</div>":"")+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
-   '<input id="ai-input" type="text" placeholder="'+
+   '<input id="ai-input" type="text" '+(S.ended?"disabled ":"")+'placeholder="'+
      L("…or type what you want to say","…o escribe lo que quieres decir")+
      '" style="flex:1;padding:15px 18px;border:2.5px solid #171321;border-radius:999px;font-size:18px;min-height:56px">'+
-   '<button type="button" id="ai-send" class="ai-bigbtn">'+L("Send","Enviar")+"</button></div>"+
-   (S.helpOpen?helpHtml():"")+
-   (S.report?reportHtml():"")+
+   '<button type="button" id="ai-send" class="ai-bigbtn"'+(S.ended?" disabled":"")+'>'+L("Send","Enviar")+"</button></div>"+
+   '<div id="ai-send-error" class="field-error" role="alert"></div>'+
+   (S.helpOpen&&!S.ended?helpHtml():"")+
    '<div class="ai-log2" id="ai-log">'+
    S.turns.map(function(t){return bubble(t.who,t.text,t.engine)}).join("")+"</div>";
   wire();
@@ -5125,8 +5303,8 @@ function runDiagnostics(){
         if(r){Object.keys(r).forEach(function(k){d[k]=r[k]});}
         else{d.status="not-measured";d.reason="No se pudo medir esta frase.";}
         render();
-      }).catch(function(){d.status="not-measured";
-        d.reason="El modelo de fonemas no cargó; no inventamos una nota.";render();});
+      }).catch(function(err){d.status="not-measured";
+        d.reason=(err&&err.message)?err.message:"El modelo de fonemas no cargó; no inventamos una nota.";render();});
     });
   });
   chain.then(function(){
@@ -5298,8 +5476,8 @@ function liveEngineLabel(){
     "🧠 Cargando la IA en vivo desde la caché… (mientras, respuestas de plantilla)");
   if(e==="optin")return L("📝 Template mode for now (fixed replies). Turn on live AI below for real generated Spanish.",
     "📝 Modo plantilla por ahora (respuestas fijas). Activa la IA en vivo abajo para español generado de verdad.");
-  if(e==="live-proxy")return L("☁️ Live AI via your configured cloud proxy · level "+lv+" · neural voice",
-    "☁️ IA en vivo mediante tu proxy en la nube configurado · nivel "+lv+" · voz neural");
+  if(e==="live-proxy")return L("☁️ Live AI in the cloud · level "+lv+" · neural voice",
+    "☁️ IA en vivo en la nube · nivel "+lv+" · voz neural");
   if(e==="template")return L("📝 Template mode (fixed replies — no live AI available in this browser) · neural voice",
     "📝 Modo plantilla (respuestas fijas: no hay IA en vivo en este navegador) · voz neural");
   return L("🧠 Checking live AI…","🧠 Comprobando la IA en vivo…");
@@ -5640,7 +5818,7 @@ function liveTeardown(sc){
 }
 
 function addUser(text,audio,spoken){
-  text=String(text||"").trim();if(!text||!S)return;
+  text=String(text||"").trim();if(!text||!S||S.ended)return;
   if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
   liveTeardown(S); /* supersede any in-flight generation */
   S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
@@ -5714,6 +5892,7 @@ function stopCapture(keep){
   return Promise.race([cap.done,new Promise(function(res){setTimeout(function(){res(null)},2500)})]);
 }
 function startListening(){
+  if(!S||S.ended)return;
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){S.status=L("Speech recognition needs Chrome — type instead.",
     "El reconocimiento de voz necesita Chrome: escribe en su lugar.");render();return}
@@ -5769,7 +5948,15 @@ function finishAiListening(){
   var text=(S.final||S.committed||S.interim||"").trim();
   S.final="";S.interim="";S.committed="";S.sessionFinal="";
   if(S._sendOnFinish&&text){var sc=S;
-    stopCapture(true).then(function(blob){if(S===sc)addUser(text,blob,true)});}
+    stopCapture(true).then(async function(blob){
+      if(S!==sc)return;
+      try{var gate=blob&&typeof sonoroAudioGateEs==="function"
+        ?await sonoroAudioGateEs(blob):null;
+        if(gate&&gate.silent){S.status=L(
+          "No clear voice heard (silence) — no score. Speak closer and try again.",
+          "No se oyó voz clara (silencio): sin nota. Habla más cerca e inténtalo otra vez.");
+          render();return}}catch(e){}
+      if(S===sc)addUser(text,blob,true)});}
   else{S.status=text?L("Paused. Tap Start speaking when ready.","En pausa. Pulsa Empezar a hablar cuando quieras.")
                     :L("I didn't hear that — try again or type.","No lo escuché: inténtalo otra vez o escríbelo.");
        render()}
@@ -5790,7 +5977,7 @@ function stopListening(send){
   S._finishTimer=setTimeout(finishAiListening,600);
 }
 function endScene(){
-  if(!S)return;
+  if(!S||S.ended)return;
   liveTeardown(S);
   if(S.finishing){S.status=L("One moment — still listening to your last words…",
                               "Un momento: aún escucho tus últimas palabras…");
@@ -5807,9 +5994,10 @@ function endScene(){
     30+Math.min(30,user.length*6)+Math.min(25,all.length/2)+
     (S.goalDone?15:0)-S.redirects*3))):0;
   if(S.report&&S._savedTurns===user.length&&user.length){
-    S.status=L("Already saved — say a bit more, then end again for a new report.",
-               "Ya está guardado: di un poco más y termina otra vez para un informe nuevo.");
-    render();return}
+    S.ended=true;S.helpOpen=false;
+    S.status=L("The scene has ended. See your report.",
+               "La escena terminó. Mira tu informe.");
+    render();scrollReportTopEs();return}
   var trial=!!(window.SonoroTrial&&SonoroTrial.isOn());
   S.report={score:score,turns:user.length,words:all.length,
     unique:Object.keys(uniq).length,fixes:fixes.slice(0,5),goalDone:S.goalDone,
@@ -5819,8 +6007,14 @@ function endScene(){
       reason:t.audio?"":(t.spoken?"Sin audio guardado de esta frase.":
         "Frase escrita: sin audio no hay medición de fonemas.")}})};
   if(user.length&&saveReport(score)){S.report.saved=true;S._savedTurns=user.length}
-  render();runDiagnostics();
+  S.ended=true;S.helpOpen=false;
+  S.status=L("The scene has ended. See your report.",
+             "La escena terminó. Mira tu informe.");
+  render();scrollReportTopEs();runDiagnostics();
 }
+function scrollReportTopEs(){setTimeout(function(){
+  var el=document.getElementById("ai-report-top");
+  if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},80)}
 function saveReport(score,suffix){
   try{
     if(ES&&typeof saveAttempt==="function")return !!saveAttempt("escena",S.title+" (AI"+(suffix||"")+")",score);
@@ -5865,17 +6059,28 @@ function wire(){
           if(saveReport(S.report.phonemeAvg," · fonemas")){S.report.diagSaved=true;S.report.saved=true;}}
         setTimeout(render,600);
       },20);};});
-  if(q("ai-send"))q("ai-send").onclick=function(){
-    if(S.listening)stopListening(false);addUser(q("ai-input").value)};
+  var doAiSend=function(){
+    if(S.ended)return;
+    var inp=q("ai-input"),err=q("ai-send-error"),v=inp?inp.value.trim():"";
+    if(!v){if(err)err.textContent=L("Write something first.","Escribe algo primero.");
+      if(inp){inp.setAttribute("aria-invalid","true");inp.focus()}return}
+    if(err)err.textContent="";if(inp){inp.removeAttribute("aria-invalid");inp.value=""}
+    if(S.listening)stopListening(false);addUser(v)};
+  if(q("ai-send"))q("ai-send").onclick=doAiSend;
   if(q("ai-input"))q("ai-input").onkeydown=function(e){
-    if(e.key==="Enter"){if(S.listening)stopListening(false);addUser(e.target.value)}};
+    if(e.key==="Enter")doAiSend()};
   if(q("ai-help-open"))q("ai-help-open").onclick=function(){
+    if(S.ended)return;
     if(S.listening)stopListening(false);
     S.helpOpen=!S.helpOpen;S.status=L("Scene paused — take your time.","Escena en pausa: tómate tu tiempo.");
     render();
     var i=q("ai-help-input");if(i)i.focus();};
   var doHelp=function(){
-    var inp=q("ai-help-input"),out=q("ai-help-out");if(!inp||!out)return;
+    var inp=q("ai-help-input"),out=q("ai-help-out");if(!inp||!out||S.ended)return;
+    if(!inp.value.trim()){out.innerHTML='<p class="field-error" role="alert">'+
+      L("Write something first.","Escribe algo primero.")+"</p>";
+      inp.setAttribute("aria-invalid","true");inp.focus();return}
+    inp.removeAttribute("aria-invalid");
     var h=localHelp(inp.value)||(window.SonoroTalk&&SonoroTalk.helpPhrase?SonoroTalk.helpPhrase(inp.value):null);
     if(!h){out.innerHTML='<p class="small">'+L("Try simple words, e.g. 我饿了 or I want water.",
       "Prueba con palabras simples, ej. 我饿了 o I want water.")+"</p>";return}
@@ -6008,6 +6213,7 @@ function generatorHtml(){
      "ej. buying train tickets / 在药店买药")+
    '" style="flex:1;min-width:220px;padding:13px 16px;border:2.5px solid #171321;border-radius:999px;font-size:17px">'+
    '<button type="button" id="ai-gen-btn">✨ '+L("Generate scene","Generar escena")+"</button></div>"+
+   '<div id="ai-gen-error" class="field-error" role="alert"></div>'+
    (list.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
      list.map(function(c){return '<span><button type="button" class="alt" data-ai-custom="'+esc(c.id)+'">🤖 '+
        esc(c.title)+'</button> <button type="button" class="alt" data-ai-del="'+esc(c.id)+'" aria-label="delete">✕</button></span>'}).join("")+
@@ -6017,9 +6223,14 @@ function wireGenerator(){
   var b=document.getElementById("ai-gen-btn");
   if(b&&!b.__wired){b.__wired=1;b.onclick=function(){
     var inp=document.getElementById("ai-gen-input");
-    var sc=generateScene(inp&&inp.value);
+    var err=document.getElementById("ai-gen-error");
+    if(!inp||!inp.value.trim()){
+      if(err)err.textContent=L("Describe the scene first.","Describe la escena primero.");
+      if(inp){inp.setAttribute("aria-invalid","true");inp.focus()}return}
+    if(err)err.textContent="";inp.removeAttribute("aria-invalid");
+    var sc=generateScene(inp.value);
     if(sc)openSceneAI(sc.id,sc.title,sc.npc,sc.opening,sc.cat);
-    else if(inp){inp.focus();inp.placeholder=L("Describe a situation first…","Describe primero una situación…")} };}
+    else if(err)err.textContent=L("Describe the scene first.","Describe la escena primero.");};}
   document.querySelectorAll("[data-ai-custom]").forEach(function(el){
     if(el.__wired)return;el.__wired=1;
     el.onclick=function(){var sc=customScenes().filter(function(c){
@@ -6351,6 +6562,8 @@ function lookupWord(raw){
 }
 function wordify(text){
   return String(text||"").split(/(\s+)/).map(function(part){
+    if(/^(e\.g\.|i\.e\.|etc\.|Mr\.|Mrs\.|Dr\.)[.,;:!?]?$/i.test(part))
+      return escHtml(part); /* abbreviations stay one non-split token */
     if(!part||/^\s+$/.test(part))return part;
     var m=part.match(/^([¿¡"'«(]*)([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:-[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)?)([.,;:!?%"'»)]*)$/);
     if(!m)return escHtml(part);
@@ -6383,13 +6596,16 @@ function openWord(raw){
   var pop=document.getElementById("wordpop");
   if(!pop){pop=document.createElement("div");pop.id="wordpop";document.body.appendChild(pop);}
   var st=settings(),ui=st.uiLang||"es",cap=st.cap||"en",wtr=st.wordTr||"en";
-  var showZh=(wtr==="zh"||ui==="zh"||ui==="both"),showEn=(ui==="en"||ui==="both"||wtr==="en");/* es-audit3: captions setting must not drive popup */
+  /* Español-only is clean; English in en/both; Chinese only when the
+     learner explicitly chose 中文 word gloss (mum gloss). */
+  var showZh=(wtr==="zh"),showEn=(ui==="en"||ui==="both");
   var en=info.entry?info.entry[0]:"",zh=info.entry?info.entry[1]:"";
   var saved=false;try{var pairW=/^(sí|si|tú|tu|él|el|mí|mi|sé|se|dé|de|más|mas|té|te|está|esta|papá|papa|mamá|mama|cómo|como|qué|que)$/i.test(info.word);
    saved=profile().words.some(function(x){return pairW?x.toLowerCase()===info.word.toLowerCase():stripAcc(x)===info.key||stripAcc(x)===stripAcc(info.base)})}catch(e){}/* es-audit3 */
   pop.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Palabra '+escHtml(info.word)+'">'+
    '<button type="button" class="alt x" id="wp-close" aria-label="Cerrar">✕</button>'+
    "<h3>"+escHtml(info.word)+"</h3>"+
+   (window.SonoroEsAudit4?'<div class="es-ipa">/'+escHtml(SonoroEsAudit4.ipa(info.word))+'/ <span class="small">ˈ = sílaba fuerte</span></div>':"")+
    (info.base!==info.key?'<div class="small">Forma base: <b>'+escHtml(info.base)+"</b></div>":"")+
    '<div class="mean"><b>En español simple:</b> '+
      (info.simple?escHtml(info.simple):"todavía no está en el diccionario básico.")+"</div>"+
@@ -6666,7 +6882,15 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
 (function(){
   if(window.SonoroTranslate)return;
   var ES=(document.documentElement.lang||"").indexOf("es")===0;
-  function L(en,es){return ES?es:en}
+  function L(en,es){var m="es";try{m=(window.SonoroUiLang&&window.SonoroUiLang.mode&&window.SonoroUiLang.mode())||"es"}catch(e){}
+ if(m==="en")return en;if(m!=="both"||en===es)return es;
+ if(es.indexOf(en)>=0||en.indexOf(es)>=0)return es;
+ var strip=function(x){return String(x).replace(/^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ¡¿]+/,"")};
+ var e2=strip(en),s2=strip(es);
+ if(e2===s2)return es;
+ if(es.trim().length<=52&&!/[.!?]$/.test(es.trim()))
+  return es.replace(s2,s2.replace(/:\s*$/,"")+" / "+e2);
+ return es+" ("+en+")"}
   function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
     return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
   function detect(text){
@@ -6854,10 +7078,10 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       +'<p class="sonoro-note">'+L(
         "Type Chinese, English or Spanish. Translation runs on this device where possible (Chrome Translator or OPUS-MT); nothing is sent to a translation server unless you set up your own DeepL proxy below.",
         "Escribe en chino, inglés o español. La traducción se hace en este dispositivo cuando es posible (Chrome Translator u OPUS-MT); nada se envía a un servidor salvo que configures tu propio proxy de DeepL.")+"</p>"
-      +'<div class="sonoro-row"><select id="st-src" aria-label="From">'
+      +'<div class="sonoro-row"><select id="st-src" aria-label="'+L("From","Desde")+'">'
       +'<option value="auto">'+L("Auto-detect","Detectar")+"</option>"+langOptions("")
-      +'</select><button type="button" class="sonoro-btn alt" id="st-swap" aria-label="Swap">⇄</button>'
-      +'<select id="st-tgt" aria-label="To">'+langOptions(ES?"es":"en")+"</select>"
+      +'</select><button type="button" class="sonoro-btn alt" id="st-swap" aria-label="'+L("Swap languages","Intercambiar idiomas")+'">⇄</button>'
+      +'<select id="st-tgt" aria-label="'+L("To","A")+'">'+langOptions(ES?"es":"en")+"</select>"
       +'<span class="sonoro-note" id="st-count">0 / 500</span>'
       +'<span class="sonoro-note" id="st-detected"></span></div>'
       +'<textarea id="st-input" maxlength="500" placeholder="'
@@ -6868,22 +7092,18 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       +'<span class="sonoro-note" id="st-status" role="status"></span></div>'
       +'<div class="sonoro-out" id="st-out" aria-live="polite"></div>'
       +'<div class="sonoro-simple" id="st-simple"></div>'
-      +'<div class="sonoro-row"><button type="button" class="sonoro-btn" id="st-hear">▶ '
+      +'<div class="sonoro-row"><button type="button" class="sonoro-btn" id="st-hear" disabled>▶ '
       +L("Hear it","Oírla")+'</button>'
-      +'<button type="button" class="sonoro-btn alt" id="st-copy">'+L("Copy","Copiar")+'</button>'
-      +'<button type="button" class="sonoro-btn alt" id="st-scene">'
+      +'<button type="button" class="sonoro-btn alt" id="st-copy" disabled>'+L("Copy","Copiar")+'</button>'
+      +'<button type="button" class="sonoro-btn alt" id="st-scene" disabled>'
       +L("Use in scene","Usar en la escena")+"</button></div>"
-      +'<details><summary class="sonoro-note">DeepL (optional proxy)</summary>'
-      +'<p class="sonoro-note">'+L(
-        "DeepL needs a secret key, so it cannot live in this static site. If you deploy your own tiny proxy (e.g. Cloudflare Worker) that holds the key, paste its URL here and Sonoro will use it. The key never goes in the app.",
-        "DeepL necesita una clave secreta, así que no puede vivir en este sitio estático. Si despliegas tu propio proxy (p. ej. Cloudflare Worker) con la clave, pega su URL aquí.")+"</p>"
-      +'<div class="sonoro-row"><input id="st-proxy" type="url" style="flex:1;min-width:200px;'
-      +'border:2.5px solid #171321;border-radius:999px;padding:10px 14px" placeholder="https://…workers.dev">'
-      +'<button type="button" class="sonoro-btn alt" id="st-proxy-save">'+L("Save","Guardar")+"</button></div>"
-      +"</details></div>";
+      +"</div>";
     document.body.appendChild(wrap);
     var q=function(id){return document.getElementById(id)};
-    try{q("st-proxy").value=localStorage.getItem("sonoro-deepl-proxy-url")||""}catch(e){}
+    function syncResultButtons(){
+      var on=!!lastResult;
+      ["st-hear","st-copy","st-scene"].forEach(function(id){
+        var b=q(id);if(b)b.disabled=!on})}
     if(prefill)q("st-input").value=prefill;
     function count(){q("st-count").textContent=q("st-input").value.length+" / 500";
       var d=q("st-detected");if(d){var v=q("st-input").value.trim();
@@ -6893,7 +7113,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     q("st-close").onclick=closeModal;
     wrap.addEventListener("click",function(e){if(e.target===wrap)closeModal()});
     q("st-clear").onclick=function(){q("st-input").value="";q("st-out").textContent="";
-      q("st-simple").textContent="";q("st-status").textContent="";lastResult=null;count();
+      q("st-simple").textContent="";q("st-status").textContent="";lastResult=null;syncResultButtons();count();
       q("st-input").focus()};
     q("st-swap").onclick=function(){
       var src=q("st-src").value==="auto"?(lastResult?lastResult.src:detect(q("st-input").value))
@@ -6901,12 +7121,13 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       var tgt=q("st-tgt").value;
       q("st-src").value=tgt;q("st-tgt").value=src;
       if(lastResult){q("st-input").value=lastResult.text;count()}};
-    q("st-proxy-save").onclick=function(){
-      try{localStorage.setItem("sonoro-deepl-proxy-url",q("st-proxy").value.trim())}catch(e){}
-      q("st-status").textContent=L("Proxy saved on this device.","Proxy guardado.")};
     var trSeq=0,trBusy=false,trQueued=false;
     function runTranslate(){
-      var text=q("st-input").value.trim();if(!text)return;
+      var text=q("st-input").value.trim();
+      if(!text){lastResult=null;syncResultButtons();
+        q("st-status").textContent=L("Write some text to translate.","Escribe un texto para traducir.");
+        q("st-input").setAttribute("aria-invalid","true");q("st-input").focus();return}
+      q("st-input").removeAttribute("aria-invalid");
       if(trBusy){trQueued=true;return}
       trBusy=true;var mySeq=++trSeq;
       q("st-status").textContent="⏳ "+L("Translating…","Traduciendo…");
@@ -6917,7 +7138,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
         if(trQueued){trQueued=false;
           if(q("st-input").value.trim()!==text){runTranslate();return}}
         if(mySeq!==trSeq)return;
-        lastResult=r;q("st-out").textContent=r.text;
+        lastResult=r;syncResultButtons();q("st-out").textContent=r.text;
         q("st-simple").textContent=(r.simple&&r.simple!==r.text)
           ?L("Simpler: ","Más simple: ")+r.simple:"";
         try{
@@ -6929,7 +7150,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
           "deepl-proxy":"DeepL via your proxy",same:""}[r.engine]||r.engine);
       }).catch(function(e){
-        trBusy=false;
+        trBusy=false;lastResult=null;syncResultButtons();
         if(trQueued){trQueued=false;runTranslate();return}
         if(mySeq!==trSeq)return;
         q("st-status").textContent="⚠️ "+L(
@@ -6941,7 +7162,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     var trTimer=null;
     function queueTranslate(){
       /* translator-v2: never leave stale output/simper line visible */
-      lastResult=null;
+      lastResult=null;syncResultButtons();
       q("st-out").textContent=q("st-input").value.trim()?"…":"";
       q("st-simple").textContent="";
       q("st-status").textContent=q("st-input").value.trim()
@@ -7058,17 +7279,22 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     if(last!==null&&today-last<=1){streak=1;
       for(var i=days.length-1;i>0;i--){
         if(days[i]-days[i-1]===1)streak++;else break}}
-    if(calCursor===null)calCursor=today;
+    if(calCursor===null||calCursor>today)calCursor=today;
     var cur=new Date(calCursor*86400000);
     var y=cur.getUTCFullYear(),m=cur.getUTCMonth();
     var firstOfMonth=Math.floor(Date.UTC(y,m,1)/86400000);
     var startDow=new Date(firstOfMonth*86400000).getUTCDay();
     var dim=new Date(Date.UTC(y,m+1,0)).getUTCDate();
-    var monNames=ES?["enero","febrero","marzo","abril","mayo","junio","julio",
-      "agosto","septiembre","octubre","noviembre","diciembre"]
-      :["January","February","March","April","May","June","July","August",
+    var uiMode="es";try{uiMode=(window.SonoroUiLang&&SonoroUiLang.mode())||"es"}catch(e){}
+    var monEs=["enero","febrero","marzo","abril","mayo","junio","julio",
+      "agosto","septiembre","octubre","noviembre","diciembre"];
+    var monEn=["January","February","March","April","May","June","July","August",
         "September","October","November","December"];
-    var dow=ES?["Do","Lu","Ma","Mi","Ju","Vi","Sá"]:["Su","Mo","Tu","We","Th","Fr","Sa"];
+    var monNames=uiMode==="en"?monEn:uiMode==="both"
+      ?monEs.map(function(x,i){return x+" / "+monEn[i]}):monEs;
+    var dow=uiMode==="en"?["Su","Mo","Tu","We","Th","Fr","Sa"]
+      :uiMode==="both"?["Do/Su","Lu/Mo","Ma/Tu","Mi/We","Ju/Th","Vi/Fr","Sá/Sa"]
+      :["Do","Lu","Ma","Mi","Ju","Vi","Sá"];
     var flowers={passage:"🌻",lectura:"🌻",scene:"🌷",escena:"🌷",
       drill:"🌼","práctica":"🌼",section:"🌸","sección":"🌸",diagnostic:"🪻"};
     var cells=dow.map(function(d){return '<div class="dow">'+d+"</div>"}).join("");
@@ -7095,9 +7321,11 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
       +" · "+days.length+" "+L("practice days","días de práctica")
       +" · Asia/Singapore</p>"
       +'<div class="sonoro-row" style="justify-content:space-between">'
-      +'<button type="button" class="sonoro-btn alt" id="cal-prev" aria-label="Previous month">←</button>'
+      +'<button type="button" class="sonoro-btn alt" id="cal-prev" aria-label="'+L("Previous month","Mes anterior")+'">←</button>'
       +"<strong>"+monNames[m]+" "+y+"</strong>"
-      +'<button type="button" class="sonoro-btn alt" id="cal-next" aria-label="Next month">→</button></div>'
+      +'<button type="button" class="sonoro-btn alt" id="cal-next" aria-label="'+L("Next month","Mes siguiente")+'"'
+      +((y*12+m)>=(new Date(today*86400000).getUTCFullYear()*12+new Date(today*86400000).getUTCMonth())?" disabled":"")
+      +'>→</button></div>'
       +'<div class="sonoro-cal">'+cells+"</div>"
       +'<div id="cal-detail" class="sonoro-note">'
       +L("Tap a day to see what you practised.","Toca un día para ver tu práctica.")
@@ -7109,7 +7337,9 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
     q("cal-prev").onclick=function(){
       calCursor=Math.floor(Date.UTC(y,m-1,1)/86400000);openCalendar()};
     q("cal-next").onclick=function(){
-      calCursor=Math.floor(Date.UTC(y,m+1,1)/86400000);openCalendar()};
+      var td=new Date(today*86400000);
+      if(y*12+m>=td.getUTCFullYear()*12+td.getUTCMonth())return;
+      calCursor=Math.min(today,Math.floor(Date.UTC(y,m+1,1)/86400000));openCalendar()};
     wrap.querySelectorAll("[data-cal-day]").forEach(function(btn){
       btn.onclick=function(){
         var serial=+btn.dataset.calDay,list=byDay[serial]||[];
@@ -7163,9 +7393,9 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
 <style>
 #sn-bell{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:80;width:52px;height:52px;border-radius:50%;border:3px solid #171321;background:#ffd166;font-size:24px;cursor:pointer;box-shadow:3px 3px 0 #171321}
 #sn-bell .n{position:absolute;top:-6px;right:-6px;background:#e03131;color:#fff;border:2px solid #fff;border-radius:999px;min-width:24px;height:24px;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 5px}
-#sn-panel,#sn-tour{position:fixed;inset:0;z-index:90;background:rgba(23,19,33,.55);display:flex;align-items:flex-end;justify-content:center}
+#sn-panel{position:fixed;inset:0;z-index:90;background:rgba(23,19,33,.55);display:flex;align-items:flex-end;justify-content:center}
 #sn-card{background:#fff;color:#171321;width:min(560px,100vw);max-height:88vh;overflow:auto;border:3px solid #171321;border-radius:26px 26px 0 0;padding:20px;box-sizing:border-box}
-@media(min-width:640px){#sn-panel,#sn-tour{align-items:center}#sn-card{border-radius:26px}}
+@media(min-width:640px){#sn-panel{align-items:center}#sn-card{border-radius:26px}}
 #sn-card h2{margin:0 44px 8px 0;font-size:28px}#sn-card p{font-size:18px;line-height:1.55}
 .sn-msg{border:2px solid #171321;border-radius:16px;padding:12px;margin:10px 0;background:#fff8e1}.sn-msg.read{opacity:.65;background:#fff}
 .sn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.sn-row button{flex:1 1 120px;min-height:56px;border:2.5px solid #171321;border-radius:999px;font-size:17px;font-weight:900;cursor:pointer;background:#ffd166;color:#171321}.sn-row button.alt{background:#fff}
@@ -7176,6 +7406,27 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
 .sn-task{border:3px solid #171321;border-radius:20px;padding:12px 14px;margin:10px auto;background:#fff;color:#171321;max-width:760px;text-align:left}
 .sn-task b{font-size:17px}.sn-task .crit{font-size:15px;line-height:1.45;margin-top:6px}
 @media(max-width:480px){#sn-card{padding:16px}#sn-card h2{font-size:24px}#sn-card p{font-size:17px}}
+
+/* sonoro-spotlight-tour-v2 */
+#sn-tour{position:fixed;inset:0;z-index:9996;pointer-events:none;background:transparent;display:block}
+#sn-tour .sn-dim{position:fixed;inset:0;background:rgba(23,19,33,.62);pointer-events:none}
+#sn-ring{position:fixed;border:4px solid #ffd166;border-radius:18px;box-shadow:0 0 0 9999px rgba(23,19,33,.62),0 0 0 7px rgba(255,209,102,.35);pointer-events:none;transition:all .35s cubic-bezier(.2,.9,.3,1.2);z-index:9997}
+#sn-ring:after{content:"👆";position:absolute;right:-14px;bottom:-22px;font-size:26px;animation:sn-bob 1s ease-in-out infinite}
+@keyframes sn-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+#sn-coach{position:fixed;z-index:9998;width:min(370px,calc(100vw - 24px));pointer-events:auto;background:#fff;color:#171321;border:3px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px 16px;box-sizing:border-box;transition:left .3s ease,top .3s ease;max-height:calc(100dvh - 24px);overflow:auto}
+#sn-coach .sn-prog{height:12px;border:2.5px solid #171321;border-radius:999px;background:#efe9ff;overflow:hidden;margin:2px 34px 12px 0}
+#sn-coach .sn-prog i{display:block;height:100%;background:linear-gradient(90deg,#06d6a0,#b8f135);border-radius:999px;transition:width .35s ease}
+#sn-coach .sn-norirow{display:flex;gap:10px;align-items:flex-start}
+#sn-coach .sn-nori{flex:0 0 62px;width:62px;height:62px;animation:sn-bob 2.2s ease-in-out infinite}
+#sn-coach .sn-bubble{position:relative;flex:1;background:#fff8e1;border:2.5px solid #171321;border-radius:18px;padding:10px 12px}
+#sn-coach .sn-bubble:before{content:"";position:absolute;left:-11px;top:22px;width:16px;height:16px;background:#fff8e1;border-left:2.5px solid #171321;border-bottom:2.5px solid #171321;transform:rotate(45deg)}
+#sn-coach h2{margin:0 0 5px;font-size:21px;line-height:1.25}
+#sn-coach p{margin:0;font-size:16.5px;line-height:1.5}
+#sn-coach .sn-try{margin-top:8px;font-weight:900;color:#5b2ee5;font-size:15px}
+#sn-coach .sn-row button{min-height:52px}
+#sn-coach .sn-x{position:absolute;top:8px;right:8px;width:38px;height:38px;z-index:2}
+@media(max-width:480px){#sn-coach{padding:12px 13px 14px}#sn-coach h2{font-size:19px}#sn-coach p{font-size:16px}#sn-coach .sn-nori{flex-basis:52px;width:52px;height:52px}}
+@media(prefers-reduced-motion:reduce){#sn-ring,#sn-ring:after,#sn-coach .sn-nori{animation:none!important;transition:none!important}}
 </style>
 <script>
 (function(){"use strict";
@@ -7190,37 +7441,43 @@ function daysBetween(a,b){return Math.round((Date.parse(b+"T12:00:00Z")-Date.par
 var T=ES?{
  tut:"Tutorial / 新手教程",skip:"Saltar 跳过",back:"← Atrás",next:"Siguiente →",done:"¡Empezar! 开始",
  steps:[
-  ["👋 Bienvenido a Sonoro","Practica un poco cada día. Nori y tu jardín crecen contigo. 每天练一点，花园会长大。"],
-  ["📖 Lecturas","Elige una lectura, escucha, luego graba leyendo toda la sección. Verde = bien, amarillo = se entiende, rojo = a practicar. Toca una palabra para ver cada sonido."],
-  ["🎭 Escenas","Habla libremente, sin frases fijas. Si te atascas, pulsa 🆘 Ayúdame y escribe en chino o español sencillo. Al final pulsa Terminar para ver tu informe."],
-  ["📚 Palabras","Toca cualquier palabra y añádela a Palabras solo si quieres guardarla. 单词本只保存你自己添加的词。"],
-  ["🌱 Jardín de Sonidos","Practicar riega tu planta. Si faltas unos días se marchita un poco; una práctica la revive. Tu progreso nunca se borra."],
-  ["👤 Perfil","Entra con usuario y contraseña o Google para guardar tu progreso en todos tus dispositivos."],
-  ["🌐 Traducir","Pulsa Traducir en cualquier momento: escribe en chino y escucha el español."]],
- inbox:"Mensajes 消息",empty:"Sin mensajes. ¡Todo en orden! 🌱",close:"Cerrar 关闭",
+  ["👋 ¡Hola! Soy Nori 你好，我是 Nori","Te enseño la app en un minuto. ¡Toca lo que brilla cuando te lo pida! 跟我走一分钟，点发光的地方。",".garden-scene,#app h1,#app h2,header h1",0],
+  ["📖 Lecturas 文章","Aquí lees en voz alta. Toca Lecturas abajo. 点下面的文章。","#tabs button:nth-child(1)",1],
+  ["🎤 Grabar 录音","Abre una lectura, escucha y luego graba leyendo toda la sección. Verde = bien, amarillo = se entiende, rojo = a practicar. Toca una palabra para ver cada sonido. 打开文章，先听，再录音读完整段。",".pcard,button",1],
+  ["🎭 Escenas 场景","Aquí hablas libremente con personas de IA, sin frases fijas. Toca Escenas. 和 AI 自由对话，点场景。","#tabs button:nth-child(2)",1],
+  ["🆘 Habla + Ayúdame 说话和求助","Elige una escena y di lo que quieras. ¿Atascado? 🆘 Ayúdame: escribe en chino y te lo fraseo. Toca una escena para verla. 选场景看看，卡住点求助，用中文打字。","#ai-speak,.pcard,[data-sn-scene]",1],
+  ["📚 Palabras 单词本","Aquí guardas tus palabras, solo las que tú eliges. Toca Palabras. 你保存的单词在这里，点单词本。","#tabs button:nth-child(5)",1],
+  ["🌱 Jardín de Sonidos 花园","Practicar riega tu planta; si faltas, se marchita un poco y una práctica la revive. Toca Progreso. 练习浇花，点进度看花园。","#tabs button:nth-child(6)",1],
+  ["🔔 Recordatorios 提醒","Esta campana te recuerda practicar, sin presión. 这个铃铛会轻轻提醒你练习。","#sn-bell",0],
+  ["🌐 Traducir 翻译","Cuando no sepas una palabra, toca Traducir: escribe en chino y escucha el español. 不懂就点翻译，打中文就可以。","#sonoro-translate-fab",0],
+  ["👤 Perfil 个人主页","¡Último! Entra aquí para guardar tu progreso en todos tus dispositivos. 最后一步，在这里登录，换设备也不丢进度。","#tabs button:nth-child(7)",1]],
+ inbox:"Mensajes",empty:"Sin mensajes. ¡Todo en orden! 🌱",close:"Cerrar",
  lite:"Tu lectura de hoy está lista 📖",liteB:"Una lectura corta a tu nivel te espera. Cinco minutos bastan.",
  risk:"Tu racha te espera 🔥",riskB:"Practicaste ayer. Una práctica cortita hoy mantiene viva tu planta.",
  wilt:"Tu jardín te echa de menos 🌱",wiltB:"Sin presión: una práctica pequeña y Nori riega tu planta otra vez.",
  daily:"Hora de practicar 🎤",dailyB:"Unos minutos con Sonoro y tu jardín crece.",
- rem:"Recordatorios 提醒",remOn:"Recordatorio diario",remTime:"Hora",notif:"Activar notificaciones del navegador",
+ rem:"Recordatorios",remOn:"Recordatorio diario",remTime:"Hora",notif:"Activar notificaciones del navegador",
  honest:"Los recordatorios funcionan en esta app/navegador. Aún no hay notificaciones push del servidor.",
  task:"🎯 Tu tarea",crit:"Para completar: termina los 3 pasos ✓. Habla con frases completas y termina con gracias / adiós.",
  nextP:"🌱 Próxima práctica:",nextDone:"Prueba una escena un nivel más difícil, o repite esta buscando frases más largas.",
  nextMiss:"Repite esta escena y completa el paso que falta: ",
- scenes:[["clinic2","🏥","En la clínica","clinic","A2","Recepcionista","Hola, bienvenido a la clínica. ¿Qué te pasa hoy?","health"],
-         ["bus2","🚌","En el autobús","transport","A1","Conductor","Hola. ¿A dónde vas hoy?","directions"],
+ scenes:[["clinic2","🏥","En la clínica — recepción","clinic","A2","Recepcionista","Hola, bienvenido a la clínica. ¿Qué te pasa hoy?","health"],
+         ["bus2","🚌","En el autobús — billete","transport","A1","Conductor","Hola. ¿A dónde vas hoy?","directions"],
          ["school2","🎒","Pedir ayuda en clase","school","A2","Profesora","Hola. ¿En qué puedo ayudarte hoy?","school"],
-         ["market2","🧺","En el mercado","shopping","A2","Vendedora","Hola. ¿Qué buscas hoy?","shop"]]
+         ["market2","🧺","En el mercado — puestos","shopping","A2","Vendedora","Hola. ¿Qué buscas hoy?","shop"]]
 }:{
  tut:"Tutorial / 新手教程",skip:"Skip 跳过",back:"← Back 上一步",next:"Next 下一步 →",done:"Start! 开始练习",
  steps:[
-  ["👋 Welcome to Sonoro 欢迎","Practise a little each day. Nori and your Sound Garden grow with you. 每天练一点，花园就会长大。"],
-  ["📖 Passages 文章","Pick a passage, listen first, then Record and read the whole section. Green = accurate, yellow = understandable, red = needs work. Tap any word to see each sound. 点单词看每个音。"],
-  ["🎭 Scenes 场景","Say anything — no fixed lines. Stuck? Tap 🆘 Help me out and type in simple English or Chinese. Tap End & report when you finish. 可以自由说话，卡住就点求助。"],
-  ["📚 Words 单词本","Tap a word anywhere for its meaning in that sentence. Add it to Words only if you want to keep it."],
-  ["🌱 Sound Garden 花园","Practising waters your plant. Skip a few days and it droops; one practice revives it. Your progress never resets."],
-  ["👤 Profile 个人主页","Sign in with username + password or Google to keep progress on every device. 登录后换设备也不丢进度。"],
-  ["🌐 Translate 翻译","Tap Translate any time: type Chinese, get natural English, tap Hear."]],
+  ["👋 Hi, I'm Nori! 你好，我是 Nori","I'll show you around in one minute. Tap the glowing things when I ask! 跟我走一分钟，点发光的地方就可以。",".nori-home,.garden-scene,#app h1,#app h2",0],
+  ["📖 Passages 文章","This is where you read aloud. Tap Passages below. 点下面的文章。","[data-tab='home']",1],
+  ["🎤 Record 录音","Open a passage, listen first, then tap Record and read the whole section. Green = accurate, yellow = understandable, red = needs work. Tap any word to see each sound. 打开文章，先听，再录音读完整段。",".pcard,.passage-card,button",1],
+  ["🎭 Scenes 场景","Here you talk freely with AI people — no fixed lines. Tap Scenes. 在这里和 AI 自由对话，点场景。","[data-tab='scenes']",1],
+  ["🆘 Speak + Help me out 说话和求助","Pick a scene, tap Start speaking and say anything. Stuck? 🆘 Help me out: type in Chinese and I'll phrase it. Tap a scene to peek. 选一个场景看看，卡住就点求助，用中文打字也可以。","#ai-speak,.scene-card,[data-sn-scene],.pcard",1],
+  ["📚 Words 单词本","Words you save live here — only ones you choose. Tap Words. 你保存的单词在这里，点单词本。","[data-tab='words']",1],
+  ["🌱 Sound Garden 花园","Practising waters your plant; skip days and it droops, one practice revives it. Tap Progress to see it. 练习浇花，点进度看花园。","[data-tab='progress']",1],
+  ["🔔 Reminders 提醒","This bell brings gentle reminders so you don't forget to practise. 这个铃铛会提醒你练习。","#sn-bell",0],
+  ["🌐 Translate 翻译","Any time you're stuck on a word, tap Translate: type Chinese, get natural English. 不懂就点翻译，打中文就可以。","#sonoro-translate-fab",0],
+  ["👤 Profile 个人主页","Last one! Sign in here so progress follows you on every device. 最后一步，在这里登录，换设备也不丢进度。","[data-tab='profile']",1]],
  inbox:"Messages 消息",empty:"No messages. All good! 🌱 没有新消息。",close:"Close 关闭",
  lite:"Today's Lite passage is ready 📖 今日文章",liteB:"One short passage at your level is waiting. Five minutes is enough.",
  risk:"Your streak is waiting 🔥",riskB:"You practised yesterday. One short practice today keeps your plant happy.",
@@ -7285,6 +7542,7 @@ function panel(html){
  d.addEventListener("click",function(e){if(e.target===d)closePanel()});
  document.body.appendChild(d);return d}
 function closePanel(){var d=document.getElementById("sn-panel");if(d)d.remove();
+ if(typeof tourCleanup==="function")tourCleanup();
  var t=document.getElementById("sn-tour");if(t)t.remove()}
 function openInbox(){
  var list=inbox();
@@ -7303,23 +7561,100 @@ function tourDone(){var v=jget(TK,{});return !!(v&&v[accountKey()])}
 function markTour(){var v=jget(TK,{});v[accountKey()]=dayKey();jset(TK,v);
  /* returning users who finished old beta guide are not nagged again */
  ls("sonoro-beta-onboarded-"+L+"-v1","1")}
+/* ---------- spotlight coach-mark tutorial (v2) ---------- */
+var tourState=null;
+function tourCleanup(){
+ if(!tourState)return;
+ document.removeEventListener("click",tourState.onClick,true);
+ document.removeEventListener("keydown",tourState.onKey,true);
+ window.removeEventListener("resize",tourState.onMove);
+ window.removeEventListener("scroll",tourState.onMove,true);
+ tourState=null}
+function noriCoachSvg(){
+ return '<svg class="sn-nori" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="snng" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#ff4d6d"/></linearGradient></defs><path d="M100 18c42 0 74 34 74 80 0 50-33 84-74 84S26 148 26 98c0-46 32-80 74-80z" fill="url(#snng)" stroke="#171321" stroke-width="6"/><path d="M42 62a62 62 0 0 1 116 0" fill="none" stroke="#171321" stroke-width="10" stroke-linecap="round"/><rect x="28" y="58" width="24" height="42" rx="12" fill="#ffd166" stroke="#171321" stroke-width="5"/><rect x="148" y="58" width="24" height="42" rx="12" fill="#ffd166" stroke="#171321" stroke-width="5"/><circle cx="74" cy="96" r="11" fill="#fff"/><circle cx="126" cy="96" r="11" fill="#fff"/><circle cx="76" cy="98" r="5.5" fill="#171321"/><circle cx="128" cy="98" r="5.5" fill="#171321"/><circle cx="56" cy="122" r="10" fill="#ff8fab" opacity=".85"/><circle cx="144" cy="122" r="10" fill="#ff8fab" opacity=".85"/><path d="M82 126q18 16 36 0" fill="none" stroke="#171321" stroke-width="6" stroke-linecap="round"/><path d="M30 140q-16 10-8 28M170 140q16 10 8 28" fill="none" stroke="#5b2ee5" stroke-width="7" stroke-linecap="round"/></svg>'}
+function tourTarget(step){
+ var sels=(step[2]||"").split(",");
+ for(var i=0;i<sels.length;i++){
+   var sel=sels[i].trim();if(!sel)continue;
+   var els;
+   try{els=document.querySelectorAll(sel)}catch(e){continue}
+   for(var j=0;j<els.length;j++){
+     var el=els[j];
+     if(el.closest&&el.closest("#sn-tour,#sn-panel"))continue;
+     if(sel==="button"&&!/record|grabar|录音/i.test(el.textContent||""))continue;
+     var r=el.getBoundingClientRect();
+     if(r.width>4&&r.height>4)return el}}
+ return null}
+function tourPlace(){
+ if(!tourState)return;
+ var ring=document.getElementById("sn-ring"),coach=document.getElementById("sn-coach");
+ if(!coach)return;
+ var el=tourState.target,pad=8;
+ var cw=coach.offsetWidth,ch=coach.offsetHeight;
+ var vw=window.innerWidth,vh=window.innerHeight;
+ if(!el||!document.contains(el)){
+   if(ring)ring.style.display="none";
+   var dim=document.querySelector("#sn-tour .sn-dim");if(dim)dim.style.display="block";
+   coach.style.left=Math.max(12,(vw-cw)/2)+"px";
+   coach.style.top=Math.max(12,(vh-ch)/2)+"px";return}
+ var dim2=document.querySelector("#sn-tour .sn-dim");if(dim2)dim2.style.display="none";
+ var r=el.getBoundingClientRect();
+ if(ring){ring.style.display="block";
+   var rl=Math.max(2,r.left-pad),rt=Math.max(2,r.top-pad);
+   ring.style.left=rl+"px";ring.style.top=rt+"px";
+   ring.style.width=(Math.min(vw-4,r.right+pad)-rl)+"px";ring.style.height=(Math.min(vh-4,r.bottom+pad)-rt)+"px"}
+ var x=Math.min(Math.max(12,r.left+r.width/2-cw/2),Math.max(12,vw-cw-12));
+ var y;
+ if(r.bottom+pad+14+ch<=vh-10)y=r.bottom+pad+14;
+ else if(r.top-pad-14-ch>=10)y=r.top-pad-14-ch;
+ else y=Math.max(12,Math.min(vh-ch-12,r.top));
+ coach.style.left=x+"px";coach.style.top=y+"px"}
 function openTour(step){
- step=step||0;closePanel();
+ step=Math.max(0,Math.min(step||0,T.steps.length-1));
+ tourCleanup();closePanel();
  var s=T.steps[step],last=step===T.steps.length-1;
- var d=document.createElement("div");d.id="sn-tour";
- d.innerHTML='<div id="sn-card" role="dialog" aria-modal="true" aria-label="'+esc(T.tut)+'">'+
+ var d=document.createElement("div");d.id="sn-tour";d.setAttribute("data-no-i18n","");
+ d.innerHTML='<div class="sn-dim"></div><div id="sn-ring" style="display:none"></div>'+
+  '<div id="sn-coach" role="dialog" aria-modal="true" aria-label="'+esc(T.tut)+'">'+
   '<button class="sn-x" id="sn-skip-x" aria-label="'+esc(T.skip)+'">✕</button>'+
-  "<h2>"+esc(s[0])+"</h2><p>"+esc(s[1])+"</p>"+
-  '<div class="sn-dots">'+T.steps.map(function(_,i){return '<i class="'+(i===step?"on":"")+'"></i>'}).join("")+"</div>"+
+  '<div class="sn-prog"><i style="width:'+Math.round((step+1)/T.steps.length*100)+'%"></i></div>'+
+  '<div class="sn-norirow">'+noriCoachSvg()+'<div class="sn-bubble"><h2>'+esc(s[0])+"</h2><p>"+esc(s[1])+"</p>"+
+  (s[3]?'<div class="sn-try">'+esc(ES?"👆 Toca lo que brilla 点发光的地方":"👆 Tap the glowing part 点发光的地方")+"</div>":"")+
+  "</div></div>"+
   '<div class="sn-row">'+(step>0?'<button class="alt" id="sn-back">'+esc(T.back)+"</button>":"")+
   '<button class="alt" id="sn-skip">'+esc(T.skip)+"</button>"+
   '<button id="sn-next">'+esc(last?T.done:T.next)+"</button></div></div>";
  document.body.appendChild(d);
+ var target=tourTarget(s);
+ tourState={step:step,target:target,
+  onMove:function(){tourPlace()},
+  onKey:function(e){
+    if(e.key==="Escape"){markTour();closePanel()}
+    else if(e.key==="ArrowRight")tourNext();
+    else if(e.key==="ArrowLeft"&&step>0)openTour(step-1)},
+  onClick:function(e){
+    if(e.target.closest&&e.target.closest("#sn-coach"))return;
+    var t=tourState&&tourState.target;
+    if(t&&s[3]&&(t===e.target||t.contains(e.target))){
+      /* let the real tap happen, then advance; never start a recording from the tour */
+      if(/record|grabar|录音/i.test(t.textContent||"")&&t.tagName==="BUTTON"){e.preventDefault();e.stopPropagation()}
+      setTimeout(function(){if(tourState&&tourState.step===step)tourNext()},480);
+      return}
+    e.preventDefault();e.stopPropagation()}};
+ document.addEventListener("click",tourState.onClick,true);
+ document.addEventListener("keydown",tourState.onKey,true);
+ window.addEventListener("resize",tourState.onMove);
+ window.addEventListener("scroll",tourState.onMove,true);
+ function tourNext(){if(last){markTour();closePanel()}else openTour(step+1)}
+ tourState.next=tourNext;
  document.getElementById("sn-skip").onclick=function(){markTour();closePanel()};
  document.getElementById("sn-skip-x").onclick=function(){markTour();closePanel()};
  if(step>0)document.getElementById("sn-back").onclick=function(){openTour(step-1)};
- document.getElementById("sn-next").onclick=function(){
-   if(last){markTour();closePanel()}else openTour(step+1)}}
+ document.getElementById("sn-next").onclick=tourNext;
+ if(target&&target.scrollIntoView){
+   try{target.scrollIntoView({block:"center",behavior:"smooth"})}catch(e){target.scrollIntoView()}}
+ tourPlace();setTimeout(tourPlace,380);setTimeout(tourPlace,800);
+ var nb=document.getElementById("sn-next");if(nb)try{nb.focus({preventScroll:true})}catch(e){nb.focus()}}
 /* ---------- settings/profile extras + scene task clarity ---------- */
 function extrasHtml(){
  var cfg=reminderCfg();
@@ -7505,16 +7840,21 @@ function openDetail(id){
         chips?"¡Bien dicho! Sigue así.":
         "Nota por reconocimiento de voz: el modelo de fonemas no midió esta palabra.")+"</p></div>";
   }
+  var uiMode2="es",wtr2="en";
+  try{var st2=profile().settings||{};uiMode2=st2.uiLang||"es";wtr2=st2.wordTr||"en"}catch(e){}
+  var showEn2=(uiMode2==="en"||uiMode2==="both"),showZh2=(wtr2==="zh");
+  var glossHtml=(showEn2?'<div><b>English:</b> <span id="eswd-en">'+
+      (m.en?esc(m.en):"Translating…")+"</span></div>":"")
+    +(showZh2?'<div><b>中文：</b><span id="eswd-zh">'+
+      (m.zh?esc(m.zh):"正在翻译…")+"</span></div>":"");
   pop.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Palabra '+esc(m.title)+'">'+
     '<button type="button" class="alt x" id="eswd-close" aria-label="Cerrar">✕</button>'+
     '<h3 style="margin-top:0">'+esc(m.title)+"</h3>"+
+    (window.SonoroEsAudit4&&!m.phrase?'<div class="es-ipa">/'+esc(SonoroEsAudit4.ipa(m.title))+'/ <span class="small">ˈ = sílaba fuerte</span></div>':"")+
     (m.phrase?'<div class="small">Frase · tocaste: '+esc(w.w)+"</div>":"")+
     (entry.sentence?'<div class="ctx"><b>En esta frase:</b> «'+esc(entry.sentence)+'»'+
-      '<div style="margin-top:4px"><b>English:</b> <span id="eswd-en">'+
-      (m.en?esc(m.en):"Translating…")+'</span> · <b>中文：</b><span id="eswd-zh">'+
-      (m.zh?esc(m.zh):"正在翻译…")+"</span></div></div>":
-      '<div class="ctx"><b>English:</b> <span id="eswd-en">'+(m.en?esc(m.en):"Translating…")+
-      '</span> · <b>中文：</b><span id="eswd-zh">'+(m.zh?esc(m.zh):"正在翻译…")+"</span></div>")+
+      (glossHtml?'<div style="margin-top:4px">'+glossHtml+"</div>":"")+"</div>":
+      (glossHtml?'<div class="ctx">'+glossHtml+"</div>":""))+
     analytics+
     '<div class="row">'+
     '<button type="button" id="eswd-sample">▶ Muestra</button>'+
@@ -7537,8 +7877,8 @@ function openDetail(id){
       }).catch(function(){el.textContent=
         tgt==="zh"?"暂时翻译不了 — 点 🌐 Traducir 试试。":"Translation unavailable — try 🌐 Traducir."});
     }
-    if(!m.en)fill("eswd-en","en");
-    if(!m.zh)fill("eswd-zh","zh");
+    if(showEn2&&!m.en)fill("eswd-en","en");
+    if(showZh2&&!m.zh)fill("eswd-zh","zh");
   })();
   document.getElementById("eswd-close").onclick=closeDetail;
   document.getElementById("eswd-sample").onclick=function(){playSample(entry,m)};
@@ -7564,5 +7904,170 @@ window.SonoroEsWordDetail={colouredWords:colouredWords,open:openDetail,
 })();
 </script>
 <!-- /sonoro-es-word-detail-v1 -->
+
+
+<!-- sonoro-es-audit4 -->
+<style id="sonoro-es-audit4-css">
+html{scroll-padding-bottom:190px;scroll-padding-top:16px}
+main{padding-bottom:200px!important}
+.card,.pcard,button,input,textarea,select,summary,.rec-card,.scene-controls{scroll-margin-bottom:160px;scroll-margin-top:16px}
+.rec-controls,.scene-controls{position:relative;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#sonoro-translate-fab{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;right:12px;max-width:calc(100vw - 24px)}
+.sonoro-beta-bar{margin-bottom:190px!important}
+.field-error{color:#b00020;font-weight:800;min-height:1.2em;margin:6px 2px}
+input[aria-invalid="true"]{outline:3px solid #b00020;outline-offset:1px}
+button:disabled{cursor:not-allowed;opacity:.5}
+.es-ipa{font-size:19px;font-weight:800;color:#5b2ee5;margin:2px 0 8px}
+.grammar-feedback{margin-top:12px}
+.garden-scene{cursor:default}
+</style>
+<script>
+/* sonoro-es-audit4: IPA (seseo, stress ˈ), a11y names, duplicate
+   scene-card dedupe, stored gole purge. Spotlight tutorial untouched. */
+(function(){
+"use strict";
+var IPA_TABLE={"conversación":"konβeɾsaˈsjon","sencilla":"senˈsiʝa",
+ "sencillo":"senˈsiʝo","llegaré":"ʝeɣaˈɾe","nivel":"niˈβel",
+ "rápido":"ˈrapiðo","rapido":"ˈrapiðo"};
+function ipa(raw){
+ var w=String(raw||"").toLowerCase().replace(/^[¿¡"'«(]+|[.,;:!?%"'»)]+$/g,"");
+ if(IPA_TABLE[w])return IPA_TABLE[w];
+ var phones=[],VOW="aeiouáéíóúü",STRONG="aeoáéóíú";
+ function isV(c){return !!c&&VOW.indexOf(c)>=0}
+ function push(p,vowel,acc){phones.push({p:p,vowel:!!vowel,acc:!!acc})}
+ var i=0;
+ while(i<w.length){
+  var c=w[i],n=w[i+1]||"",n2=w[i+2]||"";
+  if(c==="c"&&n==="h"){push("tʃ");i+=2;continue}
+  if(c==="l"&&n==="l"){push("ʝ");i+=2;continue}
+  if(c==="r"&&n==="r"){push("r");i+=2;continue}
+  if(c==="q"&&n==="u"){push("k");i+=2;continue}
+  if(c==="g"&&n==="u"&&"eiéí".indexOf(n2)>=0){push(i>0&&isV(w[i-1])?"ɣ":"ɡ");i+=2;continue}
+  if(c==="g"&&n==="ü"){push(i>0&&isV(w[i-1])?"ɣ":"ɡ");push("w");i+=2;continue}
+  if(c==="h"){i++;continue}
+  if(c==="ñ"){push("ɲ");i++;continue}
+  if(c==="c"){push("eiéí".indexOf(n)>=0?"s":"k");i++;continue}
+  if(c==="z"){push("s");i++;continue}
+  if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||w[i-1]==="r"||w[i-1]==="l")?"ɣ":"ɡ"));i++;continue}
+  if(c==="j"){push("x");i++;continue}
+  if(c==="x"){push("k");push("s");i++;continue}
+  if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
+  if(c==="d"){push(i>0&&w[i-1]!=="n"&&w[i-1]!=="l"?"ð":"d");i++;continue}
+  if(c==="y"){
+   if(isV(n)){push("ʝ");i++;continue}
+   var prev=phones[phones.length-1];
+   if(prev&&prev.vowel&&"aeou".indexOf(prev.p)>=0){prev.p+="ɪ";i++;continue}
+   push("i",true);i++;continue}
+  if(c==="i"||c==="u"){
+   if(isV(n)&&STRONG.indexOf(n)>=0){push(c==="i"?"j":"w");i++;continue}
+   push(c,true,"íú".indexOf(c)>=0);i++;continue}
+  if(isV(c)){
+   var base="áéíóú".indexOf(c)>=0?"aeiou"["áéíóú".indexOf(c)]:(c==="ü"?"u":c);
+   if("aeo".indexOf(base)>=0&&(n==="i"||n==="u")){
+    push(base+(n==="i"?"ɪ":"ʊ"),true,"áéó".indexOf(c)>=0);i+=2;continue}
+   push(base,true,"áéíóú".indexOf(c)>=0);i++;continue}
+  if(c==="n"){push("kgcq".indexOf(n)>=0?"ŋ":("bpv".indexOf(n)>=0?"m":"n"));i++;continue}
+  if(c==="r"){push(i===0||"nls".indexOf(w[i-1])>=0?"r":"ɾ");i++;continue}
+  var single={p:"p",t:"t",k:"k",f:"f",s:"s",m:"m",l:"l",w:"w"};
+  if(single[c])push(single[c]);
+  i++;
+ }
+ if(!phones.length)return "";
+ var vowelIdx=phones.map(function(p,k){return p.vowel?k:-1}).filter(function(k){return k>=0});
+ var UNSTRESSED={"el":1,"la":1,"los":1,"las":1,"un":1,"una":1,"de":1,"del":1,"al":1,"a":1,"en":1,"con":1,"por":1,"para":1,"que":1,"y":1,"o":1,"se":1,"me":1,"te":1,"le":1,"mi":1,"tu":1,"su":1,"lo":1};
+ if(vowelIdx.length&&!UNSTRESSED[w]){
+  var stressed=vowelIdx[vowelIdx.length-1];
+  var acc=phones.findIndex(function(p){return p.acc});
+  if(acc>=0)stressed=acc;
+  else if(vowelIdx.length>1&&/[aeiouáéíóúns]$/.test(w))stressed=vowelIdx[vowelIdx.length-2];
+  var onset=stressed;
+  var prevVowel=vowelIdx[vowelIdx.indexOf(stressed)-1];
+  var start=prevVowel==null?0:prevVowel+1;
+  if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
+  else if(stressed-start>=1)onset=stressed-1;
+  phones.splice(onset,0,{p:"ˈ"});
+ }
+ return phones.map(function(p){return p.p}).join("");
+}
+function dedupeLabel(text){
+ var parts=String(text||"").split(" / ").map(function(x){return x.trim()}).filter(Boolean);
+ var seen={},out=[];
+ parts.forEach(function(p){var k=p.toLowerCase();if(!seen[k]){seen[k]=1;out.push(p)}});
+ return out.join(" / ");
+}
+function purgeGole(){
+ try{
+  var raw=localStorage.getItem("sues_profiles");if(!raw)return 0;
+  var all=JSON.parse(raw),removed=0;
+  if(!all||typeof all!=="object")return 0;
+  Object.keys(all).forEach(function(id){
+   var p=all[id];
+   if(p&&Array.isArray(p.words)){
+    var before=p.words.length;
+    p.words=p.words.filter(function(w){
+     return !(typeof w==="string"&&w.trim().toLowerCase()==="gole")});
+    removed+=before-p.words.length;
+   }});
+  if(removed)localStorage.setItem("sues_profiles",JSON.stringify(all));
+  return removed;
+ }catch(e){return 0}
+}
+var ICON_LABELS={"✕":"Cerrar","←":"Atrás","→":"Siguiente","⇄":"Intercambiar idiomas",
+ "🔔":"Mensajes","▶":"Oír","■":"Parar","●":"Grabar","🗑":"Eliminar","＋":"Añadir","+" :"Añadir"};
+function enhance(){
+ try{
+  /* garden: calendar button is the control; scene itself is not a
+     nested interactive (plants/Nori inside stay tappable). */
+  document.querySelectorAll(".garden-scene[role='button']").forEach(function(el){
+   el.removeAttribute("role");el.removeAttribute("tabindex");
+   el.removeAttribute("aria-label");el.style.cursor="default"});
+  /* no nested buttons: unwrap inner button into a labelled span */
+  document.querySelectorAll("button button").forEach(function(inner){
+   var span=document.createElement("span");
+   span.textContent=inner.textContent;span.className=inner.className;
+   inner.replaceWith(span)});
+  /* cards get accessible names from their visible text */
+  document.querySelectorAll(".pcard:not([aria-label])").forEach(function(card){
+   var t=(card.textContent||"").replace(/\s+/g," ").trim();
+   if(t)card.setAttribute("aria-label",t.slice(0,140))});
+  /* icon-only buttons get names */
+  document.querySelectorAll("button:not([aria-label])").forEach(function(b){
+   var t=(b.textContent||"").trim();
+   if(ICON_LABELS[t])b.setAttribute("aria-label",ICON_LABELS[t]);
+   else if(t&&t.length<=2&&!/[\p{L}\p{N}]/u.test(t))
+    b.setAttribute("aria-label",b.title||"Botón");
+  });
+  var fab=document.getElementById("sonoro-translate-fab");
+  if(fab&&!fab.getAttribute("aria-label"))fab.setAttribute("aria-label","Traducir");
+  var bell=document.getElementById("sn-bell");
+  if(bell&&!bell.getAttribute("aria-label"))bell.setAttribute("aria-label","Mensajes");
+  /* duplicate scene themes: drop later cards with same title */
+  var seen={},grid=document.querySelector("#app .grid");
+  if(grid&&/escenas|scenes/i.test((document.querySelector("#app h2")||{}).textContent||"")){
+   grid.querySelectorAll(".pcard").forEach(function(card){
+    var titleEl=card.querySelector("b,div");
+    var key=((titleEl&&titleEl.textContent)||card.textContent||"")
+      .replace(/\s+/g," ").trim().toLowerCase();
+    if(!key)return;
+    if(seen[key]&&card.hasAttribute("data-sn-scene"))card.remove();
+    else seen[key]=1;
+   });
+  }
+ }catch(e){}
+}
+window.SonoroEsAudit4={ipa:ipa,IPA_TABLE:IPA_TABLE,dedupeLabel:dedupeLabel,
+ purgeGole:purgeGole,enhance:enhance,version:"es-audit4"};
+purgeGole();
+if(typeof document!=="undefined"&&document.body){
+ enhance();
+ var queued=false;
+ try{new MutationObserver(function(){
+  if(queued)return;queued=true;
+  requestAnimationFrame(function(){queued=false;enhance()});
+ }).observe(document.body,{childList:true,subtree:true})}catch(e){}
+}
+})();
+</script>
+<!-- /sonoro-es-audit4 -->
 
 </body></html>
