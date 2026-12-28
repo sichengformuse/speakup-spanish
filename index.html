@@ -4642,6 +4642,7 @@ function persistPut(key,blob){
 }
 function pumpNeural(){
   if(neural.busy)return;
+  neural.queue.sort(function(a,b){return (b.pri||2)-(a.pri||2)});
   while(neural.queue.length){
     var job=neural.queue.shift();
     if(job.token!=null&&job.token!==neural.gen){job.reject(new Error("stale"));continue;}
@@ -4661,7 +4662,7 @@ function pumpNeural(){
     return;
   }
 }
-function neuralGenerate(text,speed,token,voiceOverride){
+function neuralGenerate(text,speed,token,voiceOverride,pri){
   var voice=voiceOverride||(ES?"ef_dora":"bf_emma"),key=cacheKey(text,voice,speed);
   if(neural.cache[key])return Promise.resolve(neural.cache[key]);
   if(neural.inflight[key])return neural.inflight[key];
@@ -4669,7 +4670,7 @@ function neuralGenerate(text,speed,token,voiceOverride){
   var p=persistGet(key).then(function(hit){
     if(hit){neural.cache[key]=hit;return hit;}
     return new Promise(function(resolve,reject){
-      neural.queue.push({text:String(text),voice:voice,speed:speed||1,token:(token==null?null:token),
+      neural.queue.push({text:String(text),voice:voice,speed:speed||1,pri:(pri==null?2:pri),token:(token==null?null:token),
         resolve:function(b){if(b){var ks=Object.keys(neural.cache);
             if(ks.length>=60)delete neural.cache[ks[0]];
             neural.cache[key]=b;persistPut(key,b);}resolve(b);},
@@ -4689,7 +4690,7 @@ function preloadNeural(reason){
   /* warm model + compile path with a useful cached word; low priority:
      queued behind nothing, but any real request token-purges only its
      own stale jobs, warm job has no token and finishes first. */
-  neuralGenerate("Hola.",1,null).then(function(){
+  neuralGenerate("Hola.",1,null,null,0).then(function(){
     setVoiceStatus(L("🎙️ Neural voice ready","🎙️ Voz neural lista"));
   }).catch(function(){neural.preloaded=false;});
 }
@@ -4701,8 +4702,8 @@ function chunkText(text){ /* sonoro-neural-mt-v1: short first chunk */
   var out=[];
   splitSentences(text).forEach(function(sent){
     var rest=sent,first=true;
-    while(rest.length>(first?55:80)){
-      var limit=first?55:80,cut=-1,marks=[", ","; ",": "," — "," y "," pero "," porque "];
+    while(rest.length>(first?34:80)){
+      var limit=first?34:80,cut=-1,marks=[", ","; ",": "," — "," y "," pero "," porque "];
       for(var m=0;m<marks.length;m++){
         var idx=rest.lastIndexOf(marks[m],limit);
         if(idx>18&&idx>cut)cut=idx+(marks[m].length===2?1:0);
@@ -4743,6 +4744,9 @@ function browserSpeak(text){
   });
 }
 function playBlob(blob,gen){
+  var waitMs=Math.max(0,(typeof ackUntil!=="undefined"?ackUntil:0)-Date.now());
+  if(waitMs>30)return new Promise(function(r){setTimeout(r,waitMs)})
+    .then(function(){return playBlob(blob,gen)});
   return new Promise(function(resolve){
     if(gen!==neural.gen)return resolve(false);
     var url=URL.createObjectURL(blob),a=new Audio(url);neural.audio=a;
@@ -4753,6 +4757,17 @@ function playBlob(blob,gen){
     a.onerror=function(){fin(false)};
     var pr=a.play();if(pr&&pr.catch)pr.catch(function(){fin(false)});
   });
+}
+
+/* sonoro-latency-root-v1: instant recorded ack while dynamic reply generates */
+var ACK_ES={"Entendido.":[0,1.05],"Muy bien.":[1.4,2.475],"Claro.":[2.825,3.625],
+"Perfecto.":[3.975,5],"Gracias.":[5.35,6.3],"De acuerdo.":[6.65,7.675]};
+var ackUntil=0,ackIdx=0;
+function playAckEs(ack){
+  var hit=ACK_ES[ack];if(!hit||typeof AE==="undefined"||!AE.playSlice)return;
+  ackUntil=Date.now()+Math.round((hit[1]-hit[0])*1000)+120;
+  setTalking(true);
+  AE.playSlice("ack",hit[0],hit[1]-hit[0],1).catch(function(){ackUntil=0});
 }
 function speak(text,force,speed,voiceOverride){
   if(S&&!S.voice&&!force)return Promise.resolve(false);
@@ -4768,7 +4783,17 @@ function speak(text,force,speed,voiceOverride){
      (DATA.words[text.toLowerCase()]||DATA.words[text])){
     return AE.playSprite(text.toLowerCase());
   }
-  var sents=chunkText(text);
+  /* latency-root: recorded ack now, dynamic chunks generate behind it */
+  var spoken=text,ack=null;
+  var firstSent=(text.match(/^[^.!?…]+[.!?…]/)||[""])[0].trim();
+  if(ACK_ES[firstSent]&&text.length>firstSent.length+4){
+    ack=firstSent;spoken=text.slice(firstSent.length).trim();
+  }else if(text.length>30&&!(neural.cache&&neural.cache[cacheKey(chunkText(text)[0],voiceOverride||"ef_dora",speed||1)])){
+    var acks=Object.keys(ACK_ES);ack=acks[ackIdx++%acks.length];
+    if(text.indexOf(ack)===0)ack=acks[ackIdx++%acks.length];
+  }
+  if(ack)playAckEs(ack);
+  var sents=chunkText(spoken);
   setVoiceStatus(neural.ready?L("🎙️ Neural voice…","🎙️ Voz neural…"):
     L("🎙️ Preparing neural voice… first time takes a while, then it is cached.",
       "🎙️ Preparando la voz neural… la primera vez tarda; luego queda guardada."));
@@ -4777,7 +4802,7 @@ function speak(text,force,speed,voiceOverride){
     chain=chain.then(function(ok){
       if(gen!==neural.gen)return false;
       var p=(nextP&&nextP.sent===sent)?nextP.p:neuralGenerate(sent,speed||1,gen,voiceOverride);
-      if(i+1<sents.length){nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen,voiceOverride)};nextP.p.catch(function(){});/* es-audit2-fix: prefetch rejection was unhandled when the chain never consumed it */}
+      if(i+1<sents.length){nextP={sent:sents[i+1],p:neuralGenerate(sents[i+1],speed||1,gen,voiceOverride,1)};nextP.p.catch(function(){});/* es-audit2-fix: prefetch rejection was unhandled when the chain never consumed it */}
       else nextP=null;
       return p.then(function(blob){
         if(gen!==neural.gen)return false;
@@ -4853,11 +4878,12 @@ function render(){
        L("Start speaking · 开始说","Empezar a hablar · 开始说")+"</button>")+
    '<button type="button" id="ai-help-open" class="alt ai-bigbtn">🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
+   '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
+     L("End & report","Terminar e informe · 结束")+"</button>"+
    '</div><details class="ai-more"><summary>'+L("More options · 更多","Más opciones · 更多")+'</summary><div class="ai-secondary">'+
    '<button type="button" id="ai-voice" class="alt ai-bigbtn">'+
      (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
-   '<button type="button" id="ai-end" class="alt ai-bigbtn">🏁 '+
-     L("End & report","Terminar e informe")+"</button></div></details>"+
+"</div></details>"+
    '<div class="small" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
    (S.listening?'<div class="ai-line" style="border-style:dashed">'+esc(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo."))+"</div>":"")+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
@@ -5718,9 +5744,13 @@ function hearWord(w,slow){
     if(typeof DATA!=="undefined"&&DATA.words&&(DATA.words[key]||DATA.words[w.toLowerCase()]||DATA.words[w])){
       AE.playSprite(DATA.words[key]?key:(DATA.words[w]?w:w.toLowerCase()),slow?0.65:1);return;}
   }catch(e){}
-  if(window.SonoroNeuralFast){
-    toast(slow?"Preparando voz neural despacio…":"Preparando voz neural…");
+  /* latency-root: unknown word = instant browser voice, labelled;
+     neural only when already ready (never queue behind generation) */
+  if(window.SonoroNeuralFast&&window.SonoroNeuralFast.ready&&window.SonoroNeuralFast.ready()){
     window.SonoroNeuralFast.speakText(w,slow?0.75:1);return;}
+  try{var u=new SpeechSynthesisUtterance(w);u.lang="es-ES";u.rate=slow?0.65:0.95;
+    speechSynthesis.cancel();speechSynthesis.speak(u);
+    toast("Voz del navegador (instantánea)");return;}catch(e){}
   try{AE.tts(w,slow?0.65:1);toast("Voz del navegador (la neural no cargó)");}catch(e){}
 }
 function openWord(raw){
@@ -5729,7 +5759,7 @@ function openWord(raw){
   var pop=document.getElementById("wordpop");
   if(!pop){pop=document.createElement("div");pop.id="wordpop";document.body.appendChild(pop);}
   var st=settings(),ui=st.uiLang||"es",cap=st.cap||"en",wtr=st.wordTr||"en";
-  var showZh=(wtr==="zh"),showEn=(ui==="en"||ui==="both"||wtr==="en");/* es-audit3: captions setting must not drive popup */
+  var showZh=(wtr==="zh"||ui==="zh"||ui==="both"),showEn=(ui==="en"||ui==="both"||wtr==="en");/* es-audit3: captions setting must not drive popup */
   var en=info.entry?info.entry[0]:"",zh=info.entry?info.entry[1]:"";
   var saved=false;try{var pairW=/^(sí|si|tú|tu|él|el|mí|mi|sé|se|dé|de|más|mas|té|te|está|esta|papá|papa|mamá|mama|cómo|como|qué|que)$/i.test(info.word);
    saved=profile().words.some(function(x){return pairW?x.toLowerCase()===info.word.toLowerCase():stripAcc(x)===info.key||stripAcc(x)===stripAcc(info.base)})}catch(e){}/* es-audit3 */
@@ -5739,15 +5769,34 @@ function openWord(raw){
    (info.base!==info.key?'<div class="small">Forma base: <b>'+escHtml(info.base)+"</b></div>":"")+
    '<div class="mean"><b>En español simple:</b> '+
      (info.simple?escHtml(info.simple):"todavía no está en el diccionario básico.")+"</div>"+
-   (showEn&&en?'<div class="mean"><b>English:</b> '+escHtml(en)+"</div>":"")+
-   (showZh&&zh?'<div class="mean"><b>中文：</b>'+escHtml(zh)+"</div>":"")+
-   (!info.entry?'<div class="small">Sin traducción en el diccionario básico — puedes guardarla y practicarla igualmente.</div>':"")+
+   (showEn?'<div class="mean"><b>English:</b> <span id="wp-en">'+
+     (en?escHtml(en):"Translating…")+"</span></div>":"")+
+   (showZh?'<div class="mean"><b>中文：</b><span id="wp-zh">'+
+     (zh?escHtml(zh):"正在翻译…")+"</span></div>":"")+
    '<div class="row"><button type="button" id="wp-hear">▶ Oírla</button>'+
    '<button type="button" class="alt" id="wp-slow">🐢 Despacio</button></div>'+
    '<div class="row"><button type="button" id="wp-add" '+(saved?"disabled":"")+">"+
      (saved?"✓ Ya está en Palabras":"＋ Añadir a Palabras")+"</button>"+
    '<button type="button" class="alt" id="wp-close2">Cerrar</button></div></div>';
   pop.classList.add("on");
+  (function(){
+    function fill(id,tgt){
+      var el=document.getElementById(id);if(!el)return;
+      var ck="sonoro-word-meaning-v1|es|"+tgt+"|"+info.base;
+      try{var hit=localStorage.getItem(ck);if(hit){el.textContent=hit;return}}catch(e){}
+      if(!window.SonoroTranslate){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Traducir 试试。":"Translation unavailable here — try 🌐 Traducir.";return}
+      window.SonoroTranslate.translate(info.base,"es",tgt).then(function(r){
+        var t=String(r.text||"").replace(/[。.]$/,"").trim();
+        if(tgt==="en")t=t.charAt(0).toLowerCase()+t.slice(1);
+        if(!t)throw new Error("empty");
+        el.textContent=t;try{localStorage.setItem(ck,t)}catch(e){}
+      }).catch(function(){el.textContent=
+        tgt==="zh"?"暂时翻译不了 — 点 🌐 Traducir 试试。":"Translation unavailable here — try 🌐 Traducir."});
+    }
+    if(showZh&&!zh)fill("wp-zh","zh");
+    if(showEn&&!en)fill("wp-en","en");
+  })();
   document.getElementById("wp-close").onclick=closeWord;
   document.getElementById("wp-close2").onclick=closeWord;
   document.getElementById("wp-hear").onclick=function(){hearWord(info.word,false)};
