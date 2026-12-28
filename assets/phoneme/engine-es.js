@@ -339,10 +339,20 @@ function buildFeatures(logp,acoustic,frames,hidden,words,prosody){
       var energyDelta=sum/(end-start)-wordEnergy[wi],pitchDelta=0;
       if(pitches.length&&wordF0[wi]>1)pitchDelta=12*Math.log2(Math.max(median(pitches),1)/wordF0[wi]);
       var duration=Math.max(0,m.endMs-m.startMs);
-      prominence[k]=0.45*(energyDelta/5)+0.3*(pitchDelta/3)+0.25*Math.log1p(duration/80);
+      /* stress-calibration-v2: normalise duration for intrinsic vowel
+         length (diphthongs/long vowels are naturally longer) and
+         discount word-final lengthening on unstressed vowels, both of
+         which inflated unstressed prominence and caused false alarms. */
+      var intrinsic={AH:0.65,IH:0.75,UH:0.85,EH:0.9,ER:1,AA:1.05,AE:1.1,
+        IY:1.1,AO:1.15,EY:1.15,UW:1.15,OW:1.2,AY:1.25,AW:1.3,OY:1.3}[word.basePhones[pi]]||1;
+      prominence[k]=0.45*(energyDelta/5)+0.3*(pitchDelta/3)
+        +0.25*Math.log1p(duration/(80*intrinsic));
+      if(VOWELS[word.basePhones[pi]]&&word.stress[pi]===0
+        &&!word.basePhones.slice(pi+1).some(function(b){return VOWELS[b]}))
+        prominence[k]-=0.08;
       features[k*52+49]=Math.max(-3,Math.min(3,energyDelta/10));
       features[k*52+50]=Math.max(-3,Math.min(3,pitchDelta/6));
-      if(VOWELS[word.basePhones[pi]])(word.stress[pi]===1?stressed:unstressed).push(k)});
+      if(VOWELS[word.basePhones[pi]]){if(word.stress[pi]===1)stressed.push(k);else if(word.stress[pi]===0)unstressed.push(k)}}); /* stress-calibration-v2: secondary stress (2) is not an unstressed rival */
     if(stressed.length&&unstressed.length){
       stressMargin[wi]=Math.max.apply(null,stressed.map(function(k){return prominence[k]}))
         -Math.max.apply(null,unstressed.map(function(k){return prominence[k]}))}});
@@ -648,25 +658,42 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
           ?"El /"+worst.ipa+"/ de «"+word.text+"» se perdió o sonó demasiado débil. Termina el sonido con claridad."
           :(TIPS[key]||("El /"+worst.ipa+"/ de «"+word.text+"» sonó más como /"+worst.competingIpa+"/. Ve despacio y aísla ese sonido."));
         diagnosis={sound:worst.category,message:message}}
-      var stressOk=true;
-      if(word.syllables>=2){var margin=built.stressMargin[wi];
+      var stressOk=true,stressChecked=false,stressMarginOut=null;
+      if(word.syllables>=2&&wordScore>=45
+        &&!FUNCTION_WORDS[String(word.text||"").toLowerCase()]
+        &&word.stress.some(function(s,pi){return s===1&&phones[pi]&&!phones[pi].deleted})
+        &&word.stress.some(function(s,pi){return s===0&&phones[pi]&&!phones[pi].deleted})){
+        var margin=built.stressMargin[wi];
+        stressMarginOut=Math.round(margin*100)/100;
         var indexes=built.wordPhoneIndexes[wi],stressMean=null;
-        if(chunk.stressProb&&indexes.length){stressMean=indexes.reduce(function(n,k){
-          return n+chunk.stressProb[k]},0)/indexes.length}
-        stressOk=!(margin<0.45||(stressMean!=null&&(stressMean<0.45||(stressMean<0.65&&margin<-0.45))))}
-      if(!stressOk){if(!soundAgg["word-stress"])soundAgg["word-stress"]={key:"word-stress",
+        if(chunk.stressProb&&indexes.length){
+          var sIdx=indexes.filter(function(k,pi){
+            return word.stress[pi]===1&&VOWELS[word.basePhones[pi]]});
+          if(sIdx.length)stressMean=sIdx.reduce(function(n,k){
+            return n+chunk.stressProb[k]},0)/sIdx.length}
+        /* stress-calibration-v2: flag only a clear reversal -- another
+           syllable clearly more prominent than the primary-stressed one.
+           The old rule flagged margin<0.45 (or model mean<0.45), which
+           normal connected speech rarely reaches, so almost every long
+           word was called a stress error. Flat/equal stress is fine,
+           and the model alone never flags a word. */
+        stressChecked=true;
+        stressOk=!(margin<-0.45
+          ||(margin<-0.20&&stressMean!=null&&stressMean<0.40));
+        if(!soundAgg["word-stress"])soundAgg["word-stress"]={key:"word-stress",
           sound:"word-stress",label:SOUND_LABELS["word-stress"],attempts:0,weak:0,scoreSum:0};
-        soundAgg["word-stress"].attempts++;soundAgg["word-stress"].weak++;
-        soundAgg["word-stress"].scoreSum+=50;
-        if(!diagnosis)diagnosis={sound:"word-stress",
-          message:"El acento de «"+word.text+"» ("+word.ipa+") no quedó claro. Haz la sílaba con ˈ un poco más fuerte y larga."}}
+        soundAgg["word-stress"].attempts++;
+        soundAgg["word-stress"].scoreSum+=stressOk?85:50;
+        if(!stressOk){soundAgg["word-stress"].weak++;
+          if(!diagnosis)diagnosis={sound:"word-stress",
+            message:"El acento de «"+word.text+"» ("+word.ipa+") sonó en otra sílaba. Haz la sílaba con ˈ un poco más fuerte y larga."}}}
       var band=wordScore>=80?"accurate":wordScore>=50?"amber":"red";
       if(band!=="accurate")problemWords.push(word.text.toLowerCase());
       words.push({expected:word.text.toLowerCase(),display:word.text,
         heard:worst&&worst.score<80?(worst.deleted?"missing /"+worst.ipa+"/":"/"+worst.competingIpa+"/"):"",
         status:band==="accurate"?"correct":band==="amber"?"misread":"missed",band:band,
         score:wordScore,confidence:null,competitor:null,ipa:"/"+word.ipa+"/",risks:[],
-        phoneme:worst?worst.ipa:null,phonemes:phones,diagnosis:diagnosis,stressOk:stressOk,
+        phoneme:worst?worst.ipa:null,phonemes:phones,diagnosis:diagnosis,stressOk:stressOk,stressChecked:stressChecked,stressMargin:stressMarginOut,
         startMs:phones.length?phones[0].startMs:null,
         endMs:phones.length?phones[phones.length-1].endMs:null})})});
   var utt=uttSums.map(function(v){return uttWeight?v/uttWeight:0});
