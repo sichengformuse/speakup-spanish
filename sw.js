@@ -5,7 +5,7 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v41";
+var VERSION = "sonoro-es-v43";
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png",
   "assets/icon-512.png", "firebase-config.js"];
 

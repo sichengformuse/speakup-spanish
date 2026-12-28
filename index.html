@@ -222,7 +222,7 @@ details.more>summary{cursor:pointer}details.more[open]>summary{margin-bottom:8px
 .prog-empty .big-emo{font-size:44px;display:block;margin-bottom:8px}
 @media(max-width:640px){.prog-stats{grid-template-columns:repeat(2,1fr)}.prog-grid{grid-template-columns:1fr}}
 
-</style></head><body>
+</style><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://www.gstatic.com" crossorigin></head><body>
 <header><h1>🇪🇸 Sonoro <span>ES</span></h1><p>Pronunciación A1 → C1 · voz neural · escenas · gramática</p>
 <div id="acctbar" style="margin-top:8px"></div></header>
 <main id="app"></main>
@@ -5527,4 +5527,36 @@ document.addEventListener("pointerdown",function(e){
 </script>
 <!-- /sonoro-es-words-sos-latency-v1 -->
 
+
+<!-- sonoro-beta-readiness-v1 -->
+<style id="sonoro-beta-readiness-v1-css">
+.sonoro-beta-bar{max-width:860px;margin:18px auto 92px;padding:12px 16px;text-align:center;color:#6b7280;font:14px system-ui}
+.sonoro-beta-bar button{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:6px}
+.sonoro-beta-badge{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 8px;margin-right:6px;text-decoration:none!important}
+.sonoro-beta-overlay{position:fixed;inset:0;z-index:99999;background:rgba(20,20,30,.58);display:flex;align-items:center;justify-content:center;padding:16px}
+.sonoro-beta-card{background:#fff;color:#1f2937;max-width:620px;width:100%;max-height:88vh;overflow:auto;border-radius:24px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.3);font-family:system-ui}
+.sonoro-beta-card h2{margin:0 0 8px;font-size:28px}.sonoro-beta-card li{margin:10px 0;line-height:1.5}
+.sonoro-beta-steps{display:grid;gap:10px;margin:18px 0}.sonoro-beta-step{background:#fff7ed;border-radius:16px;padding:14px}
+.sonoro-beta-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.sonoro-beta-actions button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;cursor:pointer;background:#ea580c;color:#fff}
+.sonoro-beta-actions .secondary{background:#e5e7eb;color:#111827}
+.card,.pcard{content-visibility:auto;contain-intrinsic-size:auto 180px}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>
+(()=>{"use strict";const L="es",T={"beta": "Beta", "privacy": "Privacidad", "terms": "Términos", "guide": "Guía", "close": "Cerrar", "start": "Empezar a practicar", "skip": "Saltar", "welcome": "Bienvenido a Sonoro", "sub": "Un entrenador de pronunciación en beta. Las puntuaciones son práctica, no un examen.", "steps": [["1 · Escucha", "Escucha primero la lectura o la escena."], ["2 · Habla", "Lee la sección completa. Sonoro espera hasta que termines."], ["3 · Mejora", "Revisa los sonidos, toca palabras difíciles y haz crecer tu jardín."]], "mic": "El micrófono solo se usa al pulsar Grabar. En Escenas, no digas contraseñas, direcciones ni datos privados.", "privacy_body": ["En este dispositivo: tu perfil, progreso, palabras, ajustes y jardín se guardan en el navegador salvo que elijas sincronización en la nube.", "Micrófono y voz: la puntuación por fonemas se ejecuta en tu navegador cuando está disponible. El servicio de reconocimiento de voz de tu navegador puede procesar audio según la política de ese proveedor; Sonoro no sube grabaciones intencionalmente a su propio servidor.", "Cuenta en la nube (opcional): si inicias sesión y sincronizas, Firebase Authentication/Firestore guarda tu correo/ID y progreso para usar otro dispositivo. Solo tu cuenta debería acceder a tu documento.", "Descargas: la app puede descargar modelos de voz y audio de proveedores de alojamiento/CDN, que reciben datos técnicos normales como IP y tipo de navegador.", "Sin anuncios y sin venta de datos personales. Esta beta no incluye analítica publicitaria de terceros.", "Tus controles: exporta o borra datos locales desde Perfil/Ajustes cuando esté disponible, cierra sesión para dejar de sincronizar y borra el almacenamiento del sitio para eliminar datos locales. Para borrar la nube, contacta al organizador beta por el canal de invitación.", "Menores: si no tienes edad para consentir localmente, usa Sonoro con permiso y supervisión de un padre/madre o tutor."], "terms_body": ["Servicio beta: Sonoro es para pruebas y aprendizaje. Funciones, lecturas, puntuaciones y disponibilidad pueden cambiar o parar sin aviso.", "Comentarios de aprendizaje: las puntuaciones y respuestas de escenas IA pueden fallar. No son decisiones médicas, educativas, migratorias, laborales ni certificación de examen.", "Tu cuenta: protege tu contraseña y avisa al organizador si crees que otra persona la usó. No suplantes a otros ni intentes acceder a datos ajenos.", "Uso seguro: no introduzcas contraseñas, pagos, direcciones precisas ni datos sensibles en escenas o textos. No uses Sonoro para acosar, hacer trampa en una evaluación en vivo o infringir la ley.", "Contenido: lecturas y materiales son para práctica personal. Las noticias conservan los derechos de su fuente y se etiquetan con fuente/enlace cuando se proporcionan.", "Comentarios: al enviar comentarios beta, permites usarlos para mejorar Sonoro sin pago; tus datos personales siguen bajo el aviso de Privacidad.", "Sin garantía: la beta se ofrece 'tal cual'. En la medida permitida por la ley, el organizador no responde por progreso perdido o pérdidas indirectas. Nada elimina derechos irrenunciables."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
+function close(o){o.remove();document.body.style.overflow=""}
+function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
+function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{if(fn)fn();close(o)};a.append(p);c.append(a);return a}
+function legal(kind){modal(kind==="privacy"?T.privacy:T.terms,(c,o)=>{const ul=el("ul");(kind==="privacy"?T.privacy_body:T.terms_body).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
+function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{localStorage.setItem(KEY,"1");close(o)};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
+function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():legal(x[0]);b.append(btn)});document.body.append(b)}
+function perf(){document.querySelectorAll("img:not([loading])").forEach(i=>{i.loading="lazy";i.decoding="async"})}
+function init(){bar();perf();if(!localStorage.getItem(KEY))setTimeout(guide,500)}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+new MutationObserver(()=>{bar();perf()}).observe(document.documentElement,{childList:true,subtree:true});
+window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
+})();
+</script>
+<!-- /sonoro-beta-readiness-v1 -->
 </body></html>
