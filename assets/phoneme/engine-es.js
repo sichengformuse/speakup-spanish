@@ -31,8 +31,10 @@ var ALIASES={AX:"AH",AXR:"ER",IX:"IH",UX:"UW",EL:"L",EM:"M",EN:"N",DX:"D",NX:"N"
    vowel, -n or -s; else final. */
 var ES_VOWEL={a:"AA",e:"EH",i:"IY",o:"OW",u:"UW","á":"AA","é":"EH","í":"IY","ó":"OW","ú":"UW","ü":"UW"};
 var ES_STRONG={a:1,e:1,o:1,"á":1,"é":1,"ó":1,"í":1,"ú":1};
+var ES_LOAN={"email":"IY0 M EY1 L","online":"OW0 N L AY1 N","web":"W EH1 B","wifi":"W IY1 F IY0","app":"AA1 P","chat":"CH AA1 T","marketing":"M AA1 R K EH0 T IH0 NG","software":"S OW1 F T W EH0 R","internet":"IH0 N T EH0 R N EH1 T","show":"SH OW1","ticket":"T IY1 K EH0 T","quiz":"K IY1 S","jazz":"JH AA1 S","chef":"CH EH1 F","club":"K L UW1 B","video":"B IY1 D EH0 OW0","vídeo":"B IY1 D EH0 OW0","radio":"R R AA1 DH Y OW0","taxi":"T AA1 K S IY0","hotel":"OW0 T EH1 L"}; /* sonoro-g2p-class-v1 */
 function esG2P(word,spain){
   var w=String(word||"").toLowerCase().replace(/[^a-záéíóúüñ]/g,"");
+  if(ES_LOAN[w])return ES_LOAN[w].split(" ");
   if(!w)return["AA0"];
   var out=[],i=0;
   function isV(c){return !!ES_VOWEL[c]}
