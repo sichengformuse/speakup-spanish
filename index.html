@@ -6113,29 +6113,34 @@ function wire(){
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
     };
-    if((h.unknown||/如果|因为|所以|虽然|但是|然后|忘记/.test(inp.value)||inp.value.trim().length>16)&&/[\u4e00-\u9fff]/.test(inp.value)&&window.SonoroMT){
+        /* sonoro-help-live-v1: live phraser/translator primary for ALL
+       Help-me-out input, not the phrase dictionary. Dictionary h is
+       only a backup if live fails and it genuinely knows the phrase. */
+    if(true){
       out.innerHTML='<p class="small" id="ai-help-mt-status">⏳ '+
-        L("Translating on your device… first time downloads the translation model (about 120 MB), then it is cached. Your words stay on this device.",
-          "Traduciendo en tu dispositivo… la primera vez descarga los modelos de traducción (unos 240 MB en total: chino → inglés → español), luego quedan guardados. Tus palabras no salen de este dispositivo.")+"</p>";
-      (window.SonoroTranslate
-        ?window.SonoroTranslate.translate(inp.value,"zh",ES?"es":"en",function(msg){
-          var el=document.getElementById("ai-help-mt-status");
-          if(el)el.textContent="⏳ "+msg;
-        }).then(function(r){return r.text})
-        :window.SonoroMT.translateZh(inp.value,ES?"es":"en",function(msg){
-          var el=document.getElementById("ai-help-mt-status");
-          if(el)el.textContent="⏳ "+msg;
-        })).then(function(tr){
-        h={say:tr,simple:tr,note:L(
-          "Translated on your device — check it sounds right, then say it yourself.",
-          "Traducido en tu dispositivo (chino → inglés → español) — comprueba que suena bien y dilo tú.")};
+        L("Phrasing that for you…","Fraseándolo para ti…")+"</p>";
+      var helpText=inp.value,helpLocal=h,lastNpc="";
+      try{for(var li=S.turns.length-1;li>=0;li--){
+        if(S.turns[li].who==="npc"){lastNpc=S.turns[li].text;break}}}catch(e){}
+      (window.SonoroHelpPhraseAsync
+        ?window.SonoroHelpPhraseAsync(helpText,{target:ES?"es":"en",
+            scene:S.title,npc:S.npc,lastNpc:lastNpc,
+            onProgress:function(msg){
+              var el=document.getElementById("ai-help-mt-status");
+              if(el)el.textContent="⏳ "+msg;}})
+        :Promise.reject(new Error("live helper unavailable"))
+      ).then(function(r){
+        h={say:r.say,simple:r.simple||r.say,note:L(
+          "Phrased for this scene — hear it, then say it yourself.",
+          "Fraseado para esta escena: escúchalo y dilo tú.")};
         if(document.getElementById("ai-help-out"))renderHelp();
       }).catch(function(err){
-        h={say:L("Excuse me, could you help me?","Perdón, ¿puedes ayudarme?"),
-           simple:L("Please help me.","Ayuda, por favor."),
-           note:L("The translation model could not load here, so I could not translate that sentence yet. Check the connection and tap Phrase it again, or try simpler words.",
-                  "No se pudo cargar el modelo de traducción aquí, así que todavía no pude traducir esa frase. Revisa la conexión y toca Frasearlo otra vez, o prueba con palabras más simples.")};
-        if(document.getElementById("ai-help-out"))renderHelp();
+        if(helpLocal&&!helpLocal.unknown){h=helpLocal;
+          if(document.getElementById("ai-help-out"))renderHelp();return}
+        if(document.getElementById("ai-help-out"))
+          out.innerHTML='<p class="small" role="alert">'+L(
+            "I couldn't phrase that just now — check the connection and tap Phrase it again. Your words are still in the box.",
+            "No pude frasearlo ahora mismo: revisa la conexión y toca Frasearlo otra vez. Tus palabras siguen en la casilla.")+"</p>";
       });
       return;
     }
@@ -6515,7 +6520,7 @@ function sosHelp(input){
       return out("Quisiera "+item+", por favor.","Quiero "+item+".");}
     if(/这个|this/.test(low))return out("Quisiera esto, por favor.","Quiero esto.");
     return out("Perdón, no sé cómo decirlo. ¿Puedes ayudarme?","¿Cómo se dice esto?",
-      zh?"试试加上具体的东西，如咖啡/票/房间。":"Try adding the thing: coffee / ticket / room.",zh);}
+      zh?"试试加上具体的东西，如咖啡/票/房间。":"Try adding the thing: coffee / ticket / room.",true);}
   if(/喜欢|爱|like|love/.test(low)){
     if(n){var pl2=n[4]&&/s$/.test(n[3]);
       return out("Me gusta"+(pl2?"n ":" ")+n[3]+" porque es divertido.","Me gusta"+(pl2?"n ":" ")+n[3]+".");}
@@ -9770,4 +9775,100 @@ document.addEventListener("pointerdown",function(e){
 })();
 </script>
 <!-- /sonoro-npc-opening-flicker-v1 -->
+
+<script>
+/* sonoro-help-live-v1: Help-me-out live phraser.
+   Cloud LLM (scene-aware, natural + simpler) -> real translator
+   (Chrome/DeepL/OPUS via SonoroTranslate). Never invents a fallback
+   sentence; rejects empty/Chinese-contaminated/unknown-fallback output. */
+(function(){
+  if(window.SonoroHelpPhraseAsync)return;
+  var WORKER="https://sonoro-ai.sichengformuse.workers.dev/";
+  function clean(t){
+    t=String(t||"").replace(/\*\*([^*]+)\*\*/g,"$1")
+      .replace(/^\s*(say|natural|simple|simpler)\s*:\s*/i,"")
+      .replace(/^\s*["«](.*)["»]\s*$/,"$1").replace(/\s+/g," ").trim();
+    if(t&&!/^[¡¿]/.test(t))t=t.charAt(0).toUpperCase()+t.slice(1);
+    return t;
+  }
+  function valid(t,target){
+    t=clean(t);
+    if(t.length<2||t.length>320)return "";
+    if(/[\u4e00-\u9fff]/.test(t))return "";
+    if(/no s[eé] c[oó]mo decirlo|don'?t know how to say/i.test(t))return "";
+    if(/^(perd[oó]n|excuse me)[,.!]?\s*(¿puedes ayudarme\?|could you help me\?)$/i.test(t))return "";
+    return t;
+  }
+  function parseJson(text,target){
+    var m=String(text||"").match(/\{[\s\S]*\}/);
+    if(!m)throw new Error("no json");
+    var j=JSON.parse(m[0]);
+    var say=valid(j.say||j.natural||j.text,target);
+    var simple=valid(j.simple||j.simpler||"",target)||say;
+    if(!say)throw new Error("invalid say");
+    return {say:say,simple:simple,engine:"cloud"};
+  }
+  function cloud(text,opts){
+    var target=opts.target==="es"?"Spanish":"English";
+    var sys="You phrase what a language learner wants to say next in a role-play scene. "+
+      "The learner typed their intention in English, Chinese, or simple "+target+". "+
+      "Reply ONLY with JSON {\"say\":\"...\",\"simple\":\"...\"}. "+
+      "\"say\" is one natural, polite "+target+" sentence (or question) the learner can say aloud, preserving the full meaning and question force. "+
+      "\"simple\" is a shorter, easier "+target+" version with the same meaning. "+
+      "Use informal tu form for Spanish unless the scene is clearly formal. "+
+      "Do not answer the question, do not explain, do not add greetings unless the learner asked for one. "+
+      "Scene: "+(opts.scene||"conversation")+". Partner: "+(opts.npc||"partner")+". "+
+      (opts.lastNpc?("Partner just said: "+opts.lastNpc):"");
+    var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ctl.abort()},20000):null;
+    return fetch(WORKER,{method:"POST",headers:{"Content-Type":"application/json"},
+      signal:ctl?ctl.signal:undefined,
+      body:JSON.stringify({stream:true,temperature:0.2,max_tokens:300,
+        messages:[{role:"system",content:sys},{role:"user",content:text}]})})
+    .then(function(res){
+      if(!res.ok)throw new Error("cloud "+res.status);
+      if(!res.body||!res.body.getReader)return res.text();
+      var reader=res.body.getReader(),dec=new TextDecoder(),buf="",out="";
+      function pump(){
+        return reader.read().then(function(r){
+          if(r.done)return out;
+          buf+=dec.decode(r.value,{stream:true});
+          var lines=buf.split("\n");buf=lines.pop();
+          lines.forEach(function(line){
+            line=line.trim();if(line.indexOf("data:")!==0)return;
+            var d=line.slice(5).trim();if(!d||d==="[DONE]")return;
+            try{var j=JSON.parse(d),ch=j.choices&&j.choices[0];
+              var delta=ch&&ch.delta?ch.delta.content:(j.delta||"");
+              if(delta)out+=delta;
+            }catch(e){}
+          });
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function(full){
+      if(timer)clearTimeout(timer);
+      return parseJson(full,opts.target);
+    },function(err){if(timer)clearTimeout(timer);throw err});
+  }
+  function translator(text,opts){
+    if(!window.SonoroTranslate||!window.SonoroTranslate.translate)
+      return Promise.reject(new Error("no translator"));
+    return window.SonoroTranslate.translate(text,"auto",opts.target,opts.onProgress)
+      .then(function(r){
+        var say=valid(r&&r.text,opts.target);
+        if(!say)throw new Error("invalid translation");
+        var simple=valid(r&&r.simple,opts.target)||say;
+        return {say:say,simple:simple,engine:(r&&r.engine)||"translator"};
+      });
+  }
+  window.SonoroHelpPhraseAsync=function(text,opts){
+    opts=opts||{};opts.target=opts.target==="es"?"es":"en";
+    text=String(text||"").trim().slice(0,300);
+    if(!text)return Promise.reject(new Error("empty"));
+    return cloud(text,opts).catch(function(){return translator(text,opts)});
+  };
+})();
+</script>
+<!-- /sonoro-help-live-v1 -->
 </body></html>
