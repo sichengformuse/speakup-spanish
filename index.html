@@ -2082,12 +2082,17 @@ const grammarQuizState={};
 function grammarAns(i,k,q){const st=grammarQuizState[i];if(st)st(k,q)}/* es-audit3 */
 function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)return;
  let qi=0,ok=0;const box=$("#gq-"+i);if(!box)return;
- function show(){if(qi>=g.quiz.length){const passed=ok>=Math.ceil(g.quiz.length/2);
+ function show(){if(qi>=g.quiz.length){const passed=ok>=Math.ceil(g.quiz.length/2);const keepY=window.scrollY||0,keepH=box.offsetHeight;
    box.innerHTML=`<p><b>Resultado: ${ok}/${g.quiz.length}</b> ${ok===g.quiz.length?"🎉":passed?"¡Bien! Tema marcado como hecho ✓":"— repasa la tabla y prueba otra vez (aún no cuenta como hecho)."}</p>`;
+   if(keepH)box.style.minHeight=keepH+"px";if((window.scrollY||0)!==keepY)window.scrollTo(0,keepY);
    if(passed){const p=profile();if(!p.grammarDone.includes(g.title)){p.grammarDone.push(g.title);saveProfile(p)}}return}
   const q=g.quiz[qi];
+  const keepY=window.scrollY||0,keepH=box.offsetHeight;
   box.innerHTML=`<p><b>${qi+1}. ${esc(q[0])}</b></p>`+q[1].map((o,k)=>
-   `<button class="choice alt" onclick="grammarAns(${i},${k},${qi})">${esc(o)}</button>`).join("")}
+   `<button class="choice alt" onclick="grammarAns(${i},${k},${qi})">${esc(o)}</button>`).join("")
+   +'<div class="grammar-feedback-slot" style="min-height:150px;overflow-anchor:none"></div>'; /* sonoro-quiz-scroll-jolt-fix */
+  if(keepH)box.style.minHeight=keepH+"px";
+  if((window.scrollY||0)!==keepY)window.scrollTo(0,keepY)}
  grammarQuizState[i]=(k,q)=>{if(q!==undefined&&q!==qi)return;if(qi>=g.quiz.length)return;
   const correct=g.quiz[qi][2],isOk=k===correct;if(isOk)ok++;
   box.querySelectorAll("button.choice").forEach((b,bi)=>{
@@ -2100,9 +2105,9 @@ function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)r
   fb.innerHTML=(isOk?'<p><b>✅ ¡Correcto!</b></p>'
     :'<p><b>❌ No es esa.</b> La respuesta correcta es <b>'+esc(g.quiz[qi][1][correct])+'</b>.</p>')
    +'<button type="button" class="big grammar-next">'+(qi+1<g.quiz.length?"Siguiente pregunta →":"Ver resultado")+"</button>";
-  box.appendChild(fb);
+  const slot=box.querySelector(".grammar-feedback-slot");(slot||box).appendChild(fb);
   fb.querySelector(".grammar-next").onclick=()=>{qi++;show()};
-  fb.querySelector(".grammar-next").focus()};
+  try{fb.querySelector(".grammar-next").focus({preventScroll:true})}catch(e){}};
  show()}
 /* words */
 function vWords(){const p=profile();
@@ -8466,7 +8471,10 @@ document.addEventListener("DOMContentLoaded",inject);inject();
 #sn-fc .sn-opt{text-align:left;border-radius:14px;white-space:normal;background:#fff;color:#171321}
 #sn-fc .sn-opt.right{background:#b8f3c9;color:#171321}#sn-fc .sn-opt.wrong{background:#ffd6d6;color:#171321}#sn-fc .sn-opt:disabled{opacity:1;color:#171321}
 #sn-fc input[type=text]{font:inherit;font-size:20px;padding:12px;border:2.5px solid #171321;border-radius:14px;width:min(420px,100%);box-sizing:border-box;text-align:center;background:#fff;color:#171321}
-#sn-fc .sn-feed{min-height:28px;font-weight:800;text-align:center;margin:8px 0}
+#sn-fc{overflow-anchor:none}
+#sn-fc .sn-feed{min-height:56px;font-weight:800;text-align:center;margin:8px 0;display:flex;align-items:center;justify-content:center}
+#sn-fc .sn-nextslot{min-height:64px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px 0}
+#sn-fc .sn-opt{min-height:52px} /* sonoro-quiz-scroll-jolt-fix */
 #sn-fc .sn-nori{text-align:center;font-weight:700}
 @media(max-width:430px){#sn-fc .sn-word{font-size:32px}#sn-fc .sn-card{min-height:190px}}
 @media(prefers-reduced-motion:reduce){#sn-fc .sn-card{transition:none}}
@@ -8624,8 +8632,10 @@ function noriLine(){
   return lines[session.done%lines.length];
 }
 function panel(){return document.getElementById("sn-fc")}
-function render(){
+function render(resetLock){
   var el=panel();if(!el)return;
+  var keepY=window.scrollY||0,keepH=resetLock?0:el.offsetHeight;
+  function finish(h){el.innerHTML=h;bind(el);if(keepH)el.style.minHeight=keepH+"px";else el.style.minHeight="";var inp=el.querySelector("[data-fc-input]");if(inp&&!session.answered){try{inp.focus({preventScroll:true})}catch(e){}}if((window.scrollY||0)!==keepY)window.scrollTo(0,keepY)}
   var all=cards(),srs=loadSrs(),now=Date.now();
   var due=all.filter(function(c){return srsFor(srs,c.word).due<=now}).length;
   var known=all.filter(function(c){return srsFor(srs,c.word).box>=3}).length;
@@ -8646,14 +8656,14 @@ function render(){
   if(!all.length){
     h+="<p class='sn-feed'>"+esc(ES?L("Todavía no hay palabras. Añade una arriba o toca una palabra en una lectura.","No words yet. Add one above or tap a word in a reading.")
       :L("No words yet. Add one above, or tap a word in a passage and choose Add to Words.","还没有单词。在上方添加，或点文章里的词加入单词表。"))+"</p>";
-    el.innerHTML=h;bind(el);return;
+    finish(h);return;
   }
   if(!session.started)buildDeck(false);
   if(session.idx>=session.deck.length){
     h+="<p class='sn-feed'>🎉 "+esc(ES?L("¡Sesión terminada!","Session complete!"):L("Session complete!","本轮完成！"))+
        " "+session.right+" / "+session.deck.length+"</p><p class='sn-nori'>"+esc(noriLine())+"</p>"+
        "<div class='sn-row'><button type='button' data-fc-restart>↻ "+esc(ES?L("Otra ronda","Again"):L("Again","再来一轮"))+"</button></div>";
-    el.innerHTML=h;bind(el);return;
+    finish(h);return;
   }
   var c=session.deck[session.idx],r=srsFor(srs,c.word);
   h+="<div class='sn-meta'><span>"+(session.idx+1)+" / "+session.deck.length+"</span><span>"+
@@ -8678,7 +8688,7 @@ function render(){
        "<div class='sn-opts'>"+session.opts.map(function(o,i){
          return "<button type='button' class='sn-opt' data-fc-opt='"+i+"'>"+(i+1)+". "+esc(o)+"</button>"}).join("")+"</div>"+
        "<div class='sn-feed' data-fc-feed></div>"+
-       (session.answered?"<div class='sn-row'><button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button></div>":"");
+       "<div class='sn-nextslot' data-fc-nextslot>"+(session.answered?"<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>":"")+"</div>";
   }else{
     h+="<div class='sn-stage'><div class='sn-face' style='position:static;min-height:150px'>"+
        "<div class='sn-meaning'>"+esc(meaningLabel(c))+"</div>"+
@@ -8693,8 +8703,7 @@ function render(){
        "<div class='sn-feed' data-fc-feed></div>";
   }
   h+="<p class='sn-nori'>"+esc(noriLine())+"</p>";
-  el.innerHTML=h;bind(el);
-  var inp=el.querySelector("[data-fc-input]");if(inp&&!session.answered)inp.focus();
+  finish(h);
 }
 function next(){session.idx++;session.flip=false;session.answered=false;session.typed="";makeOpts();render()}
 function feed(msg){var f=panel()&&panel().querySelector("[data-fc-feed]");if(f)f.textContent=msg}
@@ -8715,9 +8724,9 @@ function checkSpelling(){
 }
 function bind(el){
   el.querySelectorAll("[data-fc-mode]").forEach(function(b){b.onclick=function(){
-    session.mode=b.dataset.fcMode;buildDeck(false);render()}});
-  var sh=el.querySelector("[data-fc-shuffle]");if(sh)sh.onclick=function(){buildDeck(true);render()};
-  var rs=el.querySelector("[data-fc-restart]");if(rs)rs.onclick=function(){buildDeck(false);render()};
+    session.mode=b.dataset.fcMode;buildDeck(false);render(true)}});
+  var sh=el.querySelector("[data-fc-shuffle]");if(sh)sh.onclick=function(){buildDeck(true);render(true)};
+  var rs=el.querySelector("[data-fc-restart]");if(rs)rs.onclick=function(){buildDeck(false);render(true)};
   var card=el.querySelector("[data-fc-card]");
   if(card){var doFlip=function(){session.flip=!session.flip;card.classList.toggle("flip",session.flip)};card.onclick=doFlip;
     card.onkeydown=function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();doFlip()}}}
@@ -8735,9 +8744,9 @@ function bind(el){
       else if(x===b)x.classList.add("wrong")});
     feed(ok?(ES?L("✅ ¡Correcto!","✅ Correct!"):L("✅ Correct!","✅ 答对了！"))
            :(ES?L("❌ Significa: ","❌ It means: ")+meaningLabel(c):L("❌ It means: ","❌ 意思是：")+meaningLabel(c)));
-    var row=document.createElement("div");row.className="sn-row";
-    row.innerHTML="<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>";
-    el.appendChild(row);row.querySelector("button").onclick=next;row.querySelector("button").focus();
+    var slot=el.querySelector("[data-fc-nextslot]");
+    if(slot){slot.innerHTML="<button type='button' data-fc-next>"+esc(ES?L("Siguiente","Next"):L("Next","下一题"))+" →</button>";
+    var nb=slot.querySelector("button");nb.onclick=next;try{nb.focus({preventScroll:true})}catch(e){}}
   }});
   var chk=el.querySelector("[data-fc-check]");if(chk)chk.onclick=checkSpelling;
   var inp=el.querySelector("[data-fc-input]");
