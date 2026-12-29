@@ -15,7 +15,7 @@
           }
         }
       }
-   4. Authentication > Settings > Authorized domains: sichengformuse.github.io
+   4. Authentication > Settings > Authorized domains: your-site-domain
    Until then local profiles + sync-code export/import keep working. */
 window.SONORO_FIREBASE_CONFIG = {
   apiKey: "AIzaSyAcJbulZDaScLYxGPACc0vXdFZZrAnyimo",

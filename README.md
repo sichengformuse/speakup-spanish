@@ -15,7 +15,6 @@ Spanish pronunciation practice for A1–C1 (beginner A1–A2 aiming B1, plus B2/
 
 ## Deploy (GitHub Pages)
 Repo: `speakup-spanish` (public). Upload `index.html`, `sw.js`, `README.md`, `manifest.webmanifest`, `firebase-config.js` to root, `assets/phoneme/engine-es.js`, and audio sprites `assets/audio/passages-sprite.m4a`, `assets/audio/scenes-sprite.m4a`, `assets/audio/words-sprite.m4a` + `assets/icon-192.png`, `assets/icon-512.png` preserving paths. (Individual passage/scene clips are packed into sprites; do not upload them.) Settings → Pages → Deploy from branch `main` / root.
-Site: https://sichengformuse.github.io/speakup-spanish/
 
 ## Beta readiness
 
@@ -23,3 +22,7 @@ Site: https://sichengformuse.github.io/speakup-spanish/
 - Privacy/terms cover local storage, microphone/browser recognition, optional Firebase sync, model downloads, children, beta limits, account safety and deletion controls.
 - Performance hints match EN: preconnect, lazy/async images, off-screen card containment, lazy heavy models.
 - Before paid/public launch: add support contact, operator/jurisdiction, child-consent and refund review, and legal review.
+
+## Credits
+- Pronunciation grading: Pronunciada (Apache-2.0), ZIPA model CC BY 4.0; see assets/pronunciada/NOTICE.
+- Dynamic Spanish voice: Piper es_ES-sharvard (female speaker), CC BY 3.0, via onnxruntime-web (MIT); Kokoro ef_dora (Apache-2.0) fallback.
