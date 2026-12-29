@@ -5,7 +5,7 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v65"; /* live-ai-es */
+var VERSION = "sonoro-es-v66"; /* live-ai-es */
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png",
   "assets/icon-512.png", "firebase-config.js"];
 
@@ -118,3 +118,4 @@ self.addEventListener("pushsubscriptionchange",function(e){
     return fetch("https://sonoro-ai.sichengformuse.workers.dev/push/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),timezone:"Asia/Singapore",reminderTime:"19:00"})});
   }).catch(function(){}));
 });
+/* sonoro-es-flashcards-selected-fix */
