@@ -4714,8 +4714,10 @@ function esNumWords(n){n=+n;if(ES_NUM[n])return ES_NUM[n];
   if(n<1000){const h=Math.floor(n/100)*100;return (h===100?"ciento":ES_NUM[h])+" "+esNumWords(n%100)}
   if(n<10000){const t=Math.floor(n/1000);return (t===1?"mil":ES_NUM[t]+" mil")+(n%1000?" "+esNumWords(n%1000):"")}
   return String(n).split("").map(function(d){return ES_NUM[d]}).join(" ")}
+const ES_LOAN_IPA={"email":"iˈmeɪl","online":"onˈlaɪn","web":"ˈweb","wifi":"ˈwifi","app":"ˈap","chat":"ˈtʃat","marketing":"ˈmaɾketiŋ","software":"ˈsoftweɾ","internet":"inteɾˈnet","show":"ˈʃoʊ","ticket":"ˈtiket","quiz":"ˈkis","jazz":"ˈʝas","chef":"ˈtʃef","club":"ˈklub","video":"ˈbiðeo","vídeo":"ˈbiðeo","radio":"ˈraðjo","taxi":"ˈtaksi","hotel":"oˈtel"}; /* sonoro-g2p-class-v1 */
 function esWordPhones(raw){
   const w=String(raw||"").toLowerCase(),phones=[];
+  if(ES_LOAN_IPA[w])return ES_LOAN_IPA[w];
   const VOW="aeiouáéíóúü",STRONG="aeoáéóíú";
   const isV=function(c){return !!c&&VOW.indexOf(c)>=0};
   const push=function(p,vowel,acc){phones.push({p:p,vowel:!!vowel,acc:!!acc})};
@@ -4856,13 +4858,13 @@ function cacheKey(text,voice,speed){
 try{if(typeof caches!=="undefined")caches.delete("sonoro-es-neural-v1");caches.delete("sonoro-es-neural-v2-wasm-q8");caches.delete("sonoro-neural-audio-v1")}catch(e){}
 function persistGet(key){
   if(typeof caches==="undefined")return Promise.resolve(null);
-  return caches.open("sonoro-es-neural-v3-wasm-q8").then(function(c){
+  return caches.open("sonoro-es-neural-v4-g2p").then(function(c){
     return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
   }).then(function(r){return r?r.blob():null}).catch(function(){return null});
 }
 function persistPut(key,blob){
   if(typeof caches==="undefined"||!blob)return;
-  caches.open("sonoro-es-neural-v3-wasm-q8").then(function(c){
+  caches.open("sonoro-es-neural-v4-g2p").then(function(c){
     return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
       new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
   }).catch(function(){});
@@ -8921,6 +8923,7 @@ function esPiperNumWords(n){n=+n;if(ES_PIPER_NUM[n])return ES_PIPER_NUM[n];
   return String(n).split("").map(function(d){return ES_PIPER_NUM[d]}).join(" ")}
 function esPiperWordPhones(raw){
   const w=String(raw||"").toLowerCase(),phones=[];
+  if(typeof ES_LOAN_IPA!=="undefined"&&ES_LOAN_IPA[w])return ES_LOAN_IPA[w];
   const VOW="aeiouáéíóúü",STRONG="aeoáéóíú";
   const isV=function(c){return !!c&&VOW.indexOf(c)>=0};
   const push=function(p,vowel,acc){phones.push({p:p,vowel:!!vowel,acc:!!acc})};
@@ -9057,7 +9060,7 @@ function piperEsGenerate(text,speed){
  var key="piper-sharvard-f|"+(speed||1)+"|"+text;
  if(piperEs.cache[key])return Promise.resolve(piperEs.cache[key]);
  if(!piperEs.__persistChecked){piperEs.__persistChecked={};}
- if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v1").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
+ if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v2-g2p").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
  if(piperEs.inflight[key])return piperEs.inflight[key];
  if(Date.now()-piperEs.failedAt<60000&&piperEs.failedAt)
    return Promise.reject(new Error("Piper ES cooling down"));
@@ -9073,7 +9076,7 @@ function piperEsGenerate(text,speed){
    w.postMessage({type:"generate",id:id,ids:ids,lengthScale:1/(speed||1)});
  }).then(function(blob){
    piperEs.cache[key]=blob;
-   if("caches" in window)caches.open("sonoro-piper-es-audio-v1").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
+   if("caches" in window)caches.open("sonoro-piper-es-audio-v2-g2p").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
    var ks=Object.keys(piperEs.cache);
    while(ks.length>60)delete piperEs.cache[ks.shift()];
    return blob;});
@@ -9626,14 +9629,14 @@ function wrapPiper(){
     text=String(text||"").trim();
     if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sea -> sea. */
     var key="https://sonoro.invalid/piper-es/"+encodeURIComponent((speed||1)+"|"+text);
-    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v1")
+    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v2-g2p")
       .then(function(c){return c.match(key)}).then(function(r){
         return r?r.blob():null}).catch(function(){return null})
       :Promise.resolve(null);
     return hitP.then(function(hit){
       if(hit)return hit;
       return orig(text,speed).then(function(blob){
-        if("caches" in window)caches.open("sonoro-piper-es-audio-v1")
+        if("caches" in window)caches.open("sonoro-piper-es-audio-v2-g2p")
           .then(function(c){return c.put(key,new Response(blob.slice(0),
             {headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
         return blob;});});
