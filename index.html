@@ -8921,4 +8921,501 @@ if(!wrapNeural()){
 })();
 </script>
 
+<!-- sonoro-es-rutas-v1 -->
+<style id="sonoro-es-rutas-v1-css">
+#sn-ruta,#sn-temas,#sn-escenas-temas,#sn-gram-temas,#sn-vocab,#sn-foto{margin:14px 0}
+#sn-ruta{background:linear-gradient(135deg,#fff7d6,#ffe3ef)}
+.sn-ruta-steps{display:grid;gap:8px;margin:10px 0}
+.sn-ruta-step{display:flex;gap:10px;align-items:center;text-align:left;width:100%}
+.sn-ruta-step .n{font-size:22px}
+.sn-ruta-step.done{opacity:.75}
+.sn-tema{margin:12px 0}
+.sn-tema h4{margin:0 0 6px;font-size:18px}
+.sn-chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.sn-chips button{min-height:44px}
+.sn-src{font-size:13px;opacity:.8;margin:4px 0 8px}
+.sn-foto-art{font-size:44px;letter-spacing:6px;text-align:center;margin:8px 0}
+#sn-foto textarea{width:100%;box-sizing:border-box;font:inherit;padding:12px;border-radius:14px}
+.sn-wordbank{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sn-vocab-unit{margin:12px 0}
+.sn-vocab-words{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+</style>
+<script>
+(function(){
+"use strict";
+if(typeof DATA==="undefined")return;
+function esc2(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+
+/* ---------- themed passages (A1-A2) ---------- */
+var PASSAGES=[
+{id:"ahora-mismo",level:"A1",topic:"Hoy y ahora",theme:"Hoy y ahora",title:"Ahora mismo",titleEn:"Right now",titleZh:"就在现在",source:"Texto original",sents:[
+["Son las siete y estoy desayunando en la cocina.","It is seven o'clock and I am having breakfast in the kitchen.","现在七点，我正在厨房吃早餐。"],
+["Mi hermana está leyendo un libro junto a la ventana.","My sister is reading a book by the window.","我姐姐正在窗边看书。"],
+["Fuera está lloviendo un poco, pero hace calor.","Outside it is raining a little, but it is warm.","外面下着小雨，但天气很暖和。"],
+["Mi padre está preparando té y mi madre está hablando por teléfono.","My father is making tea and my mother is talking on the phone.","爸爸在泡茶，妈妈在打电话。"],
+["Yo estoy escribiendo en mi cuaderno antes de salir.","I am writing in my notebook before going out.","出门前我正在笔记本上写东西。"],
+["Hoy llevo una chaqueta ligera porque el cielo está gris.","Today I am wearing a light jacket because the sky is grey.","今天我穿了一件薄外套，因为天空灰蒙蒙的。"]]},
+{id:"calle-tiempo",level:"A2",topic:"Hoy y ahora",theme:"Hoy y ahora",title:"¿Qué está pasando en la calle?",titleEn:"What is happening in the street?",titleZh:"街上正在发生什么？",source:"Texto original",sents:[
+["Esta mañana hace sol, pero hay nubes grandes sobre el mar.","This morning it is sunny, but there are big clouds over the sea.","今天上午有太阳，但海面上空有大片云朵。"],
+["La gente está caminando deprisa porque va a llover.","People are walking quickly because it is going to rain.","人们走得很快，因为要下雨了。"],
+["Un vendedor está vendiendo paraguas en la esquina.","A seller is selling umbrellas on the corner.","一个小贩正在街角卖雨伞。"],
+["Los niños están jugando en el parque y están riendo mucho.","The children are playing in the park and laughing a lot.","孩子们正在公园里玩，笑得很开心。"],
+["Ahora el viento está soplando más fuerte y las hojas están cayendo.","Now the wind is blowing harder and the leaves are falling.","现在风刮得更大了，树叶正在飘落。"],
+["Creo que esta tarde va a haber una tormenta.","I think there is going to be a storm this afternoon.","我觉得今天下午会有一场暴风雨。"]]},
+{id:"esta-semana",level:"A2",topic:"Ya lo he hecho",theme:"Ya lo he hecho",title:"Esta semana he hecho muchas cosas",titleEn:"This week I have done many things",titleZh:"这周我做了很多事",source:"Texto original",sents:[
+["Esta semana he leído un cuento corto en español.","This week I have read a short story in Spanish.","这周我读了一篇西班牙语短篇故事。"],
+["También he cocinado arroz con verduras para mi familia.","I have also cooked rice with vegetables for my family.","我还为家人做了蔬菜米饭。"],
+["Todavía no he terminado mi dibujo, pero ya he empezado.","I have not finished my drawing yet, but I have already started.","我的画还没画完，但已经开始了。"],
+["¿Has probado alguna vez el zumo de mango con limón?","Have you ever tried mango juice with lemon?","你尝过芒果柠檬汁吗？"],
+["Hoy he caminado mucho y tengo un poco de sueño.","Today I have walked a lot and I am a little sleepy.","今天我走了很多路，有点困。"],
+["Mañana quiero descansar y ver una película.","Tomorrow I want to rest and watch a film.","明天我想休息一下，看一部电影。"]]},
+{id:"has-viajado",level:"A2",topic:"Ya lo he hecho",theme:"Ya lo he hecho",title:"¿Has viajado alguna vez en tren?",titleEn:"Have you ever travelled by train?",titleZh:"你坐过火车旅行吗？",source:"Texto original",sents:[
+["¿Has viajado alguna vez en tren por la noche?","Have you ever travelled by train at night?","你坐过夜班火车旅行吗？"],
+["Yo he viajado en tren dos veces y me ha gustado mucho.","I have travelled by train twice and I have liked it a lot.","我坐过两次火车旅行，非常喜欢。"],
+["Nunca he dormido en un barco, pero quiero probarlo.","I have never slept on a boat, but I want to try it.","我从没在船上睡过，但想试试。"],
+["Mi amiga ha visitado tres países y ha hecho muchas fotos.","My friend has visited three countries and has taken many photos.","我朋友去过三个国家，拍了很多照片。"],
+["Todavía no hemos comprado los billetes para el próximo viaje.","We have not bought the tickets for the next trip yet.","我们还没买下一次旅行的票。"],
+["Primero vamos a mirar los precios y después vamos a decidir.","First we are going to look at the prices and then we are going to decide.","我们先看看价格，然后再决定。"]]},
+{id:"vacaciones-costa",level:"A2",topic:"Viajes y vacaciones",theme:"Viajes y vacaciones",title:"Unas vacaciones en la costa",titleEn:"A holiday on the coast",titleZh:"海边假期",source:"Texto original",sents:[
+["El verano pasado fuimos a un pueblo pequeño junto al mar.","Last summer we went to a small town by the sea.","去年夏天我们去了一个海边小镇。"],
+["Cada mañana hacía sol y el agua estaba tranquila.","Every morning it was sunny and the water was calm.","每天上午都有太阳，海水平静。"],
+["Un día alquilamos una barca y navegamos hasta una isla.","One day we rented a boat and sailed to an island.","有一天我们租了一条船，航行到一座小岛。"],
+["Mientras mi padre pescaba, yo nadaba cerca de la orilla.","While my father was fishing, I was swimming near the shore.","爸爸钓鱼的时候，我在岸边游泳。"],
+["De repente, empezó a llover y volvimos corriendo al hotel.","Suddenly, it started to rain and we ran back to the hotel.","突然下起雨来，我们跑回了酒店。"],
+["Al final, cenamos pescado fresco y contamos historias hasta tarde.","In the end, we ate fresh fish for dinner and told stories until late.","最后，我们吃了新鲜的鱼，讲故事讲到很晚。"]]},
+{id:"tren-ocho",level:"A2",topic:"Viajes y vacaciones",theme:"Viajes y vacaciones",title:"El tren de las ocho",titleEn:"The eight o'clock train",titleZh:"八点的火车",source:"Cuento original en estilo tradicional",sents:[
+["Aquella mañana, la estación estaba llena de gente.","That morning, the station was full of people.","那天早上，车站里挤满了人。"],
+["Primero compré un billete y después busqué mi andén.","First I bought a ticket and then I looked for my platform.","我先买了票，然后找我的站台。"],
+["El tren llegó a las ocho en punto y subí rápidamente.","The train arrived at eight o'clock sharp and I got on quickly.","火车八点整到达，我很快上了车。"],
+["Durante el viaje, miré los campos verdes por la ventana.","During the journey, I looked at the green fields through the window.","旅途中，我透过窗户看着绿色的田野。"],
+["Luego, una señora mayor se sentó a mi lado y hablamos un rato.","Then, an older lady sat next to me and we talked for a while.","后来，一位老太太坐在我旁边，我们聊了一会儿。"],
+["Finalmente, llegamos a la ciudad cuando el sol estaba poniéndose.","Finally, we arrived in the city when the sun was setting.","最后，太阳落山时我们到达了城市。"]]},
+{id:"cuando-era",level:"A2",topic:"Historias de vida",theme:"Historias de vida",title:"Cuando era más joven",titleEn:"When I was younger",titleZh:"我更小的时候",source:"Texto original",sents:[
+["Cuando era más joven, vivía en una casa con un jardín grande.","When I was younger, I lived in a house with a big garden.","我更小的时候，住在一栋有大花园的房子里。"],
+["Todos los días jugaba con mis primos después de comer.","Every day I played with my cousins after eating.","每天吃完饭，我都和表亲们一起玩。"],
+["Mi abuela cocinaba sopa los domingos y siempre olía muy bien.","My grandmother cooked soup on Sundays and it always smelled very good.","奶奶星期天煮汤，总是香气扑鼻。"],
+["No teníamos televisión en la cocina, así que hablábamos mucho.","We did not have a television in the kitchen, so we talked a lot.","厨房里没有电视，所以我们聊得很多。"],
+["A veces íbamos al río y mirábamos los peces.","Sometimes we went to the river and watched the fish.","有时我们去河边看鱼。"],
+["Ahora la casa es diferente, pero recuerdo esos días con cariño.","Now the house is different, but I remember those days fondly.","现在房子不一样了，但我依然怀念那些日子。"]]},
+{id:"dia-cambio",level:"A2",topic:"Historias de vida",theme:"Historias de vida",title:"Un día que cambió todo",titleEn:"A day that changed everything",titleZh:"改变一切的一天",source:"Cuento original en estilo tradicional",sents:[
+["Era un sábado tranquilo y hacía buen tiempo.","It was a quiet Saturday and the weather was good.","那是一个安静的星期六，天气很好。"],
+["Estaba leyendo en el parque cuando sonó mi teléfono.","I was reading in the park when my phone rang.","我正在公园看书，电话响了。"],
+["Mi amigo me dijo una noticia increíble: ganamos el concurso.","My friend told me incredible news: we won the competition.","朋友告诉我一个难以置信的消息：我们赢了比赛。"],
+["Primero no lo creí, pero después empecé a reír de alegría.","First I did not believe it, but then I started laughing with joy.","起初我不相信，后来高兴得笑了起来。"],
+["Esa tarde celebramos con zumo y pasteles en casa de mi amiga.","That afternoon we celebrated with juice and cakes at my friend's house.","那天下午我们在朋友家喝果汁、吃蛋糕庆祝。"],
+["Fue un día pequeño, pero nunca lo voy a olvidar.","It was a small day, but I will never forget it.","那是平凡的一天，但我永远不会忘记。"]]},
+{id:"mercado-este",level:"A2",topic:"De compras",theme:"De compras",title:"Este, ese o aquel",titleEn:"This one, that one or that one over there",titleZh:"这个、那个还是远处那个",source:"Texto original",sents:[
+["Buenos días. ¿Cuánto cuestan estas naranjas?","Good morning. How much are these oranges?","早上好。这些橙子多少钱？"],
+["Estas naranjas cuestan dos euros el kilo, pero aquellas son más dulces.","These oranges cost two euros a kilo, but those over there are sweeter.","这些橙子每公斤两欧元，但远处那些更甜。"],
+["¿Me puede dar un kilo de aquellas, por favor?","Can you give me a kilo of those over there, please?","请给我一公斤远处那些，好吗？"],
+["También quiero este pan y esa botella de aceite.","I also want this bread and that bottle of oil.","我还想要这个面包和那瓶油。"],
+["El queso de aquí es más barato que el de la otra tienda.","The cheese here is cheaper than the one in the other shop.","这里的奶酪比另一家店的便宜。"],
+["¿Lo quiere en una bolsa grande o en una pequeña?","Do you want it in a big bag or a small one?","您想要大袋子还是小袋子？"],
+["En una grande, por favor. Muchas gracias.","In a big one, please. Thank you very much.","要大袋子，谢谢。"]]},
+{id:"chaqueta-roja",level:"A2",topic:"De compras",theme:"De compras",title:"Una chaqueta roja",titleEn:"A red jacket",titleZh:"一件红色外套",source:"Texto original",sents:[
+["Busco una chaqueta roja, pero esta es demasiado grande.","I am looking for a red jacket, but this one is too big.","我在找一件红色外套，但这件太大了。"],
+["¿Tiene una talla más pequeña, por favor?","Do you have a smaller size, please?","请问有小一号的吗？"],
+["Aquella chaqueta azul es más barata, pero prefiero el color rojo.","That blue jacket over there is cheaper, but I prefer the colour red.","远处那件蓝色外套更便宜，但我更喜欢红色。"],
+["¿Me la puedo probar, por favor?","Can I try it on, please?","我可以试穿一下吗？"],
+["Sí, el probador está al fondo, a la izquierda.","Yes, the fitting room is at the back, on the left.","可以，试衣间在后面左边。"],
+["Esta me queda perfecta. ¿Cuánto cuesta en total?","This one fits me perfectly. How much is it in total?","这件很合身。一共多少钱？"]]},
+{id:"bicicleta-volaba",level:"A2",topic:"Anécdotas e inventos",theme:"Anécdotas e inventos",title:"La bicicleta que casi volaba",titleEn:"The bicycle that almost flew",titleZh:"差点飞起来的自行车",source:"Cuento original en estilo tradicional",sents:[
+["Una vez, mi vecino construyó una bicicleta muy extraña.","Once, my neighbour built a very strange bicycle.","有一次，我的邻居造了一辆很奇怪的自行车。"],
+["Tenía alas de cartón y una campana enorme.","It had cardboard wings and a huge bell.","它有纸板做的翅膀和一个巨大的铃铛。"],
+["Todos los niños del barrio estábamos mirando en la calle.","All the children in the neighbourhood were watching in the street.","小区里所有的孩子都在街上看着。"],
+["Primero pedaleó despacio y después bajó la cuesta muy rápido.","First he pedalled slowly and then he went down the hill very fast.","他先慢慢踩，然后飞快地冲下坡。"],
+["De repente, una ala se cayó y todos empezamos a reír.","Suddenly, one wing fell off and we all started laughing.","突然，一只翅膀掉了下来，大家都笑了起来。"],
+["No voló, pero fue la tarde más divertida del verano.","It did not fly, but it was the most fun afternoon of the summer.","它没飞起来，但那是夏天最有趣的一个下午。"]]},
+{id:"invento-lluvia",level:"A2",topic:"Anécdotas e inventos",theme:"Anécdotas e inventos",title:"Un invento para los días de lluvia",titleEn:"An invention for rainy days",titleZh:"雨天小发明",source:"Texto original",sents:[
+["Mi invento es una mochila con un paraguas pequeño.","My invention is a backpack with a small umbrella.","我的发明是一个带小雨伞的背包。"],
+["Cuando llueve, el paraguas se abre con un botón.","When it rains, the umbrella opens with a button.","下雨时，按一下按钮雨伞就会打开。"],
+["También tiene una luz para caminar de noche.","It also has a light for walking at night.","它还有一盏灯，方便晚上走路。"],
+["Es más ligera que una mochila normal y cabe en un armario.","It is lighter than a normal backpack and fits in a wardrobe.","它比普通背包轻，还能放进衣柜。"],
+["Todavía no la he construido, pero ya he dibujado el diseño.","I have not built it yet, but I have already drawn the design.","我还没把它做出来，但已经画好了设计图。"],
+["Algún día quiero probarla en una calle con mucha lluvia.","One day I want to try it on a street with lots of rain.","有一天我想在雨很大的街道上试试它。"]]},
+{id:"liebre-tortuga",level:"A2",topic:"Cuentos",theme:"Cuentos",title:"La liebre y la tortuga",titleEn:"The hare and the tortoise",titleZh:"龟兔赛跑",source:"Cuento clásico adaptado de Esopo (dominio público), versión simplificada A2",sents:[
+["La liebre era rápida y siempre se reía de la tortuga.","The hare was fast and always laughed at the tortoise.","兔子跑得快，总是嘲笑乌龟。"],
+["Un día, la tortuga dijo: «Vamos a hacer una carrera».","One day, the tortoise said: \"Let's have a race.\"","有一天，乌龟说：“我们来比赛跑步吧。”"],
+["La liebre corrió muy rápido y pronto estaba lejos.","The hare ran very fast and soon was far away.","兔子跑得飞快，很快就跑远了。"],
+["Como hacía calor, se sentó bajo un árbol y se durmió.","As it was hot, she sat under a tree and fell asleep.","因为天气热，它坐在树下睡着了。"],
+["Mientras tanto, la tortuga caminó despacio, paso a paso.","Meanwhile, the tortoise walked slowly, step by step.","与此同时，乌龟慢慢地一步一步走。"],
+["Al final, la tortuga llegó primero y todos celebraron su paciencia.","In the end, the tortoise arrived first and everyone celebrated her patience.","最后，乌龟先到达，大家都为它的耐心欢呼。"]]},
+{id:"viento-sol",level:"A2",topic:"Cuentos",theme:"Cuentos",title:"El viento y el sol",titleEn:"The wind and the sun",titleZh:"风与太阳",source:"Cuento clásico adaptado de Esopo (dominio público), versión simplificada A2",sents:[
+["El viento y el sol querían saber quién era más fuerte.","The wind and the sun wanted to know who was stronger.","风和太阳想知道谁更强。"],
+["Vieron a un viajero con una capa gruesa.","They saw a traveller with a thick cloak.","他们看见一个披着厚斗篷的旅人。"],
+["El viento sopló y sopló, pero el viajero cerró su capa.","The wind blew and blew, but the traveller closed his cloak.","风吹啊吹，但旅人把斗篷裹得更紧了。"],
+["Después, el sol brilló con calor y luz.","Then, the sun shone with warmth and light.","然后，太阳发出温暖的光。"],
+["Poco a poco, el viajero se quitó la capa y sonrió.","Little by little, the traveller took off his cloak and smiled.","渐渐地，旅人脱下斗篷，笑了。"],
+["A veces, la amabilidad consigue más que la fuerza.","Sometimes, kindness achieves more than strength.","有时候，温和比力量更有效。"]]},
+{id:"fiesta-barrio",level:"A2",topic:"Fiestas y cultura",theme:"Fiestas y cultura",title:"La fiesta del barrio",titleEn:"The neighbourhood festival",titleZh:"社区节日",source:"Texto original",sents:[
+["Nuestro barrio celebra su fiesta cada año en junio.","Our neighbourhood celebrates its festival every year in June.","我们社区每年六月庆祝自己的节日。"],
+["Las calles están llenas de luces de colores y música.","The streets are full of coloured lights and music.","街道上满是彩灯和音乐。"],
+["Mi vecina prepara sus dulces famosos y los vende en un puesto.","My neighbour makes her famous sweets and sells them at a stall.","我的邻居做她出名的甜点，在摊位上卖。"],
+["Los trajes de los bailarines son rojos, dorados y muy bonitos.","The dancers' costumes are red, golden and very pretty.","舞者的服装是红色和金色的，非常漂亮。"],
+["Por la noche, vemos fuegos artificiales desde nuestra ventana.","At night, we watch fireworks from our window.","晚上，我们从窗户看烟花。"],
+["Es mi fiesta favorita porque todo el mundo está contento.","It is my favourite festival because everyone is happy.","这是我最喜欢的节日，因为大家都很开心。"]]},
+{id:"parque-manana",level:"A1",topic:"Describe la imagen",theme:"Describe la imagen",title:"Una mañana en el parque",titleEn:"A morning in the park",titleZh:"公园的清晨",source:"Texto original",sents:[
+["En el parque hay árboles altos y flores amarillas.","In the park there are tall trees and yellow flowers.","公园里有高大的树和黄色的花。"],
+["A la izquierda, una niña está leyendo bajo un árbol.","On the left, a girl is reading under a tree.","左边，一个女孩正在树下看书。"],
+["A la derecha, dos amigos están jugando con una pelota roja.","On the right, two friends are playing with a red ball.","右边，两个朋友正在玩一个红球。"],
+["El perro de la niña es pequeño, blanco y muy tranquilo.","The girl's dog is small, white and very calm.","女孩的狗小小的、白白的，很安静。"],
+["Hace sol y el cielo está azul, sin nubes.","It is sunny and the sky is blue, with no clouds.","阳光明媚，天空蔚蓝，没有云。"],
+["Es una mañana perfecta para pasear y descansar.","It is a perfect morning for a walk and a rest.","这是一个散步休息的完美清晨。"]]}
+];
+PASSAGES.forEach(function(p){
+  if(!DATA.passages.some(function(x){return x.id===p.id}))DATA.passages.push(p);
+});
+
+/* ---------- themed scenes ---------- */
+var SCENES=[
+{id:"tiempo-hoy",emoji:"🌦️",title:"¿Qué tiempo hace hoy?",titleEn:"What is the weather like today?",titleZh:"今天天气怎么样？",level:"A1",theme:"Hoy y ahora",npc:"🧑",npcName:"tu amiga",cat:"daily",turns:[
+["¡Hola! ¿Qué tiempo hace hoy en tu ciudad?","Hello! What is the weather like in your city today?","你好！你所在的城市今天天气怎么样？","Hoy hace sol, pero está nublado.","Today it is sunny, but it is cloudy.","今天有太阳，但多云。","Está lloviendo un poco ahora.","It is raining a little now.","现在下着小雨。"],
+["¿Y qué estás haciendo ahora mismo?","And what are you doing right now?","那你现在正在做什么？","Estoy desayunando y leyendo un poco.","I am having breakfast and reading a little.","我正在吃早餐，还看一会儿书。","Estoy paseando con mi perro.","I am walking with my dog.","我正在和我的狗散步。"],
+["¿Has salido ya de casa esta mañana?","Have you already left home this morning?","你今天早上已经出门了吗？","Sí, ya he salido y he comprado pan.","Yes, I have already gone out and bought bread.","是的，我已经出门买了面包。","Todavía no he salido.","I have not gone out yet.","我还没出门。"]]},
+{id:"mercado-precios",emoji:"🧺",title:"En el mercado: ¿cuánto cuesta?",titleEn:"At the market: how much is it?",titleZh:"在市场：多少钱？",level:"A2",theme:"De compras",npc:"🧑‍🌾",npcName:"la vendedora",cat:"shop",turns:[
+["Buenos días. ¿Qué busca hoy?","Good morning. What are you looking for today?","早上好。您今天想买什么？","Busco naranjas dulces, por favor.","I am looking for sweet oranges, please.","我想买甜橙子。","Quiero este pan y ese queso.","I want this bread and that cheese.","我想要这个面包和那块奶酪。"],
+["Estas naranjas cuestan dos euros el kilo y aquellas, tres.","These oranges cost two euros a kilo and those over there, three.","这些橙子每公斤两欧元，远处那些三欧元。","¿Cuáles son más dulces?","Which ones are sweeter?","哪些更甜？","Me puede dar un kilo de aquellas, por favor.","Can you give me a kilo of those over there, please?","请给我一公斤远处那些。"],
+["¿Algo más? ¿Lo quiere en una bolsa grande?","Anything else? Do you want it in a big bag?","还要别的吗？要大袋子吗？","Sí, en una grande, por favor. ¿Cuánto es en total?","Yes, in a big one, please. How much is it in total?","要大袋子。一共多少钱？","No, gracias. ¿Puedo pagar con tarjeta?","No, thank you. Can I pay by card?","不用了，谢谢。可以刷卡吗？"]]},
+{id:"tienda-ropa",emoji:"👕",title:"Una chaqueta de mi talla",titleEn:"A jacket in my size",titleZh:"一件合身的外套",level:"A2",theme:"De compras",npc:"🧑‍💼",npcName:"el vendedor",cat:"shop",turns:[
+["Hola, ¿en qué puedo ayudarle?","Hello, how can I help you?","您好，我能帮您什么？","Busco una chaqueta roja, por favor.","I am looking for a red jacket, please.","我想找一件红色外套。","¿Tiene camisetas de colores?","Do you have colourful T-shirts?","有彩色的T恤吗？"],
+["Esta chaqueta es de su talla. ¿Le gusta el color?","This jacket is your size. Do you like the colour?","这件外套是您的尺码。您喜欢这个颜色吗？","Me gusta, pero es un poco grande. ¿Tiene una más pequeña?","I like it, but it is a little big. Do you have a smaller one?","我喜欢，但有点大。有小一点的吗？","Prefiero aquella azul, es más barata.","I prefer that blue one over there, it is cheaper.","我更喜欢远处那件蓝色的，更便宜。"],
+["Claro. ¿Quiere probársela? El probador está al fondo.","Of course. Do you want to try it on? The fitting room is at the back.","当然。您想试穿吗？试衣间在后面。","Sí, gracias. ¿Me la puedo probar ahora?","Yes, thank you. Can I try it on now?","好的，谢谢。我现在可以试吗？","No hace falta. ¿Cuánto cuesta en total?","That is not necessary. How much is it in total?","不用了。一共多少钱？"]]},
+{id:"viaje-vacaciones",emoji:"🏖️",title:"Contar unas vacaciones",titleEn:"Telling about a holiday",titleZh:"讲讲假期",level:"A2",theme:"Viajes y vacaciones",npc:"🧑",npcName:"tu amigo",cat:"daily",turns:[
+["¡Hola! ¿Qué tal tus vacaciones? ¿Adónde fuiste?","Hello! How was your holiday? Where did you go?","你好！假期怎么样？你去了哪里？","Fui a un pueblo junto al mar.","I went to a town by the sea.","我去了一个海边小镇。","Viajé en tren a una ciudad pequeña.","I travelled by train to a small city.","我坐火车去了一个小城市。"],
+["¿Qué tiempo hacía allí?","What was the weather like there?","那里的天气怎么样？","Cada mañana hacía sol y el agua estaba tranquila.","Every morning it was sunny and the water was calm.","每天上午都有太阳，海水平静。","Hacía calor, pero por la noche refrescaba.","It was hot, but at night it cooled down.","天气很热，但晚上凉快。"],
+["¿Y pasó algo divertido?","And did anything fun happen?","发生了什么有趣的事吗？","Un día alquilamos una barca y de repente empezó a llover.","One day we rented a boat and suddenly it started to rain.","有一天我们租了船，突然下起雨来。","Primero visitamos un mercado y después nadamos en el mar.","First we visited a market and then we swam in the sea.","我们先逛了市场，然后在海里游泳。"]]},
+{id:"anecdota",emoji:"😄",title:"Cuéntame una anécdota",titleEn:"Tell me an anecdote",titleZh:"给我讲个小故事",level:"A2",theme:"Anécdotas e inventos",npc:"🧑",npcName:"tu amiga",cat:"daily",turns:[
+["Cuéntame algo divertido que te pasó una vez.","Tell me something funny that happened to you once.","给我讲一件你遇到过的有趣的事。","Una vez, mi vecino construyó una bicicleta con alas.","Once, my neighbour built a bicycle with wings.","有一次，我的邻居造了一辆带翅膀的自行车。","Una vez perdí mi paraguas en un tren.","Once I lost my umbrella on a train.","有一次我把雨伞落在了火车上。"],
+["¡Qué bueno! ¿Y qué pasó después?","Great! And what happened then?","太有意思了！后来呢？","Primero pedaleó despacio y después bajó la cuesta muy rápido.","First he pedalled slowly and then he went down the hill very fast.","他先慢慢踩，然后飞快地冲下坡。","Primero busqué en mi mochila y después llamé a la estación.","First I looked in my backpack and then I called the station.","我先在背包里找，然后打电话给车站。"],
+["¿Y al final cómo terminó todo?","And in the end, how did it all finish?","最后怎么样了？","Al final, una ala se cayó y todos empezamos a reír.","In the end, one wing fell off and we all started laughing.","最后，一只翅膀掉了，大家都笑了起来。","Finalmente, un señor me lo devolvió al día siguiente.","Finally, a man returned it to me the next day.","最后，一位先生第二天把它还给了我。"]]},
+{id:"invento",emoji:"💡",title:"Mi invento nuevo",titleEn:"My new invention",titleZh:"我的新发明",level:"A2",theme:"Anécdotas e inventos",npc:"🧑‍🔬",npcName:"una inventora",cat:"daily",turns:[
+["Hola. ¿Qué invento quieres crear?","Hello. What invention do you want to create?","你好。你想创造什么发明？","Quiero crear una mochila con un paraguas pequeño.","I want to create a backpack with a small umbrella.","我想做一个带小雨伞的背包。","Mi invento es una luz para caminar de noche.","My invention is a light for walking at night.","我的发明是一盏夜间走路用的灯。"],
+["Interesante. ¿Cómo funciona?","Interesting. How does it work?","有意思。它怎么工作？","Cuando llueve, el paraguas se abre con un botón.","When it rains, the umbrella opens with a button.","下雨时，按按钮雨伞就会打开。","Se enciende sola cuando está oscuro.","It turns on by itself when it is dark.","天黑时它会自动亮起。"],
+["¿Ya lo has construido?","Have you built it already?","你已经把它做出来了吗？","Todavía no lo he construido, pero ya he dibujado el diseño.","I have not built it yet, but I have already drawn the design.","还没做出来，但已经画好了设计图。","Sí, ya lo he probado dos veces.","Yes, I have already tried it twice.","是的，我已经试过两次了。"]]},
+{id:"fiesta",emoji:"🎉",title:"En la fiesta del barrio",titleEn:"At the neighbourhood festival",titleZh:"在社区节日上",level:"A2",theme:"Fiestas y cultura",npc:"🧑",npcName:"tu vecina",cat:"daily",turns:[
+["¡Bienvenido a la fiesta! ¿Te gusta la música?","Welcome to the festival! Do you like the music?","欢迎来到节日！你喜欢这音乐吗？","Sí, me encanta. Las calles están llenas de luces.","Yes, I love it. The streets are full of lights.","喜欢，街道上满是灯光。","Sí, y los trajes de los bailarines son preciosos.","Yes, and the dancers' costumes are beautiful.","喜欢，舞者的服装真漂亮。"],
+["¿Has probado ya los dulces de mi puesto?","Have you tried the sweets from my stall yet?","你尝过我摊位上的甜点了吗？","Todavía no. ¿Cuál es tu dulce más famoso?","Not yet. Which is your most famous sweet?","还没。你最出名的甜点是什么？","Sí, ya los he probado y están riquísimos.","Yes, I have already tried them and they are delicious.","尝过了，非常好吃。"],
+["Por la noche hay fuegos artificiales. ¿Te quedas?","At night there are fireworks. Are you staying?","晚上有烟花。你留下来看吗？","Claro, es mi fiesta favorita.","Of course, it is my favourite festival.","当然，这是我最喜欢的节日。","Me quedo un rato y después vuelvo a casa.","I will stay a while and then go back home.","我待一会儿，然后回家。"]]}
+];
+SCENES.forEach(function(sc){
+  if(!DATA.scenes.some(function(x){return x.id===sc.id}))DATA.scenes.push(sc);
+});
+
+/* ---------- grammar topics ---------- */
+var GRAMMAR=[
+{title:"Presente continuo: estoy hablando",titleZh:"现在进行时",titleEn:"Present continuous: I am speaking",theme:"Hoy y ahora",
+ body:"<p>Para lo que pasa <b>ahora mismo</b>: <b>estar + gerundio</b> (-ando / -iendo).</p><table><tr><th></th><th>hablar → hablando</th><th>comer → comiendo</th><th>vivir → viviendo</th></tr><tr><td>yo</td><td>estoy hablando</td><td>estoy comiendo</td><td>estoy viviendo</td></tr><tr><td>tú</td><td>estás hablando</td><td>estás comiendo</td><td>estás viviendo</td></tr><tr><td>él/ella</td><td>está hablando</td><td>está comiendo</td><td>está viviendo</td></tr><tr><td>nosotros</td><td>estamos hablando</td><td>estamos comiendo</td><td>estamos viviendo</td></tr><tr><td>ellos</td><td>están hablando</td><td>están comiendo</td><td>están viviendo</td></tr></table><p>Irregulares frecuentes: <i>leer → leyendo, dormir → durmiendo, pedir → pidiendo, ir → yendo</i>. Con el tiempo: <i>Está lloviendo. Está haciendo sol.</i> (también: <i>Hace sol</i>).</p>",
+ quiz:[["Ahora mismo yo ___ en la cocina.",["estoy desayunando","desayuno ayer","he desayunando"],0],["Los niños ___ en el parque.",["está jugando","están jugando","estamos jugando"],1],["Mira: ___ lloviendo otra vez.",["está","es","hay"],0],["Ella está ___ un libro.",["lee","leyendo","leído"],1]]},
+{title:"Presente perfecto: he hablado",titleZh:"现在完成时",titleEn:"Present perfect: I have spoken",theme:"Ya lo he hecho",
+ body:"<p>Para experiencias y cosas recientes con conexión con hoy: <b>he / has / ha / hemos / han + participio</b> (-ado / -ido).</p><table><tr><th></th><th>hablar → hablado</th><th>comer → comido</th></tr><tr><td>yo</td><td>he hablado</td><td>he comido</td></tr><tr><td>tú</td><td>has hablado</td><td>has comido</td></tr><tr><td>él/ella</td><td>ha hablado</td><td>ha comido</td></tr><tr><td>nosotros</td><td>hemos hablado</td><td>hemos comido</td></tr><tr><td>ellos</td><td>han hablado</td><td>han comido</td></tr></table><p>Participios irregulares: <i>hacer → hecho, ver → visto, escribir → escrito, decir → dicho, poner → puesto, volver → vuelto, abrir → abierto</i>.</p><p>Palabras clave: <i>ya</i> (already), <i>todavía no</i> (not yet), <i>alguna vez</i> (ever), <i>nunca</i> (never), <i>esta semana, hoy</i>. <i>¿Has probado alguna vez el mango? Todavía no lo he probado.</i></p>",
+ quiz:[["Esta semana ___ un cuento en español.",["he leído","estoy leído","leído he"],0],["¿___ alguna vez en tren?",["Has viajado","Estás viajado","Viajas ayer"],0],["Todavía no ___ los billetes.",["hemos comprado","compramos mañana","estamos comprado"],0],["Ella ya ha ___ el dibujo.",["terminado","terminando","termina"],0]]},
+{title:"¿Indefinido o imperfecto?",titleZh:"简单过去时还是未完成过去时？",titleEn:"Preterite or imperfect?",theme:"Historias de vida",
+ body:"<p>Al contar una historia, piensa en una foto y una película:</p><table><tr><th>Imperfecto = el escenario</th><th>Indefinido = lo que pasó</th></tr><tr><td>tiempo y lugar: <i>hacía sol, era sábado</i></td><td>acción terminada: <i>llegó, compré, ganó</i></td></tr><tr><td>costumbres: <i>cada día jugaba</i></td><td>momento concreto: <i>ayer, un día, de repente</i></td></tr><tr><td>descripción: <i>la casa era grande</i></td><td>secuencia: <i>primero…, después…, al final…</i></td></tr></table><p>Juntos: <i>Estaba leyendo en el parque <b>cuando sonó</b> mi teléfono.</i> <i>Mientras mi padre pescaba, yo nadaba.</i> <i>De repente, empezó a llover.</i></p>",
+ quiz:[["Cuando era más joven, ___ en una casa con jardín.",["vivía","viví ayer","vivo"],0],["De repente, ___ a llover.",["empezaba siempre","empezó","empieza"],1],["Cada mañana ___ sol en la costa.",["hizo un día","hacía","hace mañana"],1],["Estaba leyendo cuando ___ mi teléfono.",["sonaba cada día","sonó","suena"],1]]},
+{title:"Demostrativos: este, ese, aquel",titleZh:"指示词",titleEn:"Demonstratives: this, that, that over there",theme:"De compras",
+ body:"<p>La distancia manda:</p><table><tr><th></th><th>cerca de mí</th><th>cerca de ti</th><th>lejos de los dos</th></tr><tr><td>masculino</td><td>este pan</td><td>ese pan</td><td>aquel pan</td></tr><tr><td>femenino</td><td>esta chaqueta</td><td>esa chaqueta</td><td>aquella chaqueta</td></tr><tr><td>plural</td><td>estos / estas</td><td>esos / esas</td><td>aquellos / aquellas</td></tr></table><p>Sin sustantivo también: <i>Quiero <b>este</b>. ¿Cuánto cuesta <b>aquella</b>?</i> Neutro para ideas o cosas sin nombre: <i>esto, eso, aquello</i> — <i>¿Qué es esto?</i></p>",
+ quiz:[["___ naranjas de aquí cuestan dos euros.",["Estas","Aquella","Ese"],0],["Quiero ___ chaqueta de allí, la azul.",["esta","aquella","estos"],1],["¿Cuánto cuesta ___ pan que tienes en la mano?",["ese","aquellos","esta"],0],["___ es mi mochila, la de la silla junto a mí.",["Aquel","Esta","Esas"],1]]},
+{title:"Posesivos y adjetivos que describen",titleZh:"物主词与描述性形容词",titleEn:"Possessives and describing adjectives",theme:"Describe la imagen",
+ body:"<p>Posesivos cortos, antes del sustantivo: <i>mi, tu, su, nuestro/a, vuestro/a, su</i> (+ -s en plural). <i>Mi barrio, nuestra fiesta, sus dulces.</i> Con <i>su</i> a veces aclaramos: <i>su casa = la casa de ella</i>.</p><p>El adjetivo concuerda y suele ir <b>después</b>: <i>un perro pequeño y blanco, flores amarillas, luces de colores</i>. Algunos van antes con matiz: <i>una gran fiesta</i> (great) frente a <i>una casa grande</i> (big).</p><p>Para describir una imagen: <i>En la imagen hay… A la izquierda… A la derecha… En el centro… Al fondo…</i></p>",
+ quiz:[["___ barrio celebra su fiesta en junio.",["Nuestro","Nosotros","Nuestra barrio"],0],["Las flores ___ están en el parque.",["amarillo","amarillas","amarilla"],1],["Mi vecina vende ___ dulces en un puesto.",["sus","su dulces es","suya"],0],["El perro de la niña es pequeño y ___.",["blanca","blanco","blancos"],1]]},
+{title:"Conectores para contar una historia",titleZh:"讲故事的连接词",titleEn:"Connectors for telling a story",theme:"Anécdotas e inventos",
+ body:"<p>El esqueleto de una anécdota:</p><table><tr><th>momento</th><th>conectores</th></tr><tr><td>empezar</td><td><i>una vez, un día, aquella mañana</i></td></tr><tr><td>ordenar</td><td><i>primero, después, luego, entonces</i></td></tr><tr><td>al mismo tiempo</td><td><i>mientras, mientras tanto</i></td></tr><tr><td>sorpresa</td><td><i>de repente, de pronto</i></td></tr><tr><td>cerrar</td><td><i>al final, finalmente, por eso</i></td></tr></table><p>Ejemplo: <i><b>Una vez</b> construimos una bicicleta con alas. <b>Primero</b> pedaleó despacio; <b>de repente</b>, una ala se cayó. <b>Al final</b>, todos reímos.</i></p>",
+ quiz:[["___, compré un billete y después busqué mi andén.",["Primero","Al final","Mientras tanto"],0],["Estaba leyendo; ___, sonó mi teléfono.",["de repente","cada día","por eso no"],0],["La liebre dormía; ___, la tortuga caminaba.",["mientras tanto","primero de todo","ayer"],0],["___, llegamos a la ciudad al atardecer.",["Finalmente","Una vez no","De pronto ayer"],0]]},
+{title:"En la tienda: pedir con cortesía",titleZh:"在商店礼貌购物",titleEn:"In the shop: asking politely",theme:"De compras",
+ body:"<p>Frases amables que abren puertas:</p><table><tr><th>quieres…</th><th>di…</th></tr><tr><td>pedir algo</td><td><i>Quisiera una chaqueta roja, por favor.</i></td></tr><tr><td>preguntar si pueden</td><td><i>¿Me puede dar un kilo de aquellas, por favor?</i></td></tr><tr><td>probar ropa</td><td><i>¿Me la puedo probar? ¿Dónde está el probador?</i></td></tr><tr><td>precio y talla</td><td><i>¿Cuánto cuesta? ¿Tiene una talla más pequeña?</i></td></tr><tr><td>comparar</td><td><i>Esta es más barata que aquella, pero prefiero el rojo.</i></td></tr></table><p>El pronombre evita repetir: <i>¿La chaqueta? <b>La</b> quiero en rojo. ¿Los zapatos? <b>Los</b> compro hoy. ¿<b>Lo</b> quiere en una bolsa grande?</i></p>",
+ quiz:[["___, ¿me puede dar un kilo de naranjas?",["Por favor","Ayer","De repente"],0],["¿La chaqueta? ___ quiero en rojo.",["Lo","La","Los"],1],["¿Tiene una talla ___ pequeña, por favor?",["más","muy que","tan"],0],["Esta es más barata ___ aquella.",["como","que","de que"],1]]}
+];
+GRAMMAR.forEach(function(g){
+  if(DATA.grammar.some(function(x){return x.title===g.title}))return;
+  var i=DATA.grammar.findIndex(function(x){return /^Subjuntivo avanzado/.test(x.title)});
+  if(i<0)DATA.grammar.push(g);else DATA.grammar.splice(i,0,g);
+});
+
+/* ---------- vocab units (feed Palabras + flashcards) ---------- */
+var UNITS=[
+["El tiempo","🌦️",[["soleado","sunny","晴朗的"],["nublado","cloudy","多云的"],["lluvioso","rainy","多雨的"],["tormenta","storm","暴风雨"],["viento","wind","风"],["paraguas","umbrella","雨伞"],["calor","heat / warmth","热"],["frío","cold","冷"],["cielo","sky","天空"],["nube","cloud","云"]]],
+["Mi día","🌅",[["desayuno","breakfast","早餐"],["almuerzo","lunch","午餐"],["cena","dinner","晚餐"],["ducha","shower","淋浴"],["paseo","walk / stroll","散步"],["descanso","rest","休息"],["temprano","early","早"],["cuaderno","notebook","笔记本"],["rutina","routine","日常作息"],["sueño","sleep / dream","睡眠；梦"]]],
+["Viajes","✈️",[["billete","ticket","票"],["maleta","suitcase","行李箱"],["andén","platform","站台"],["isla","island","岛"],["costa","coast","海岸"],["barca","boat","小船"],["mapa","map","地图"],["viaje","trip / journey","旅行"],["vacaciones","holidays","假期"],["orilla","shore","岸边"]]],
+["Momentos de la vida","🌳",[["recuerdo","memory","回忆"],["abuela","grandmother","奶奶；外婆"],["primo","cousin","表亲"],["jardín","garden","花园"],["concurso","competition","比赛"],["noticia","news (item)","消息"],["celebrar","to celebrate","庆祝"],["olvidar","to forget","忘记"],["cariño","affection","喜爱"],["infancia","childhood","童年"]]],
+["De compras","🛍️",[["precio","price","价格"],["talla","size (clothes)","尺码"],["probador","fitting room","试衣间"],["chaqueta","jacket","外套"],["camiseta","T-shirt","T恤"],["pantalón","trousers","裤子"],["zapatos","shoes","鞋子"],["bolsa","bag","袋子"],["descuento","discount","折扣"],["tarjeta","card","卡"]]],
+["Anécdotas","😄",[["vecino","neighbour","邻居"],["barrio","neighbourhood","社区"],["campana","bell","铃铛"],["ala","wing","翅膀"],["cuesta","slope / hill","斜坡"],["risa","laughter","笑声"],["sorpresa","surprise","惊喜"],["divertido","fun / funny","有趣的"],["extraño","strange","奇怪的"],["casi","almost","几乎"]]],
+["Inventos y tecnología","💡",[["invento","invention","发明"],["mochila","backpack","背包"],["botón","button","按钮"],["luz","light","灯光"],["diseño","design","设计"],["construir","to build","建造"],["máquina","machine","机器"],["pantalla","screen","屏幕"],["batería","battery","电池"],["ligero","light (weight)","轻的"]]],
+["Fiestas y cultura","🎉",[["fiesta","festival / party","节日；聚会"],["baile","dance","舞蹈"],["traje","costume / suit","服装"],["puesto","stall","摊位"],["dulces","sweets","甜点"],["tradición","tradition","传统"],["celebración","celebration","庆祝活动"],["colorido","colourful","色彩丰富的"],["música","music","音乐"],["ventana","window","窗户"]]],
+["Contar historias","🧵",[["primero","first","首先"],["después","after / then","之后"],["luego","then / later","然后"],["entonces","then / so","于是"],["finalmente","finally","最后"],["mientras","while","当……时"],["pronto","soon","很快"],["ayer","yesterday","昨天"],["anoche","last night","昨晚"],["siempre","always","总是"]]]
+];
+UNITS.forEach(function(u){u[2].forEach(function(w){
+  if(!DATA.dict[w[0]])DATA.dict[w[0]]=[w[1],w[2]];
+});});
+
+/* ---------- picture-composition prompts ---------- */
+var FOTOS=[
+{art:"🌳🏃🐕☀️",title:"Una mañana en el parque",prompt:"Describe la imagen: ¿qué hay, dónde está cada persona y qué está haciendo?",bank:["a la izquierda","a la derecha","está leyendo","están jugando","hace sol","árboles altos"]},
+{art:"🌧️☂️🚌🌂",title:"Lluvia en la calle",prompt:"Describe la escena y cuenta qué pasó después. Escenario en imperfecto, hechos en indefinido.",bank:["estaba lloviendo","la gente caminaba","de repente","llegó el autobús","al final"]},
+{art:"🧺🍊🥖🧀",title:"En el mercado",prompt:"Describe el puesto: precios, colores y qué quieres comprar, con cortesía.",bank:["estas naranjas","aquellas","más dulces que","¿me puede dar…?","en una bolsa grande"]},
+{art:"🏖️⛵🌅🐚",title:"Vacaciones en la costa",prompt:"Cuenta unas vacaciones: el escenario en imperfecto y los momentos en indefinido.",bank:["cada mañana hacía sol","un día alquilamos","mientras…","de repente","al final cenamos"]}
+];
+
+/* ---------- themes map ---------- */
+var THEMES=[
+["Hoy y ahora","🌦️",["ahora-mismo","calle-tiempo","a2-tiempo","a1-dia"],["tiempo-hoy"],["Presente continuo: estoy hablando"],["El tiempo","Mi día"]],
+["Ya lo he hecho","✅",["esta-semana","has-viajado"],[],["Presente perfecto: he hablado"],["Mi día","Viajes"]],
+["Viajes y vacaciones","🏖️",["vacaciones-costa","tren-ocho","a2-viaje"],["viaje-vacaciones","aeropuerto","hotel","metro"],["¿Indefinido o imperfecto?"],["Viajes"]],
+["Historias de vida","🌳",["cuando-era","dia-cambio","a2-ayer"],[],["¿Indefinido o imperfecto?","Conectores para contar una historia"],["Momentos de la vida","Contar historias"]],
+["De compras","🛍️",["mercado-este","chaqueta-roja","a2-mercado"],["mercado-precios","tienda-ropa","tienda","compras"],["Demostrativos: este, ese, aquel","En la tienda: pedir con cortesía","Comparativos (más… que)"],["De compras"]],
+["Anécdotas e inventos","💡",["bicicleta-volaba","invento-lluvia"],["anecdota","invento"],["Conectores para contar una historia"],["Anécdotas","Inventos y tecnología"]],
+["Cuentos","📖",["liebre-tortuga","viento-sol"],[],["Conectores para contar una historia"],["Contar historias"]],
+["Fiestas y cultura","🎉",["fiesta-barrio"],["fiesta"],["Posesivos y adjetivos que describen"],["Fiestas y cultura"]],
+["Describe la imagen","🖼️",["parque-manana"],[],["Posesivos y adjetivos que describen","¿Indefinido o imperfecto?"],["El tiempo","Contar historias"]]
+];
+
+function passageTitle(id){var p=DATA.passages.filter(function(x){return x.id===id})[0];return p?p.title+" · "+p.level:id}
+function sceneTitle(id){var s=DATA.scenes.filter(function(x){return x.id===id})[0];return s?s.emoji+" "+s.title+" · "+s.level:id}
+
+/* open themed scenes with their goal category */
+if(typeof window!=="undefined"&&typeof window.openScene==="function"&&!window.openScene.__rutas){
+  var prevOpen=window.openScene;
+  var wrapped=function(id){
+    var sc=SCENES.filter(function(x){return x.id===id})[0];
+    if(sc&&window.SonoroAIScenes&&window.SonoroAIScenes.open){
+      window.SonoroAIScenes.open(sc.id,sc.title,sc.npcName,sc.turns[0][0],sc.cat);return;
+    }
+    return prevOpen(id);
+  };
+  wrapped.__rutas=true;window.openScene=wrapped;
+}
+
+function openGrammarTitle(title){
+  if(typeof go==="function")go("grammar");
+  setTimeout(function(){
+    var cards=document.querySelectorAll("#app .card");
+    for(var i=0;i<cards.length;i++){
+      var h=cards[i].querySelector("h3");
+      if(h&&h.textContent.trim()===title){
+        var body=cards[i].querySelector("div.hidden,div[id^='g-']");
+        if(body)body.classList.remove("hidden");
+        cards[i].scrollIntoView({behavior:"smooth",block:"start"});return;
+      }
+    }
+  },60);
+}
+function addUnit(name){
+  var unit=UNITS.filter(function(u){return u[0]===name})[0];if(!unit)return;
+  try{
+    var p=profile(),added=0;
+    unit[2].forEach(function(w){
+      if(!p.words.some(function(x){return String(x).toLowerCase()===w[0]})){p.words.push(w[0]);added++}
+    });
+    saveProfile(p);
+    if(typeof toast==="function")toast(added?("«"+name+"»: "+added+" palabras en Palabras ✓"):("«"+name+"» ya está en Palabras ✓"));
+    if(window.SonoroFlashcards&&window.SonoroFlashcards.buildDeck){
+      window.SonoroFlashcards.buildDeck(false);window.SonoroFlashcards.render();
+    }
+  }catch(e){}
+}
+window.SonoroRutas={themes:THEMES,units:UNITS,fotos:FOTOS,passages:PASSAGES,scenes:SCENES,grammar:GRAMMAR,openGrammar:openGrammarTitle,addUnit:addUnit};
+
+if(typeof document==="undefined")return;
+
+/* ---------- Ruta de hoy ---------- */
+var RUTA=[
+["📖","Ahora mismo · A1","presente continuo: tu día y el tiempo de hoy",function(){if(typeof openPassage==="function")openPassage("ahora-mismo")}],
+["🧩","Estoy hablando…","la regla en 2 minutos, con mini-test",function(){openGrammarTitle("Presente continuo: estoy hablando")}],
+["📖","Esta semana he hecho… · A2","presente perfecto: ya, todavía no, alguna vez",function(){if(typeof openPassage==="function")openPassage("esta-semana")}],
+["🧩","He hablado…","la regla en 2 minutos, con mini-test",function(){openGrammarTitle("Presente perfecto: he hablado")}],
+["🎭","¿Qué tiempo hace hoy? · A1","habla del tiempo y de lo que estás haciendo",function(){if(typeof go==="function")go("scenes");setTimeout(function(){window.openScene("tiempo-hoy")},60)}],
+["🃏","Palabras: El tiempo + Mi día","añade las unidades y repásalas en Tarjetas",function(){if(typeof go==="function")go("words")}],
+["🖼️","Describe la imagen","una escena en imperfecto, los hechos en indefinido",function(){if(typeof go==="function")go("practice")}]
+];
+function rutaState(){
+  var today=new Date().toISOString().slice(0,10),st={day:today,done:[]};
+  try{var v=JSON.parse(localStorage.getItem("sonoro-es-ruta-hoy")||"null");
+    if(v&&v.day===today&&Array.isArray(v.done))st=v;}catch(e){}
+  return st;
+}
+function rutaHtml(){
+  var st=rutaState();
+  return "<div class='card' id='sn-ruta'><h3>🧭 Ruta de hoy</h3>"+
+   "<p class='small'>Un repaso corto y natural: lo que está pasando ahora, lo que ya has hecho, tu día y el tiempo. Toca un paso y márcalo al terminar.</p>"+
+   "<div class='sn-ruta-steps'>"+RUTA.map(function(s,i){
+     var done=st.done.indexOf(i)>=0;
+     return "<div style='display:flex;gap:8px;align-items:stretch'>"+
+      "<button type='button' class='alt sn-ruta-step"+(done?" done":"")+"' data-ruta-go='"+i+"'><span class='n'>"+s[0]+"</span><span><b>"+esc2(s[1])+"</b><br><span class='small'>"+esc2(s[2])+"</span></span></button>"+
+      "<button type='button' class='alt' data-ruta-done='"+i+"' aria-label='Marcar paso "+(i+1)+"'>"+(done?"✅":"○")+"</button></div>";
+   }).join("")+"</div>"+
+   "<p class='small'>"+st.done.length+" de "+RUTA.length+" pasos hoy"+(st.done.length===RUTA.length?" · ¡Ruta completa! 🎉":"")+"</p></div>";
+}
+function bindRuta(root){
+  root.querySelectorAll("[data-ruta-go]").forEach(function(b){
+    b.onclick=function(){RUTA[+b.dataset.rutaGo][3]()};
+  });
+  root.querySelectorAll("[data-ruta-done]").forEach(function(b){
+    b.onclick=function(){
+      var st=rutaState(),i=+b.dataset.rutaDone,k=st.done.indexOf(i);
+      if(k>=0)st.done.splice(k,1);else st.done.push(i);
+      try{localStorage.setItem("sonoro-es-ruta-hoy",JSON.stringify(st))}catch(e){}
+      var old=document.getElementById("sn-ruta");
+      if(old){var tmp=document.createElement("div");tmp.innerHTML=rutaHtml();
+        old.replaceWith(tmp.firstChild);bindRuta(document);}
+    };
+  });
+}
+
+function temasHtml(){
+  return "<div class='card' id='sn-temas'><h3>🗺️ Explora por temas</h3>"+
+   "<p class='small'>Lecturas, escenas, gramática y palabras agrupadas por tema y nivel.</p>"+
+   THEMES.map(function(t){
+     return "<div class='sn-tema'><h4>"+t[1]+" "+esc2(t[0])+"</h4>"+
+      "<div class='sn-chips'>"+t[2].map(function(id){
+        return "<button type='button' class='alt' data-tema-passage='"+esc2(id)+"'>📖 "+esc2(passageTitle(id))+"</button>"}).join("")+
+      t[3].map(function(id){
+        return "<button type='button' class='alt' data-tema-scene='"+esc2(id)+"'>🎭 "+esc2(sceneTitle(id))+"</button>"}).join("")+"</div>"+
+      "<div class='sn-chips'>"+t[4].map(function(g){
+        return "<button type='button' class='alt' data-tema-grammar='"+esc2(g)+"'>🧩 "+esc2(g)+"</button>"}).join("")+
+      t[5].map(function(u){
+        return "<button type='button' class='alt' data-tema-unit='"+esc2(u)+"'>🃏 Palabras: "+esc2(u)+"</button>"}).join("")+"</div></div>";
+   }).join("")+"</div>";
+}
+function bindTemas(root){
+  root.querySelectorAll("[data-tema-passage]").forEach(function(b){
+    b.onclick=function(){if(typeof openPassage==="function")openPassage(b.dataset.temaPassage)}});
+  root.querySelectorAll("[data-tema-scene]").forEach(function(b){
+    b.onclick=function(){if(typeof go==="function")go("scenes");
+      setTimeout(function(){window.openScene(b.dataset.temaScene)},60)}});
+  root.querySelectorAll("[data-tema-grammar]").forEach(function(b){
+    b.onclick=function(){openGrammarTitle(b.dataset.temaGrammar)}});
+  root.querySelectorAll("[data-tema-unit]").forEach(function(b){
+    b.onclick=function(){if(typeof go==="function")go("words");
+      setTimeout(function(){
+        var el=document.querySelector("[data-vocab-unit='"+b.dataset.temaUnit+"']");
+        if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+      },80)}});
+}
+
+function vocabHtml(){
+  return "<div class='card' id='sn-vocab'><h3>🗂️ Palabras por temas</h3>"+
+   "<p class='small'>Añade una unidad a Palabras y aparecerá en Tarjetas y tests para repasarla.</p>"+
+   UNITS.map(function(u){
+     return "<div class='sn-vocab-unit' data-vocab-unit='"+esc2(u[0])+"'><h4>"+u[1]+" "+esc2(u[0])+" · "+u[2].length+" palabras</h4>"+
+      "<div class='sn-vocab-words'>"+u[2].map(function(w){
+        return "<button type='button' class='alt' data-vocab-word='"+esc2(w[0])+"' title='"+esc2(w[1])+" · "+esc2(w[2])+"'>"+esc2(w[0])+"</button>"}).join("")+"</div>"+
+      "<button type='button' class='big' data-vocab-add='"+esc2(u[0])+"'>＋ Añadir «"+esc2(u[0])+"» a Palabras</button></div>";
+   }).join("")+"</div>";
+}
+function bindVocab(root){
+  root.querySelectorAll("[data-vocab-add]").forEach(function(b){
+    b.onclick=function(){addUnit(b.dataset.vocabAdd)}});
+  root.querySelectorAll("[data-vocab-word]").forEach(function(b){
+    b.onclick=function(){if(typeof addWord==="function")addWord(b.dataset.vocabWord)}});
+}
+
+function fotoHtml(){
+  var draft="";
+  try{draft=localStorage.getItem("sonoro-es-foto-draft")||""}catch(e){}
+  return "<div class='card' id='sn-foto'><h3>🖼️ Describe la imagen</h3>"+
+   "<p class='small'>Primero el escenario (imperfecto: <i>hacía sol, la gente estaba…</i>), después lo que pasó (indefinido: <i>de repente, llegó…</i>). Escribe 5–8 frases y luego léelas en voz alta.</p>"+
+   FOTOS.map(function(f,i){
+     return "<details"+(i===0?" open":"")+"><summary><b>"+esc2(f.title)+"</b></summary>"+
+      "<div class='sn-foto-art' aria-hidden='true'>"+f.art+"</div>"+
+      "<p>"+esc2(f.prompt)+"</p>"+
+      "<p class='small'>Empieza así: <i>En la imagen hay… A la izquierda… A la derecha… Al fondo… De repente… Al final…</i></p>"+
+      "<div class='sn-wordbank'>"+f.bank.map(function(w){
+        return "<button type='button' class='alt' data-foto-bank='"+esc2(w)+"'>"+esc2(w)+"</button>"}).join("")+"</div></details>";
+   }).join("")+
+   "<textarea id='sn-foto-text' rows='6' placeholder='En la imagen hay…' aria-label='Tu descripción'>"+esc2(draft)+"</textarea>"+
+   "<p class='small' id='sn-foto-count'></p></div>";
+}
+function bindFoto(root){
+  var ta=root.querySelector("#sn-foto-text"),count=root.querySelector("#sn-foto-count");
+  function upd(){
+    if(!ta||!count)return;
+    var words=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;
+    count.textContent=words+" palabras"+(words>=40?" · ¡Buena longitud! Léelo en voz alta 🎤":" · meta orientativa: 40–80 palabras");
+    try{localStorage.setItem("sonoro-es-foto-draft",ta.value)}catch(e){}
+  }
+  if(ta){ta.oninput=upd;upd()}
+  root.querySelectorAll("[data-foto-bank]").forEach(function(b){
+    b.onclick=function(){
+      if(!ta)return;
+      ta.value=(ta.value&&!/\s$/.test(ta.value)?ta.value+" ":ta.value)+b.dataset.fotoBank+" ";
+      ta.focus();upd();
+    }});
+}
+
+function inject(){
+  var app=document.getElementById("app");if(!app)return;
+  var text=app.textContent||"";
+  /* reader source label */
+  try{
+    var rd=document.getElementById("reader");
+    if(rd&&typeof cur!=="undefined"&&cur&&!rd.querySelector(".sn-src")){
+      var p=DATA.passages.filter(function(x){return x.id===cur})[0];
+      var card=rd.querySelector(".card");
+      if(p&&p.source&&card){
+        var line=document.createElement("p");line.className="sn-src";
+        line.textContent="📚 "+p.source+" · "+(p.theme||p.topic||"")+" · "+p.level;
+        var h=card.querySelector("h2");
+        if(h&&h.nextSibling)card.insertBefore(line,h.nextSibling);else card.appendChild(line);
+      }
+    }
+  }catch(e){}
+  /* home: Ruta de hoy + theme map (standard and Lite) */
+  if(!document.getElementById("sn-ruta")&&
+     (document.getElementById("custom")||/Sonoro ES Lite/.test(text))){
+    var wrap=document.createElement("div");
+    wrap.innerHTML=rutaHtml()+(document.getElementById("custom")?temasHtml():"");
+    var anchor=null;
+    app.querySelectorAll("h3").forEach(function(h){
+      if(!anchor&&/^Nivel /.test(h.textContent.trim()))anchor=h;});
+    if(anchor)app.insertBefore(wrap,anchor);
+    else{
+      var first=app.querySelector(".card");
+      if(first&&first.nextSibling)app.insertBefore(wrap,first.nextSibling);
+      else app.appendChild(wrap);
+    }
+    bindRuta(app);bindTemas(app);return;
+  }
+  /* scenes: theme guide above the grid */
+  if(!document.getElementById("sn-escenas-temas")&&/Escenas — practica/.test(text)){
+    var grid=app.querySelector(".grid");
+    if(grid){
+      var sec=document.createElement("div");sec.className="card";sec.id="sn-escenas-temas";
+      sec.innerHTML="<h3>🗺️ Escenas por temas</h3>"+THEMES.filter(function(t){return t[3].length}).map(function(t){
+        return "<div class='sn-tema'><h4>"+t[1]+" "+esc2(t[0])+"</h4><div class='sn-chips'>"+
+         t[3].map(function(id){
+           return "<button type='button' class='alt' data-tema-scene='"+esc2(id)+"'>🎭 "+esc2(sceneTitle(id))+"</button>"}).join("")+"</div></div>";
+      }).join("");
+      grid.parentNode.insertBefore(sec,grid);bindTemas(app);return;
+    }
+  }
+  /* grammar: theme index */
+  if(!document.getElementById("sn-gram-temas")&&/Gramática y conjugaciones/.test(text)){
+    var gsec=document.createElement("div");gsec.className="card";gsec.id="sn-gram-temas";
+    gsec.innerHTML="<h3>🗺️ Gramática por temas</h3>"+THEMES.map(function(t){
+      return "<div class='sn-tema'><h4>"+t[1]+" "+esc2(t[0])+"</h4><div class='sn-chips'>"+
+       t[4].map(function(g){
+         return "<button type='button' class='alt' data-tema-grammar='"+esc2(g)+"'>🧩 "+esc2(g)+"</button>"}).join("")+"</div></div>";
+    }).join("");
+    var gh=app.querySelector("h2");
+    if(gh&&gh.nextSibling)app.insertBefore(gsec,gh.nextSibling);else app.appendChild(gsec);
+    bindTemas(app);return;
+  }
+  /* words: vocab units */
+  if(!document.getElementById("sn-vocab")&&document.getElementById("newword")){
+    var vwrap=document.createElement("div");vwrap.innerHTML=vocabHtml();
+    var fc=document.getElementById("sn-fc");
+    if(fc&&fc.nextSibling)app.insertBefore(vwrap,fc.nextSibling);
+    else app.appendChild(vwrap);
+    bindVocab(app);return;
+  }
+  /* practice: picture composition */
+  if(!document.getElementById("sn-foto")&&/Práctica de sonidos/.test(text)&&!document.getElementById("drillrec")){
+    var fwrap=document.createElement("div");fwrap.innerHTML=fotoHtml();
+    app.appendChild(fwrap);bindFoto(app);return;
+  }
+}
+try{new MutationObserver(function(){inject()}).observe(document.body,{childList:true,subtree:true})}catch(e){}
+inject();
+})();
+</script>
+<!-- /sonoro-es-rutas-v1 -->
 </body></html>
