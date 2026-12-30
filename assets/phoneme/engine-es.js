@@ -76,7 +76,7 @@ function esG2P(word,spain){
         out.push(ES_VOWEL[c]);out.push(n==="i"?"Y":"W");i+=2;continue}
       out.push(ES_VOWEL[c]);i++;continue}
     var single={p:"P",t:"T",k:"K",f:"F",s:"S",m:"M",l:"L",w:"W",
-      n:(n==="k"||n==="g"||n==="c"||n==="q")?"NG":"N",r:"R"};
+      n:(n==="k"||n==="g"||n==="q"||(n==="c"&&"eiéíh".indexOf(n2)<0))?"NG":"N" /* sonoro-n-assimilation-v1 */,r:"R"};
     /* es-audit2-fix: word-initial r (rápido) and r after n/l/s is the
        trill, like rr; the engine used to expect a tap there while the
        rr drill taught the trill. */
