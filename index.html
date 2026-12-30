@@ -10397,18 +10397,85 @@ if(document.readyState==="loading")
 "use strict";
 var ES=document.documentElement.lang&&document.documentElement.lang.indexOf("es")===0
   ||/speakup-spanish/.test(location.pathname);
+/* sonoro-year-review-bilingual-v1: follow the app UI language, read live at render time.
+   EN app modes en|zh|both, ES app modes es|en|both. */
+function syrMode(){
+  try{
+    if(ES){
+      if(typeof profile==="function"){var p=profile();
+        var m=p&&p.settings&&p.settings.uiLang;
+        if(["es","en","both"].indexOf(m)>=0)return m;}
+      var session=JSON.parse(localStorage.getItem("sues_session")||"null");
+      var profiles=JSON.parse(localStorage.getItem("sues_profiles")||"{}");
+      var pp=(profiles&&typeof profiles==="object")
+        ?profiles[(typeof session==="string"&&session)?session:"guest"]||{}:{};
+      var mm=pp.settings&&pp.settings.uiLang;
+      return ["es","en","both"].indexOf(mm)>=0?mm:"es";
+    }
+    var st=(window.state&&window.state.prefs)?window.state
+      :(window.__SPEAKUP__&&window.__SPEAKUP__.state);
+    var em=st&&st.prefs&&st.prefs.uiLang;
+    if(["en","zh","both"].indexOf(em)>=0)return em;
+    var sess=JSON.parse(localStorage.getItem("speakup.session.v1")||"null");
+    var data=JSON.parse(localStorage.getItem(
+      "speakup.account."+((sess&&sess.accountId)||"guest")+".data.v1")||"null");
+    var dm=data&&data.prefs&&data.prefs.uiLang;
+    return ["en","zh","both"].indexOf(dm)>=0?dm:"en";
+  }catch(e){return ES?"es":"en"}
+}
+/* syrText(english, spanish, chinese): primary language first in
+   bilingual mode; short labels slash-joined, sentences stacked. */
+function syrText(en,es,zh){
+  var m=syrMode(),primary=ES?es:en,secondary=ES?en:zh;
+  if(ES&&m==="en")return en;
+  if(!ES&&m==="zh")return zh;
+  if(m==="both"&&primary!==secondary)
+    return (primary.length<=34&&secondary.length<=34)
+      ?primary+" / "+secondary:primary+"\n"+secondary;
+  return primary;
+}
+function syrAria(en,es,zh){return syrText(en,es,zh).replace(/\n/g," / ")}
 function sgParts(d){try{var p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Singapore",
-  year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(d);
-  var o={};p.forEach(function(x){o[x.type]=x.value});return o}catch(e){
-  return{year:String(d.getFullYear()),month:String(d.getMonth()+1),day:String(d.getDate()),hour:String(d.getHours())}}}
+  year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",
+  second:"2-digit",hour12:false}).formatToParts(d);
+  var o={};p.forEach(function(x){o[x.type]=x.value});
+  if(+o.hour===24)o.hour="00";return o}catch(e){
+  return{year:String(d.getFullYear()),month:String(d.getMonth()+1),day:String(d.getDate()),
+    hour:String(d.getHours()),minute:String(d.getMinutes()),second:String(d.getSeconds())}}}
+/* sonoro-year-review-nori-venue-buttons-expiry-v1: review season 27 Dec 00:00 -> 1 Jan 00:01 SGT. */
+function syrSeasonYear(d){
+  var p=sgParts(d||new Date());
+  if(+p.month===12&&+p.day>=27)return +p.year;
+  if(+p.month===1&&+p.day===1&&+p.hour===0&&+p.minute===0)return +p.year-1;
+  return null;
+}
+function syrExpiryMs(year){ /* 1 Jan 00:01 SGT after the review year */
+  return Date.UTC(year+1,0,1,0,1,0)-8*3600*1000;
+}
+var syrSeasonTimer=null;
+function syrScheduleSeason(){
+  try{
+    if(syrSeasonTimer)clearTimeout(syrSeasonTimer);
+    var now=Date.now(),season=syrSeasonYear(new Date(now)),target;
+    if(season!=null)target=syrExpiryMs(season)+50;
+    else{
+      var p=sgParts(new Date(now));
+      var y=(+p.month===12)?+p.year+1:+p.year;
+      target=Date.UTC(y,11,27,0,0,0)-8*3600*1000;
+    }
+    syrSeasonTimer=setTimeout(function(){
+      addButton();maybeAuto();syrScheduleSeason();
+    },Math.max(50,Math.min(target-now,2147483647)));
+  }catch(e){}
+}
 function gather(){
-  var items=[],words=0,passages=0,extra="";
+  var items=[],words=0,passages=0,extra=null;
   try{
     if(ES&&typeof profile==="function"){var p=profile();
       items=(p.attempts||[]).map(function(a){return{when:a.d,kind:a.kind,title:a.title,score:a.score,wpm:a.wpm}});
       words=(p.words||[]).length;
       passages=new Set(items.filter(function(x){return x.kind==="lectura"}).map(function(x){return x.title})).size;
-      if(p.grammarDone)extra=(ES?"Gramática terminada: ":"Grammar finished: ")+p.grammarDone.length;
+      if(p.grammarDone)extra=p.grammarDone.length;
     }else if(window.__SPEAKUP__&&window.__SPEAKUP__.state){var st=window.__SPEAKUP__.state;
       items=(st.sessions||[]).map(function(a){return{when:a.when,kind:a.kind,title:a.title,score:a.overall,wpm:a.wpm}});
       words=(st.words||[]).length;
@@ -10451,28 +10518,76 @@ function stats(year){
     improve:improve,wpmChange:wpmChange,late:late,words:g.words,passages:g.passages,extra:g.extra,
     bestScore:scored.length?Math.max.apply(null,scored.map(function(x){return +x.score})):null};
 }
-function hourLabel(h){h=+h;var ap=h<12?"am":"pm";var hh=h%12||12;return hh+" "+ap}
+function hourLabel(h,lang){h=+h;var hh=h%12||12;
+  if(lang==="zh")return (h<12?"上午 ":"下午 ")+hh+" 点";
+  if(lang==="es")return "las "+hh+" "+(h<12?"de la mañana":"de la tarde");
+  return hh+" "+(h<12?"am":"pm")}
+function kindLabel(kind,lang){
+  var map={passage:["passages","lecturas","文章"],lectura:["passages","lecturas","文章"],
+    scene:["scenes","escenas","场景"],escena:["scenes","escenas","场景"],
+    section:["sections","secciones","分段练习"],"sección":["sections","secciones","分段练习"],
+    seccion:["sections","secciones","分段练习"],sentence:["sentences","frases","句子"],
+    word:["words","palabras","单词"],vocab:["vocabulary","vocabulario","词汇"],
+    diagnostic:["diagnostic","diagnóstico","水平测试"],talk:["talks","conversaciones","对话"],
+    drill:["drills","ejercicios","练习题"],"drill-word":["word drills","ejercicios de palabras","单词练习"],
+    practica:["practice","práctica","练习"],"práctica":["practice","práctica","练习"]};
+  var hit=map[String(kind||"").toLowerCase()];
+  if(!hit)return kind;
+  return lang==="es"?hit[1]:lang==="zh"?hit[2]:hit[0];
+}
 function lines(st){
   var L=[];
-  if(!st.total){L.push(ES?"Todavía no hay prácticas guardadas este año. Tu primera lectura empieza la historia. 🌱"
-    :"No saved practices this year yet. Your first reading starts the story. 🌱");return L}
-  L.push((ES?"🎧 Prácticas: ":"🎧 Practices: ")+st.total+" · "+(ES?"días activos: ":"active days: ")+st.activeDays);
-  L.push((ES?"🔥 Mejor racha: ":"🔥 Best streak: ")+st.bestStreak+(ES?" días seguidos":" days in a row"));
-  if(st.topHour)L.push((ES?"🕐 Tu hora favorita: sobre las ":"🕐 Your favourite practice time: around ")
-    +hourLabel(st.topHour.k)+" SGT ("+st.topHour.n+(ES?" veces":" times")+")");
-  if(st.busiest&&st.busiest.n>1)L.push((ES?"📅 Día más intenso: ":"📅 Busiest day: ")+st.busiest.k
-    +" ("+st.busiest.n+(ES?" prácticas":" practices")+")");
-  if(st.topKind)L.push((ES?"⭐ Lo que más practicaste: ":"⭐ Most practised: ")+st.topKind.k+" ×"+st.topKind.n);
-  if(st.topTitle&&st.topTitle.n>1)L.push((ES?"🔁 Texto favorito: «":"🔁 Favourite text: “")+st.topTitle.k+"” ×"+st.topTitle.n);
-  if(st.improve)L.push((ES?"📈 Tu nota media: ":"📈 Your average score: ")+st.improve.first+" → "+st.improve.last
-    +(st.improve.last>st.improve.first?(ES?" — ¡subiendo! 🎉":" — climbing! 🎉"):""));
-  if(st.wpmChange)L.push((ES?"⏱️ Tu ritmo: ":"⏱️ Your pace: ")+st.wpmChange.first+" → "+st.wpmChange.last
-    +(ES?" palabras/min":" words/min"));
-  if(st.bestScore!=null)L.push((ES?"🏆 Mejor nota: ":"🏆 Best score: ")+st.bestScore+"/100");
-  if(st.passages)L.push((ES?"📖 Textos leídos: ":"📖 Passages read: ")+st.passages);
-  if(st.words)L.push((ES?"📝 Palabras guardadas: ":"📝 Words saved: ")+st.words);
-  if(st.extra)L.push("🧩 "+st.extra);
-  if(st.late)L.push((ES?"🦉 Prácticas de búho (después de las 10 pm): ":"🦉 Night-owl practices (after 10 pm): ")+st.late);
+  if(!st.total){L.push(syrText(
+    "No saved practices this year yet. Your first reading starts the story. 🌱",
+    "Todavía no hay prácticas guardadas este año. Tu primera lectura empieza la historia. 🌱",
+    "今年还没有保存的练习记录。你的第一次朗读会开启这个故事。🌱"));return L}
+  L.push(syrText("🎧 Practices: "+st.total+" · active days: "+st.activeDays,
+    "🎧 Prácticas: "+st.total+" · días activos: "+st.activeDays,
+    "🎧 练习次数："+st.total+" · 活跃天数："+st.activeDays));
+  L.push(syrText("🔥 Best streak: "+st.bestStreak+" days in a row",
+    "🔥 Mejor racha: "+st.bestStreak+" días seguidos",
+    "🔥 最长连续练习："+st.bestStreak+" 天"));
+  if(st.topHour)L.push(syrText(
+    "🕐 Your favourite practice time: around "+hourLabel(st.topHour.k,"en")
+      +" SGT ("+st.topHour.n+" times)",
+    "🕐 Tu hora favorita: sobre "+hourLabel(st.topHour.k,"es")
+      +" SGT ("+st.topHour.n+" veces)",
+    "🕐 你最常练习的时间：大约"+hourLabel(st.topHour.k,"zh")
+      +" SGT（"+st.topHour.n+" 次）"));
+  if(st.busiest&&st.busiest.n>1)L.push(syrText(
+    "📅 Busiest day: "+st.busiest.k+" ("+st.busiest.n+" practices)",
+    "📅 Día más intenso: "+st.busiest.k+" ("+st.busiest.n+" prácticas)",
+    "📅 练习最多的一天："+st.busiest.k+"（"+st.busiest.n+" 次练习）"));
+  if(st.topKind)L.push(syrText(
+    "⭐ Most practised: "+kindLabel(st.topKind.k,"en")+" ×"+st.topKind.n,
+    "⭐ Lo que más practicaste: "+kindLabel(st.topKind.k,"es")+" ×"+st.topKind.n,
+    "⭐ 练得最多的是："+kindLabel(st.topKind.k,"zh")+" ×"+st.topKind.n));
+  if(st.topTitle&&st.topTitle.n>1)L.push(syrText(
+    "🔁 Favourite text: “"+st.topTitle.k+"” ×"+st.topTitle.n,
+    "🔁 Texto favorito: «"+st.topTitle.k+"» ×"+st.topTitle.n,
+    "🔁 最喜欢的文本：“"+st.topTitle.k+"” ×"+st.topTitle.n));
+  if(st.improve){var up=st.improve.last>st.improve.first;
+    L.push(syrText("📈 Your average score: "+st.improve.first+" → "+st.improve.last
+        +(up?" — climbing! 🎉":""),
+      "📈 Tu nota media: "+st.improve.first+" → "+st.improve.last
+        +(up?" — ¡subiendo! 🎉":""),
+      "📈 平均分："+st.improve.first+" → "+st.improve.last
+        +(up?" —— 正在进步！🎉":"")));}
+  if(st.wpmChange)L.push(syrText(
+    "⏱️ Your pace: "+st.wpmChange.first+" → "+st.wpmChange.last+" words/min",
+    "⏱️ Tu ritmo: "+st.wpmChange.first+" → "+st.wpmChange.last+" palabras/min",
+    "⏱️ 你的语速："+st.wpmChange.first+" → "+st.wpmChange.last+" 词/分钟"));
+  if(st.bestScore!=null)L.push(syrText("🏆 Best score: "+st.bestScore+"/100",
+    "🏆 Mejor nota: "+st.bestScore+"/100","🏆 最高分："+st.bestScore+"/100"));
+  if(st.passages)L.push(syrText("📖 Passages read: "+st.passages,
+    "📖 Textos leídos: "+st.passages,"📖 读过的文章："+st.passages));
+  if(st.words)L.push(syrText("📝 Words saved: "+st.words,
+    "📝 Palabras guardadas: "+st.words,"📝 保存的单词："+st.words));
+  if(st.extra!=null)L.push(syrText("🧩 Grammar finished: "+st.extra,
+    "🧩 Gramática terminada: "+st.extra,"🧩 已完成的语法："+st.extra));
+  if(st.late)L.push(syrText("🦉 Night-owl practices (after 10 pm): "+st.late,
+    "🦉 Prácticas de búho (después de las 10 pm): "+st.late,
+    "🦉 夜猫子练习（晚上 10 点后）："+st.late));
 
   /* sonoro-year-review-sensible-facts-v2: human-scale garden facts (max 365/366 bloom days a year).
      Assumption stated to user: one bloom = 30cm x 30cm = 0.09 m2,
@@ -10481,7 +10596,8 @@ function lines(st){
     var flowers=st.flowers||0, area=flowers*0.09, row=flowers*0.3;
     var leap=(st.year%4===0&&st.year%100!==0)||st.year%400===0;
     var yearDays=leap?366:365;
-    function num(x){return x.toLocaleString(ES?"es-ES":"en-GB",
+    function num(x){return x.toLocaleString(
+      (ES&&syrMode()!=="en")?"es-ES":"en-GB",
       {maximumFractionDigits:x<10?1:0})}
     function pct(part,whole){var p=part/whole*100;return (p>0&&p<1?"<1":Math.round(p))+"%"}
     /* nearest comparison at a sensible scale for this year's size */
@@ -10489,58 +10605,129 @@ function lines(st){
       for(var i=0;i<refs.length;i++)if(value<=refs[i][0]*1.6)return refs[i];
       return refs[refs.length-1];
     }
+    /* [size, english, spanish, chinese, icon] */
     var areaRefs=[
-      [1,ES?"una alfombra de 1 m²":"a 1 m² rug","🧺"],
-      [4.18,ES?"una mesa de tenis de mesa":"a table-tennis table","🏓"],
-      [12.5,ES?"una plaza de aparcamiento":"a parking space","🚗"],
-      [81.4,ES?"una pista de bádminton":"a badminton court","🏸"]];
+      [1,"a 1 m² rug","una alfombra de 1 m²","一块 1 平方米的地毯","🧺"],
+      [4.18,"a table-tennis table","una mesa de tenis de mesa","一张乒乓球桌","🏓"],
+      [12.5,"a parking space","una plaza de aparcamiento","一个停车位","🚗"],
+      [81.4,"a badminton court","una pista de bádminton","一块羽毛球场","🏸"]];
     var rowRefs=[
-      [12,ES?"un autobús urbano":"a city bus","🚌"],
-      [50,ES?"una piscina olímpica":"an Olympic swimming pool","🏊"],
-      [100,ES?"una pista de 100 metros":"a 100-metre running track","🏃"]];
-    L.push(ES?"🌻 Dato curioso del jardín:":"🌻 Random garden fact:");
+      [12,"a city bus","un autobús urbano","一辆城市公交车","🚌"],
+      [50,"an Olympic swimming pool","una piscina olímpica","一个奥林匹克游泳池","🏊"],
+      [100,"a 100-metre running track","una pista de 100 metros","一条 100 米跑道","🏃"]];
+    L.push(syrText("🌻 Random garden fact:","🌻 Dato curioso del jardín:",
+      "🌻 花园小趣事："));
     if(!flowers){
-      L.push(ES?"Todavía no hay flores este año: una flor nace un día con 3 o más prácticas. 🌱"
-               :"No flowers yet this year: a flower blooms on a day with 3 or more practices. 🌱");
-      L.push(ES?"La primera flor ya llenaría el 9% de una alfombra de 1 m² (si midiera 30 × 30 cm de verdad)."
-               :"Your first flower would already fill 9% of a 1 m² rug (at a real 30 × 30 cm).");
+      L.push(syrText(
+        "No flowers yet this year: a flower blooms on a day with 3 or more practices. 🌱",
+        "Todavía no hay flores este año: una flor nace un día con 3 o más prácticas. 🌱",
+        "今年还没有花：一天练习 3 次或以上，就会开一朵花。🌱"));
+      L.push(syrText(
+        "Your first flower would already fill 9% of a 1 m² rug (at a real 30 × 30 cm).",
+        "La primera flor ya llenaría el 9% de una alfombra de 1 m² (si midiera 30 × 30 cm de verdad).",
+        "第一朵花就能占满一块 1 平方米地毯的 9%（按真实的 30 × 30 厘米算）。"));
       return;
     }
-    L.push((ES?"🌸 Flores en tu jardín este año: ":"🌸 Flowers in your Sound Garden this year: ")+flowers
-      +(ES?" (días con 3+ prácticas)":" (days with 3+ practices)"));
-    L.push((ES?"📅 Floreciste el ":"📅 You bloomed on ")+pct(flowers,yearDays)
-      +(ES?" de los días del año ("+flowers+" de "+yearDays+")."
-          :" of the days this year ("+flowers+" of "+yearDays+")."));
+    L.push(syrText(
+      "🌸 Flowers in your Sound Garden this year: "+flowers+" (days with 3+ practices)",
+      "🌸 Flores en tu jardín este año: "+flowers+" (días con 3+ prácticas)",
+      "🌸 你声音花园今年的花："+flowers+"（练习 3 次或以上的天数）"));
+    L.push(syrText(
+      "📅 You bloomed on "+pct(flowers,yearDays)+" of the days this year ("
+        +flowers+" of "+yearDays+").",
+      "📅 Floreciste el "+pct(flowers,yearDays)+" de los días del año ("
+        +flowers+" de "+yearDays+").",
+      "📅 今年有 "+pct(flowers,yearDays)+" 的日子开了花（"
+        +flowers+" / "+yearDays+" 天）。"));
     var ar=pick(areaRefs,area);
-    L.push(ar[2]+" "+(ES?"Si cada flor ocupara 30 × 30 cm de verdad, tu jardín mediría unos "
-                         :"If each bloom took up a real 30 × 30 cm, your garden would cover about ")
-      +num(area)+" m² — "+(ES?"el ":"")+pct(area,ar[0])
-      +(ES?" de ":" of ")+ar[1]+".");
+    L.push(syrText(
+      ar[4]+" If each bloom took up a real 30 × 30 cm, your garden would cover about "
+        +num(area)+" m² — "+pct(area,ar[0])+" of "+ar[1]+".",
+      ar[4]+" Si cada flor ocupara 30 × 30 cm de verdad, tu jardín mediría unos "
+        +num(area)+" m² — el "+pct(area,ar[0])+" de "+ar[2]+".",
+      ar[4]+" 如果每朵花真的占 30 × 30 厘米，你的花园大约有 "
+        +num(area)+" 平方米——相当于"+ar[3]+"的 "+pct(area,ar[0])+"。"));
     var rr=pick(rowRefs,row);
-    L.push(rr[2]+" "+(ES?"En fila, tus flores medirían unos ":"In a row, your blooms would stretch about ")
-      +num(row)+" m — "+(ES?"el ":"")+pct(row,rr[0])
-      +(ES?" de la longitud de ":" of the length of ")+rr[1]+".");
+    L.push(syrText(
+      rr[4]+" In a row, your blooms would stretch about "+num(row)+" m — "
+        +pct(row,rr[0])+" of the length of "+rr[1]+".",
+      rr[4]+" En fila, tus flores medirían unos "+num(row)+" m — el "
+        +pct(row,rr[0])+" de la longitud de "+rr[2]+".",
+      rr[4]+" 把这些花排成一排，大约有 "+num(row)+" 米长——相当于"
+        +rr[3]+"长度的 "+pct(row,rr[0])+"。"));
+    /* Largest-venue facts, sensible scale: flower row (max ~110 m)
+       against pool / track-lap / court lengths, never venue areas. */
+    if(ES){
+      L.push(syrText(
+        "🏊 Puerta de Hierro in Madrid, one of Spain's biggest public pools, has a 130 m recreational basin. Your flower row is about "
+          +num(row)+" m — "+pct(row,130)+" of that length.",
+        "🏊 Puerta de Hierro, en Madrid, una de las piscinas públicas más grandes de España, tiene un vaso recreativo de 130 m. Tu fila de flores mide unos "
+          +num(row)+" m: el "+pct(row,130)+" de esa longitud.",
+        "🏊 马德里 Puerta de Hierro 是西班牙最大的公共泳池之一，休闲池长 130 米。你的花排约 "
+          +num(row)+" 米，相当于它长度的 "+pct(row,130)+"。"));
+      L.push(syrText(
+        "🏟️ One lap of the athletics track at Barcelona's Estadi Olímpic Lluís Companys, Spain's biggest stadium with a track, is 400 m. Your row covers "
+          +pct(row,400)+" of a lap.",
+        "🏟️ Una vuelta a la pista del Estadi Olímpic Lluís Companys de Barcelona, el estadio más grande de España con pista de atletismo, son 400 m. Tu fila cubre el "
+          +pct(row,400)+" de una vuelta.",
+        "🏟️ 巴塞罗那 Lluís Companys 奥林匹克体育场是西班牙带田径跑道的最大体育场，一圈 400 米。你的花排相当于一圈的 "
+          +pct(row,400)+"。"));
+      L.push(syrText(
+        "🎾 Madrid's Manolo Santana court, Spain's biggest tennis stadium court (12,442 seats), is 23.77 m long. Your row stretches "
+          +pct(row,23.77)+" of that court length.",
+        "🎾 La pista Manolo Santana de Madrid, la pista de tenis de estadio más grande de España (12.442 asientos), mide 23,77 m de largo. Tu fila alcanza el "
+          +pct(row,23.77)+" de esa longitud.",
+        "🎾 马德里 Manolo Santana 球场是西班牙最大的网球场馆球场（12,442 个座位），长 23.77 米。你的花排相当于它长度的 "
+          +pct(row,23.77)+"。"));
+    }else{
+      L.push(syrText(
+        "🏊 Tooting Bec Lido in London, the UK's largest freshwater pool, is 91.4 m long. Your flower row is about "
+          +num(row)+" m — "+pct(row,91.4)+" of one length.",
+        "🏊 Tooting Bec Lido, en Londres, la piscina de agua dulce más grande del Reino Unido, mide 91,4 m de largo. Tu fila de flores mide unos "
+          +num(row)+" m: el "+pct(row,91.4)+" de un largo.",
+        "🏊 伦敦 Tooting Bec Lido 是英国最大的淡水泳池，长 91.4 米。你的花排约 "
+          +num(row)+" 米，相当于它一个长度的 "+pct(row,91.4)+"。"));
+      L.push(syrText(
+        "🏟️ One lap at Birmingham's Alexander Stadium, the UK's largest athletics stadium, is 400 m. Your row covers "
+          +pct(row,400)+" of a lap.",
+        "🏟️ Una vuelta en el Alexander Stadium de Birmingham, el estadio de atletismo más grande del Reino Unido, son 400 m. Tu fila cubre el "
+          +pct(row,400)+" de una vuelta.",
+        "🏟️ 伯明翰 Alexander Stadium 是英国最大的田径体育场，一圈 400 米。你的花排相当于一圈的 "
+          +pct(row,400)+"。"));
+      L.push(syrText(
+        "🎾 Wimbledon's Centre Court, England's biggest tennis stadium court (14,979 seats), is 23.77 m long. Your row stretches "
+          +pct(row,23.77)+" of that court length.",
+        "🎾 La Centre Court de Wimbledon, la pista de tenis de estadio más grande de Inglaterra (14.979 asientos), mide 23,77 m de largo. Tu fila alcanza el "
+          +pct(row,23.77)+" de esa longitud.",
+        "🎾 温布尔登中央球场是英格兰最大的网球场馆球场（14,979 个座位），长 23.77 米。你的花排相当于它长度的 "
+          +pct(row,23.77)+"。"));
+    }
     var pool=[];
-    if(st.activeDays)pool.push(ES?("🌼 Floreciste el "+pct(flowers,st.activeDays)
-                  +" de tus días activos.")
-                :("🌼 You bloomed on "+pct(flowers,st.activeDays)
-                  +" of your active days."));
-    if(flowers>=6)pool.push(ES?("💐 Eso da para unos "+num(flowers/12)
-                  +" ramos de una docena de flores.")
-                :("💐 That is enough for about "+num(flowers/12)
-                  +" bouquets of a dozen flowers."));
-    pool.push(ES?("💧 Si Nori regara cada flor un minuto, habría regado "
-                  +num(flowers)+" minutos este año.")
-                :("💧 If Nori watered each bloom for one minute, that would be "
-                  +num(flowers)+" minutes of watering this year."));
-    pool.push(ES?"🐝 Una flor de verdad puede recibir decenas de visitas de abejas en un día soleado; las tuyas reciben visitas de Nori."
-                :"🐝 A real flower can get dozens of bee visits on a sunny day; yours get visits from Nori.");
-    if(flowers<yearDays)pool.push(ES?("🌱 Te quedan "+(yearDays-flowers)
-                  +" días sin flor por conquistar: un año perfecto serían "
-                  +yearDays+" flores, unos 33 m² — el 40% de una pista de bádminton.")
-                :("🌱 There are "+(yearDays-flowers)
-                  +" flowerless days left to conquer: a perfect year would be "
-                  +yearDays+" blooms, about 33 m² — 40% of a badminton court."));
+    if(st.activeDays)pool.push(syrText(
+      "🌼 You bloomed on "+pct(flowers,st.activeDays)+" of your active days.",
+      "🌼 Floreciste el "+pct(flowers,st.activeDays)+" de tus días activos.",
+      "🌼 在你活跃的日子里，有 "+pct(flowers,st.activeDays)+" 开了花。"));
+    if(flowers>=6)pool.push(syrText(
+      "💐 That is enough for about "+num(flowers/12)+" bouquets of a dozen flowers.",
+      "💐 Eso da para unos "+num(flowers/12)+" ramos de una docena de flores.",
+      "💐 这些花大约能扎 "+num(flowers/12)+" 束一打装的花束。"));
+    pool.push(syrText(
+      "💧 If Nori watered each bloom for one minute, that would be "
+        +num(flowers)+" minutes of watering this year.",
+      "💧 Si Nori regara cada flor un minuto, habría regado "
+        +num(flowers)+" minutos este año.",
+      "💧 如果 Nori 给每朵花浇一分钟水，今年一共浇了 "+num(flowers)+" 分钟。"));
+    pool.push(syrText(
+      "🐝 A real flower can get dozens of bee visits on a sunny day; yours get visits from Nori.",
+      "🐝 Una flor de verdad puede recibir decenas de visitas de abejas en un día soleado; las tuyas reciben visitas de Nori.",
+      "🐝 真花在晴天能迎来几十次蜜蜂拜访；你的花迎来的是 Nori。"));
+    if(flowers<yearDays)pool.push(syrText(
+      "🌱 There are "+(yearDays-flowers)+" flowerless days left to conquer: a perfect year would be "
+        +yearDays+" blooms, about 33 m² — 40% of a badminton court.",
+      "🌱 Te quedan "+(yearDays-flowers)+" días sin flor por conquistar: un año perfecto serían "
+        +yearDays+" flores, unos 33 m² — el 40% de una pista de bádminton.",
+      "🌱 还有 "+(yearDays-flowers)+" 个没开花的日子等你征服：完美的一年是 "
+        +yearDays+" 朵花，约 33 平方米——一块羽毛球场的 40%。"));
     /* seeded pick so the 'random' fact is stable within the year */
     var seed=(st.year*31+flowers*7+st.total)%pool.length;
     L.push(pool[seed]);
@@ -10595,9 +10782,130 @@ var SYR_CSS=[
 "@keyframes syrBee{0%{transform:translate(0,0) rotate(-6deg)}25%{transform:translate(120px,-14px) rotate(6deg)}50%{transform:translate(240px,4px) rotate(-6deg)}75%{transform:translate(130px,16px) rotate(6deg)}100%{transform:translate(0,0) rotate(-6deg)}}",
 "@keyframes syrTwinkle{0%,100%{opacity:.15;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(35deg)}}",
 "@keyframes syrConfetti{0%{opacity:0;transform:translateY(0) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translateY(560px) rotate(620deg)}}",
-"@media (prefers-reduced-motion:reduce){#sonoro-year-review,#sonoro-year-review *,#sonoro-year-review *:before{animation:none!important;transition:none!important}#sonoro-year-review .syr-confetti{display:none}}"
+"#sonoro-year-review .syr-scene,#sonoro-year-review .syr-fact-scene,#sonoro-year-review .syr-nori-wrap{pointer-events:none}",
+"#sonoro-year-review .syr-nori-wrap{position:absolute;right:12%;bottom:6px;width:64px;height:72px;z-index:4}",
+"#sonoro-year-review .syr-nori-wrap.mini{position:absolute;right:auto;left:8px;bottom:74px;width:46px;height:52px;z-index:2;opacity:.96}",
+"#sonoro-year-review .syr-nori-wrap.big{position:relative;right:auto;bottom:auto;margin:2px auto 6px;width:92px;height:104px}",
+"#sonoro-year-review .syr-nori{position:absolute;left:50%;bottom:8px;width:72%;height:76%;margin-left:-36%;border:3px solid #171321;border-radius:48% 52% 46% 46%/58% 58% 42% 42%;background:linear-gradient(160deg,#ffd23f,#ff8fab 58%,#7b2ff7);box-shadow:inset -8px -10px 0 rgba(23,19,33,.14),3px 3px 0 rgba(23,19,33,.35);animation:syrNoriDance 1.15s ease-in-out infinite;transform-origin:50% 92%}",
+"#sonoro-year-review .syr-nori:before{content:'';position:absolute;left:50%;top:-17%;width:34%;height:24%;margin-left:-17%;background:#39d98a;border:2.5px solid #171321;border-radius:100% 4px 100% 4px;transform:rotate(-18deg);animation:syrLeaf 1.15s ease-in-out infinite}",
+"#sonoro-year-review .syr-nori i{position:absolute;top:38%;width:11%;height:15%;border-radius:50%;background:#171321;animation:syrBlink 3.4s ease-in-out infinite}",
+"#sonoro-year-review .syr-nori i.l{left:27%}#sonoro-year-review .syr-nori i.r{right:27%}",
+"#sonoro-year-review .syr-nori b{position:absolute;left:50%;top:55%;width:34%;height:20%;margin-left:-17%;border-bottom:3.5px solid #171321;border-radius:50%}",
+"#sonoro-year-review .syr-nori u{position:absolute;top:54%;width:19%;height:12%;border-radius:50%;background:rgba(255,93,143,.75);text-decoration:none}",
+"#sonoro-year-review .syr-nori u.l{left:9%}#sonoro-year-review .syr-nori u.r{right:9%}",
+"#sonoro-year-review .syr-nori-arm{position:absolute;top:48%;width:30%;height:11%;border:2.5px solid #171321;border-radius:999px;background:#ff8fab;z-index:-1}",
+"#sonoro-year-review .syr-nori-arm.l{left:-24%;transform-origin:100% 50%;animation:syrArmL .58s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-nori-arm.r{right:-24%;transform-origin:0 50%;animation:syrArmR .58s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-can{position:absolute;right:-8%;bottom:2%;font-size:25px;animation:syrWaterCan 1.7s ease-in-out infinite;transform-origin:20% 80%}",
+"#sonoro-year-review .syr-nori-wrap.mini .syr-can{font-size:18px}#sonoro-year-review .syr-nori-wrap.big .syr-can{font-size:34px}",
+"#sonoro-year-review .syr-drop{position:absolute;right:2%;bottom:24%;color:#1597d6;font-size:15px;font-weight:900;opacity:0;animation:syrDrop 1.7s ease-in infinite;animation-delay:calc(var(--i)*.34s)}",
+"#sonoro-year-review .syr-note-float{position:absolute;left:2%;top:2%;font-size:19px;animation:syrNoteFloat 2.3s ease-in-out infinite}",
+"#sonoro-year-review .syr-nori-shadow{position:absolute;left:50%;bottom:0;width:74%;height:10%;margin-left:-37%;border-radius:50%;background:rgba(23,19,33,.22);animation:syrShadow 1.15s ease-in-out infinite}",
+"@keyframes syrNoriDance{0%,100%{transform:translateY(0) rotate(-4deg) scale(1,1)}22%{transform:translateY(-11%) rotate(4deg) scale(.97,1.04)}45%{transform:translateY(1%) rotate(0) scale(1.05,.94)}68%{transform:translateY(-8%) rotate(-6deg) scale(.98,1.03)}84%{transform:translateY(0) rotate(360deg) scale(1,1)}}",
+"@keyframes syrLeaf{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(8deg)}}",
+"@keyframes syrBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}",
+"@keyframes syrArmL{from{transform:rotate(38deg)}to{transform:rotate(-42deg)}}",
+"@keyframes syrArmR{from{transform:rotate(-38deg)}to{transform:rotate(42deg)}}",
+"@keyframes syrWaterCan{0%,100%{transform:rotate(0)}38%,72%{transform:rotate(-34deg) translateY(-3px)}}",
+"@keyframes syrDrop{0%,34%{opacity:0;transform:translate(0,0)}48%{opacity:1}82%,100%{opacity:0;transform:translate(13px,25px)}}",
+"@keyframes syrNoteFloat{0%,100%{transform:translateY(3px) rotate(-7deg);opacity:.65}50%{transform:translateY(-8px) rotate(9deg);opacity:1}}",
+"@keyframes syrShadow{0%,100%{transform:scaleX(1);opacity:.75}45%{transform:scaleX(.72);opacity:.45}}",
+"#sonoro-year-review .syr-fact-scene{position:relative;width:100%;height:126px;flex:none;border:3px solid #171321;border-radius:20px;overflow:hidden;background:linear-gradient(#aee9ff 0 60%,#8ee08a 60% 100%);margin:0 0 14px;box-shadow:3px 3px 0 rgba(23,19,33,.35)}",
+"#sonoro-year-review .syr-fact-scene:before{content:'';position:absolute;left:-10%;right:-10%;bottom:-34%;height:62%;border-radius:50% 50% 0 0;background:#5fce62}",
+"#sonoro-year-review .syr-fs-sun{position:absolute;top:10px;left:14px;width:30px;height:30px;border-radius:50%;background:#ffd23f;border:3px solid #171321;animation:syrBob 3s ease-in-out infinite}",
+"#sonoro-year-review .syr-fs-cloud{position:absolute;top:15px;right:18px;width:54px;height:17px;border-radius:999px;background:#fff;animation:syrDrift 7s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-fs-cloud:before{content:'';position:absolute;top:-10px;left:12px;width:27px;height:27px;border-radius:50%;background:#fff}",
+"#sonoro-year-review .syr-fs-ring{position:absolute;left:50%;top:45%;width:88px;height:88px;margin:-44px 0 0 -44px;border:4px dashed rgba(123,47,247,.55);border-radius:50%;animation:syrSpin 9s linear infinite}",
+"#sonoro-year-review .syr-fs-main{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font-size:58px;line-height:1;filter:drop-shadow(3px 4px 0 rgba(23,19,33,.28));animation:syrFsMain 1.6s ease-in-out infinite;z-index:3}",
+"#sonoro-year-review .syr-fs-prop{position:absolute;font-size:27px;z-index:3;animation:syrFsProp 2.2s ease-in-out infinite}",
+"#sonoro-year-review .syr-fs-prop.p1{left:17%;bottom:17%}#sonoro-year-review .syr-fs-prop.p2{right:17%;bottom:20%;animation-delay:-.8s}",
+"#sonoro-year-review .syr-fs-prop.p3{left:27%;top:12%;font-size:20px;animation-delay:-1.4s}#sonoro-year-review .syr-fs-prop.p4{right:28%;top:10%;font-size:20px;animation-delay:-.4s}",
+"#sonoro-year-review .syr-fs-bars{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:5px;align-items:flex-end;height:34px;z-index:2}",
+"#sonoro-year-review .syr-fs-bars i{width:9px;border:2px solid #171321;border-radius:6px 6px 2px 2px;background:linear-gradient(#ffd23f,#ff5d8f);animation:syrFsBar .72s ease-in-out infinite alternate;animation-delay:calc(var(--i)*.11s)}",
+"#sonoro-year-review .syr-fs-wave{position:absolute;left:-5%;right:-5%;bottom:15%;height:22px;border-top:5px solid rgba(21,151,214,.8);border-radius:50%;animation:syrFsWave 1.8s ease-in-out infinite alternate;z-index:2}",
+"#sonoro-year-review .syr-fs-wave.w2{bottom:7%;animation-delay:-.9s;opacity:.65}",
+"#sonoro-year-review .syr-fs-track{position:absolute;left:7%;right:7%;bottom:13%;height:34px;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 4px #e4572e,inset 0 0 0 3px rgba(255,255,255,.65);z-index:2}",
+"#sonoro-year-review .syr-fs-ball{position:absolute;right:23%;bottom:18%;font-size:29px;z-index:4;animation:syrFsBall .82s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-fs-ground{position:absolute;left:4%;right:4%;bottom:4px;display:flex;justify-content:space-between;font-size:17px;z-index:2}",
+"#sonoro-year-review .syr-scene-pool{background:linear-gradient(#aee9ff 0 42%,#54c8f0 42% 100%)}",
+"#sonoro-year-review .syr-scene-track{background:linear-gradient(#aee9ff 0 52%,#f2a65a 52% 100%)}",
+"#sonoro-year-review .syr-scene-court{background:linear-gradient(#aee9ff 0 48%,#7ac74f 48% 100%)}",
+"#sonoro-year-review .syr-scene-owl{background:linear-gradient(#20265c 0 68%,#355e3b 68% 100%)}",
+"#sonoro-year-review .syr-scene-streak .syr-fs-main{animation:syrFsFlame .55s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-scene-clock .syr-fs-ring{border-style:solid;border-color:rgba(23,19,33,.35)}",
+"@keyframes syrFsMain{0%,100%{transform:translate(-50%,-50%) translateY(3px) rotate(-3deg) scale(1)}50%{transform:translate(-50%,-50%) translateY(-7px) rotate(3deg) scale(1.07)}}",
+"@keyframes syrFsProp{0%,100%{transform:translateY(3px) rotate(-6deg)}50%{transform:translateY(-8px) rotate(7deg)}}",
+"@keyframes syrFsBar{from{height:9px}to{height:32px}}",
+"@keyframes syrFsWave{from{transform:translateX(-9px)}to{transform:translateX(9px)}}",
+"@keyframes syrFsBall{from{transform:translateY(0) rotate(0)}to{transform:translateY(-34px) rotate(150deg)}}",
+"@keyframes syrFsFlame{from{transform:translate(-50%,-50%) scale(.94,1.02) rotate(-3deg)}to{transform:translate(-50%,-54%) scale(1.08,.96) rotate(3deg)}}",
+"@media (prefers-reduced-motion:reduce){#sonoro-year-review,#sonoro-year-review *,#sonoro-year-review *:before{animation:none!important;transition:none!important}#sonoro-year-review .syr-confetti,#sonoro-year-review .syr-drop{display:none}}"
 ].join("\n");
 function syrReduced(){try{return window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}}
+function syrNori(cls){
+  return '<span class="syr-nori-wrap '+(cls||"")+'" aria-hidden="true">'
+    +'<span class="syr-note-float">🎵</span>'
+    +'<span class="syr-nori"><span class="syr-nori-arm l"></span>'
+    +'<span class="syr-nori-arm r"></span><i class="l"></i><i class="r"></i>'
+    +'<u class="l"></u><u class="r"></u><b></b></span>'
+    +'<span class="syr-can">🪣</span>'
+    +'<span class="syr-drop" style="--i:0">💧</span>'
+    +'<span class="syr-drop" style="--i:1">💧</span>'
+    +'<span class="syr-drop" style="--i:2">💧</span>'
+    +'<span class="syr-nori-shadow"></span></span>';
+}
+function syrFactScene(line){
+  var s=String(line||""),kind="garden",main="🌸",props=["🌼","🌷","✨","🦋"];
+  function has(x){return s.indexOf(x)>=0}
+  if(has("🎧")){kind="sound";main="🎧";props=["🎵","🎶","🔊","✨"]}
+  else if(has("🔥")){kind="streak";main="🔥";props=["✨","🌱","🔥","⭐"]}
+  else if(has("🕐")){kind="clock";main="🕐";props=["☀️","🌙","⭐","🎵"]}
+  else if(has("📈")){kind="chart";main="📈";props=["⭐","🎉","🌱","✨"]}
+  else if(has("⏱")){kind="pace";main="⏱️";props=["💨","🎵","⭐","🌸"]}
+  else if(has("🏆")){kind="trophy";main="🏆";props=["🎉","⭐","🎊","✨"]}
+  else if(has("📖")){kind="book";main="📖";props=["🔖","✨","🌸","🎵"]}
+  else if(has("📝")){kind="words";main="📝";props=["🔤","💡","⭐","🌼"]}
+  else if(has("🧩")){kind="grammar";main="🧩";props=["💡","🔤","✨","⭐"]}
+  else if(has("🦉")){kind="owl";main="🦉";props=["🌙","⭐","✨","🌲"]}
+  else if(has("🎾")||has("Wimbledon")||has("Manolo Santana")){
+    kind="court";main="🎾";props=["🏆","🌿","⭐","🎉"]}
+  else if(has("🏟")||has("Alexander Stadium")||has("Lluís Companys")){
+    kind="track";main="🏃";props=["🏁","⭐","💨","🎉"]}
+  else if(has("🏊")||has("Tooting")||has("Puerta de Hierro")){
+    kind="pool";main="🏊";props=["💦","🛟","☀️","🌊"]}
+  else if(has("📅")){kind="calendar";main="📅";props=["🌸","☀️","🌼","✨"]}
+  else if(has("⭐")){kind="star";main="⭐";props=["✨","🎉","🌸","🎵"]}
+  else if(has("🔁")){kind="repeat";main="🔁";props=["🎵","🌸","✨","⭐"]}
+  else if(has("💐")){kind="bouquet";main="💐";props=["🌸","🌼","🦋","✨"]}
+  else if(has("💧")){kind="water";main="💧";props=["🌱","🌸","☀️","✨"]}
+  else if(has("🐝")){kind="bee";main="🐝";props=["🌸","🌻","🍯","✨"]}
+  else if(has("🌱")){kind="sprout";main="🌱";props=["☀️","💧","🌼","✨"]}
+  else if(has("🌻")){kind="garden";main="🌻";props=["🌸","🦋","☀️","🌷"]}
+  else if(has("🧺")||has("🏓")||has("🚗")||has("🏸")){
+    kind="area";main=has("🏸")?"🏸":has("🚗")?"🚗":has("🏓")?"🏓":"🧺";
+    props=["🌸","📏","🌼","✨"]}
+  else if(has("🚌")||has("🏃")){kind="row";main=has("🚌")?"🚌":"🏃";
+    props=["🌸","📏","🌼","✨"]}
+  var extra="";
+  if(kind==="sound"||kind==="chart"||kind==="pace")
+    extra='<span class="syr-fs-bars"><i style="--i:0"></i><i style="--i:1"></i>'
+      +'<i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i>'
+      +'<i style="--i:5"></i><i style="--i:6"></i></span>';
+  if(kind==="pool")
+    extra='<span class="syr-fs-wave"></span><span class="syr-fs-wave w2"></span>';
+  if(kind==="track"||kind==="row")
+    extra='<span class="syr-fs-track"></span>';
+  if(kind==="court")extra='<span class="syr-fs-ball">🎾</span>';
+  return '<div class="syr-fact-scene syr-scene-'+kind+'" aria-hidden="true">'
+    +'<span class="syr-fs-sun"></span><span class="syr-fs-cloud"></span>'
+    +'<span class="syr-fs-ring"></span>'+extra
+    +'<span class="syr-fs-main">'+main+'</span>'
+    +props.map(function(p,i){
+      return '<span class="syr-fs-prop p'+(i+1)+'">'+p+'</span>'}).join("")
+    +syrNori("mini")
+    +'<span class="syr-fs-ground"><span>🌱</span><span>🌼</span>'
+    +'<span>🌸</span><span>🌱</span></span></div>';
+}
 function syrScene(st){
   var blooms=Math.min(st.flowers||0,10),h='<div class="syr-scene" aria-hidden="true">'
     +'<span class="syr-rays"></span><span class="syr-sun"></span>'
@@ -10607,7 +10915,7 @@ function syrScene(st){
   if(blooms){for(var i=0;i<blooms;i++)
     h+='<span class="syr-flower" style="--i:'+i+';left:'+(6+i*9)+'%">'+icons[i%icons.length]+'</span>';}
   else h+='<span class="syr-sprout" style="left:46%">🌱</span>';
-  h+='<span class="syr-bee">🐝</span>';
+  h+='<span class="syr-bee">🐝</span>'+syrNori("");
   for(var j=0;j<6;j++)
     h+='<span class="syr-sparkle" style="--i:'+j+';top:'+(8+j*11)+'px;left:'+(18+j*13)+'%">✦</span>';
   return h+"</div>";
@@ -10621,8 +10929,10 @@ function syrConfetti(){
   return h;
 }
 function syrHero(st){
-  var chips=[[st.total,ES?"prácticas":"practices"],[st.activeDays,ES?"días activos":"active days"],
-    [st.bestStreak,ES?"mejor racha":"best streak"],[st.flowers||0,ES?"flores 🌸":"flowers 🌸"]];
+  var chips=[[st.total,syrText("practices","prácticas","练习")],
+    [st.activeDays,syrText("active days","días activos","活跃天数")],
+    [st.bestStreak,syrText("best streak","mejor racha","最长连续")],
+    [st.flowers||0,syrText("flowers 🌸","flores 🌸","花 🌸")]];
   return '<div class="syr-hero">'+chips.map(function(c,i){
     return '<div class="syr-chip" style="--i:'+i+'"><b data-count="'+c[0]+'">'+c[0]
       +'</b><span>'+c[1]+'</span></div>'}).join("")+"</div>";
@@ -10646,19 +10956,29 @@ function open(year){
   var st=stats(year),ls=lines(st);
   var old=document.getElementById("sonoro-year-review");if(old)old.remove();
   var div=document.createElement("div");div.id="sonoro-year-review";
-  div.setAttribute("role","dialog");div.setAttribute("aria-label","Year review");
-  div.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(23,19,33,.55);display:flex;align-items:center;justify-content:center;padding:12px";
-  var title=ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year);
-  var sub=ES?"Nori ha mirado tu jardín y tus prácticas. Esto es lo que creciste:"
-           :"Nori looked through your garden and practices. Here is what you grew:";
-  var note=ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
-             :"Counts only what is saved on this device. Nothing invented.";
+  div.setAttribute("role","dialog");
+  div.setAttribute("data-no-i18n",""); /* self-localised: no dictionary layer */
+  div.setAttribute("aria-label",syrAria("Year review","Resumen del año","年度回顾"));
+  div.style.cssText="position:fixed;inset:0;z-index:99995;background:rgba(23,19,33,.55);display:flex;align-items:center;justify-content:center;padding:12px;touch-action:manipulation";
+  var title=syrText("🌟 Your Year of Learning "+year,
+    "🌟 Tu año de aprendizaje "+year,"🌟 你的学习之年 "+year);
+  var sub=syrText("Nori looked through your garden and practices. Here is what you grew:",
+    "Nori ha mirado tu jardín y tus prácticas. Esto es lo que creciste:",
+    "Nori 看了你的花园和练习记录。这就是你今年的成长：");
+  var note=syrText("Counts only what is saved on this device. Nothing invented.",
+    "Solo cuenta lo guardado en este dispositivo. Nada inventado.",
+    "只统计这台设备上保存的记录，绝不编造。");
   var pageCss="<style>"
     +"#sonoro-year-review .syr-card{height:min(88dvh,620px);display:flex;flex-direction:column;overflow:hidden}"
     +"#sonoro-year-review .syr-page{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;padding:6px 34px 6px 6px;animation:syrPageIn .45s cubic-bezier(.18,1.25,.32,1) both}"
     +"@keyframes syrPageIn{from{opacity:0;transform:translateX(56px) scale(.97)}to{opacity:1;transform:none}}"
-    +"#sonoro-year-review .syr-stat{font-size:clamp(24px,6.2vw,36px);font-weight:900;line-height:1.3;margin:0;overflow-wrap:anywhere}"
-    +"#sonoro-year-review .syr-stat.long{font-size:clamp(19px,4.8vw,27px)}"
+    +"#sonoro-year-review .syr-stat{font-size:clamp(24px,6.2vw,36px);font-weight:900;line-height:1.3;margin:0;overflow-wrap:anywhere;white-space:pre-line}"
+    +"#sonoro-year-review .syr-title,#sonoro-year-review .syr-sub,#sonoro-year-review .syr-note{white-space:pre-line}"
+    +"#sonoro-year-review .syr-stat.long{font-size:clamp(17px,4.4vw,24px)}"
+    +"#sonoro-year-review button{touch-action:manipulation;pointer-events:auto;position:relative;z-index:5}"
+    +"#sonoro-year-review .syr-bar{pointer-events:none}"
+    +"@media (max-height:700px){#sonoro-year-review .syr-fact-scene{height:96px;margin-bottom:9px}#sonoro-year-review .syr-fs-main{font-size:44px}#sonoro-year-review .syr-scene{height:86px}#sonoro-year-review .syr-nori-wrap.big{width:70px;height:80px}}"
+
     +"#sonoro-year-review .syr-bar{height:10px;border:2.5px solid #171321;border-radius:999px;background:#fff;overflow:hidden;margin-bottom:12px;flex:none}"
     +"#sonoro-year-review .syr-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff5d8f,#7b2ff7);transition:width .4s ease}"
     +"#sonoro-year-review .syr-nav{flex:none;display:flex;align-items:center;gap:10px;margin-top:12px}"
@@ -10682,89 +11002,132 @@ function open(year){
         +'<p class="syr-sub" style="margin:0 0 14px;font-size:18px">'+sub+'</p>'
         +'<div style="width:100%">'+syrScene(st)+'</div>'
         +'<p style="font-weight:900;font-size:18px;margin:4px 0 0">'
-        +(ES?"Toca Siguiente para ver tu año, dato a dato 👉":"Tap Next to see your year, one stat at a time 👉")+'</p>';
+        +syrText("Tap Next to see your year, one stat at a time 👉",
+            "Toca Siguiente para ver tu año, dato a dato 👉",
+            "点“下一步”，一个数据一个数据地看你的这一年 👉")+'</p>';
     }else if(isFinal){
-      body='<p class="syr-stat">'+(ES?"🌟 ¡Ese fue tu año!":"🌟 That was your year!")+'</p>'
+      body=syrNori("big")+'<p class="syr-stat">'+syrText("🌟 That was your year!",
+          "🌟 ¡Ese fue tu año!","🌟 这就是你的这一年！")+'</p>'
         +'<p class="syr-note" style="margin-top:16px">'+note+'</p>'
         +'<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px">'
-        +'<button type="button" id="syr-copy" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
-        +(ES?"📋 Copiar resumen":"📋 Copy summary")+'</button>'
-        +'<button type="button" id="syr-replay" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#c5f6fa;font-weight:800;cursor:pointer">'
-        +(ES?"↻ Ver otra vez":"↻ Watch again")+'</button></div>';
+        +'<button type="button" id="syr-copy" data-syr-action="copy" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
+        +syrText("📋 Copy summary","📋 Copiar resumen","📋 复制总结")+'</button>'
+        +'<button type="button" id="syr-replay" data-syr-action="replay" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#c5f6fa;font-weight:800;cursor:pointer">'
+        +syrText("↻ Watch again","↻ Ver otra vez","↻ 再看一遍")+'</button></div>';
     }else{
       var line2=ls[page-1];
-      body='<p class="syr-stat'+(line2.length>90?" long":"")+'">'+escHtml(line2)+'</p>';
+      body=syrFactScene(line2)
+        +'<p class="syr-stat'+(line2.length>70?" long":"")+'">'+escHtml(line2)+'</p>';
     }
     div.innerHTML='<style>'+SYR_CSS+'</style>'+pageCss
       +'<div class="syr-card" style="color:#171321;max-width:560px;width:100%;'
       +'border:3px solid #171321;border-radius:22px;box-shadow:6px 6px 0 #171321;padding:20px">'
       +((isCover||isFinal)?syrConfetti():"")
-      +'<button type="button" id="syr-close" class="syr-x" aria-label="'+(ES?"Cerrar":"Close")+'">✕</button>'
+      +'<button type="button" id="syr-close" data-syr-action="close" class="syr-x" aria-label="'
+      +syrAria("Close","Cerrar","关闭")+'">✕</button>'
       +'<div class="syr-bar"><i style="width:'+Math.round((page+1)/totalPages*100)+'%"></i></div>'
       +'<div class="syr-page">'+body+'</div>'
-      +(isFinal?"":'<button type="button" id="syr-arrow" class="syr-arrow" aria-label="'+(ES?"Siguiente":"Next")+'">›</button>')
+      +(isFinal?"":'<button type="button" id="syr-arrow" data-syr-action="next" class="syr-arrow" aria-label="'
+        +syrAria("Next","Siguiente","下一步")+'">›</button>')
       +'<div class="syr-nav">'
-      +'<button type="button" id="syr-back" class="syr-back"'+(page===0?" disabled":"")+'>'+(ES?"‹ Atrás":"‹ Back")+'</button>'
+      +'<button type="button" id="syr-back" data-syr-action="'
+      +(page===0?"close":"back")+'" class="syr-back">'
+      +(page===0?syrText("‹ Close","‹ Cerrar","‹ 关闭")
+                :syrText("‹ Back","‹ Atrás","‹ 上一步"))+'</button>'
       +'<span class="syr-count">'+(page+1)+" / "+totalPages+'</span>'
       +(isFinal
-        ?'<button type="button" id="syr-done" class="syr-next">'+(ES?"Cerrar ✓":"Done ✓")+'</button>'
-        :'<button type="button" id="syr-next" class="syr-next">'+(ES?"Siguiente ›":"Next ›")+'</button>')
+        ?'<button type="button" id="syr-done" data-syr-action="close" class="syr-next">'
+          +syrText("Done ✓","Cerrar ✓","完成 ✓")+'</button>'
+        :'<button type="button" id="syr-next" data-syr-action="next" class="syr-next">'
+          +syrText("Next ›","Siguiente ›","下一步 ›")+'</button>')
       +'</div></div>';
-    wire();
   }
   function go(n){page=Math.max(0,Math.min(totalPages-1,n));render()}
+  var expiryTimer=null,closed=false;
   function closeReview(){
+    if(closed)return;closed=true;
+    if(expiryTimer)clearTimeout(expiryTimer);
     document.removeEventListener("keydown",onKey);
     if(syrReduced()){div.remove();return}
     div.classList.add("syr-out");
     setTimeout(function(){div.remove()},230);
   }
-  function copySummary(){
+  /* Popup expiry: a review opened in season auto-closes 1 Jan 00:01 SGT. */
+  if(syrSeasonYear(new Date())===year){
+    var ms=syrExpiryMs(year)-Date.now();
+    if(ms>0)expiryTimer=setTimeout(closeReview,Math.min(ms+50,2147483647));
+  }
+  function copySummary(btn){
     var text=title+"\n"+ls.join("\n");
-    if(navigator.clipboard)navigator.clipboard.writeText(text);
-    this.textContent=ES?"✓ Copiado":"✓ Copied";
-    this.classList.remove("syr-copied");void this.offsetWidth;
-    this.classList.add("syr-copied");}
-  function wire(){
-    var q=function(id){return div.querySelector(id)};
-    q("#syr-close").onclick=closeReview;
-    var back=q("#syr-back");if(back)back.onclick=function(){go(page-1)};
-    var next=q("#syr-next");if(next)next.onclick=function(){go(page+1)};
-    var arrow=q("#syr-arrow");if(arrow)arrow.onclick=function(){go(page+1)};
-    var done=q("#syr-done");if(done)done.onclick=closeReview;
-    var copy=q("#syr-copy");if(copy)copy.onclick=copySummary;
-    var replay=q("#syr-replay");if(replay)replay.onclick=function(){go(0)};
-    var card=q(".syr-card");
-    card.onclick=function(e){
-      if(e.target.closest("button"))return;
+    function done(ok){
+      btn.textContent=ok?syrText("✓ Copied","✓ Copiado","✓ 已复制")
+        :syrText("Copy failed — try again","No se pudo copiar — inténtalo otra vez",
+          "复制失败——再试一次");
+      btn.classList.remove("syr-copied");void btn.offsetWidth;
+      btn.classList.add("syr-copied");
+    }
+    function fallback(){
+      try{
+        var ta=document.createElement("textarea");ta.value=text;
+        ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);
+        ta.select();var ok=document.execCommand("copy");ta.remove();done(!!ok);
+      }catch(e){done(false)}
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(function(){done(true)},fallback);
+    else fallback();
+  }
+  /* One delegated handler for every button, attached once to the
+     dialog itself: page re-renders replace innerHTML, never this. */
+  var swipeAt=0;
+  div.addEventListener("click",function(e){
+    if(Date.now()-swipeAt<450)return; /* synthetic click after a swipe */
+    var btn=e.target.closest?e.target.closest("[data-syr-action]"):null;
+    if(btn&&div.contains(btn)){
+      e.preventDefault();e.stopPropagation();
+      var action=btn.getAttribute("data-syr-action");
+      if(action==="next")go(page+1);
+      else if(action==="back")go(page-1);
+      else if(action==="close")closeReview();
+      else if(action==="replay")go(0);
+      else if(action==="copy")copySummary(btn);
+      return;
+    }
+    if(e.target===div){closeReview();return}
+    var card=div.querySelector(".syr-card");
+    if(card&&e.target.closest&&!e.target.closest("button")){
       var r=card.getBoundingClientRect();
       if(e.clientX>r.left+r.width*0.62)go(page+1);
-      else if(e.clientX<r.left+r.width*0.2)go(page-1);
-    };
-    var tx=null;
-    card.ontouchstart=function(e){tx=e.touches[0].clientX};
-    card.ontouchend=function(e){
-      if(tx==null)return;
-      var dx=e.changedTouches[0].clientX-tx;tx=null;
-      if(dx<-40)go(page+1);else if(dx>40)go(page-1);
-    };
-  }
+      else if(e.clientX<r.left+r.width*0.2&&page>0)go(page-1);
+    }
+  });
+  var touchX=null;
+  div.addEventListener("touchstart",function(e){
+    touchX=e.touches&&e.touches[0]?e.touches[0].clientX:null;
+  },{passive:true});
+  div.addEventListener("touchend",function(e){
+    if(touchX==null||!e.changedTouches||!e.changedTouches[0])return;
+    var dx=e.changedTouches[0].clientX-touchX;touchX=null;
+    if(Math.abs(dx)<40)return;
+    swipeAt=Date.now();
+    if(dx<-40)go(page+1);else if(page>0)go(page-1);
+  },{passive:true});
   function onKey(e){
-    if(e.key==="ArrowRight"||e.key===" ")go(page+1);
-    else if(e.key==="ArrowLeft")go(page-1);
-    else if(e.key==="Escape")closeReview();
+    if(e.key==="Escape"){closeReview();return}
+    /* A focused button already handles Enter/Space natively;
+       navigating here too would advance twice. */
+    if(e.target&&e.target.closest&&e.target.closest("button,input,textarea,select"))
+      return;
+    if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();go(page+1)}
+    else if(e.key==="ArrowLeft"){e.preventDefault();if(page>0)go(page-1)}
   }
   document.addEventListener("keydown",onKey);
-  div.onclick=function(e){if(e.target===div)closeReview()};
   document.body.appendChild(div);
   render();
 }
 window.SonoroYearReview={open:open,stats:stats};
 /* sonoro-year-review-home-banner-v1: obvious Home banner + Progress button, any time */
-function syrBannerYear(){
-  var p=sgParts(new Date());
-  return (+p.month===1)?(+p.year-1):+p.year;
-}
+function syrBannerYear(){return syrSeasonYear(new Date())}
 function syrBannerStyle(){
   if(document.getElementById("sonoro-year-banner-css"))return;
   var st=document.createElement("style");st.id="sonoro-year-banner-css";
@@ -10775,8 +11138,26 @@ function syrBannerStyle(){
     +"@media (prefers-reduced-motion:reduce){#sonoro-year-banner{animation:none!important}}";
   (document.head||document.body).appendChild(st);
 }
+function syrPaintBanner(b,year){
+  b.onclick=function(){open(year)}; /* re-assert every audit pass */
+  var key=syrMode()+"|"+year;
+  if(b.getAttribute("data-syr-key")===key)return;
+  b.setAttribute("data-syr-key",key);
+  b.setAttribute("aria-label",syrAria("Open your Year of Learning "+year,
+    "Abrir tu año de aprendizaje "+year,"打开你的学习之年 "+year));
+  b.innerHTML='<span style="display:block;font-size:clamp(21px,5vw,27px);font-weight:900;line-height:1.15;white-space:pre-line">'
+    +syrText("🌟 Your Year of Learning "+year,"🌟 Tu año de aprendizaje "+year,
+      "🌟 你的学习之年 "+year)+'</span>'
+    +'<span style="display:block;margin-top:4px;font-size:15px;font-weight:700;white-space:pre-line">'
+    +syrText("Your stats, streaks and garden with Nori — tap to open ›",
+      "Tus datos, rachas y jardín con Nori — toca para abrir ›",
+      "你和 Nori 的数据、连续练习和花园——点开看看 ›")+'</span>';
+}
 function addHomeBanner(){
-  if(document.getElementById("sonoro-year-banner"))return;
+  var existing=document.getElementById("sonoro-year-banner");
+  var season=syrBannerYear();
+  if(season==null){if(existing)existing.remove();return}
+  if(existing){syrPaintBanner(existing,season);return;}
   var app=document.getElementById("app");if(!app)return;
   var heads=app.querySelectorAll("h1,h2"),anchor=null;
   for(var i=0;i<heads.length;i++){
@@ -10792,32 +11173,32 @@ function addHomeBanner(){
   var after=node;
   if(node.nextSibling&&node.nextSibling.className==="sub")after=node.nextSibling;
   syrBannerStyle();
-  var year=syrBannerYear();
+  var year=season;
   var b=document.createElement("button");
   b.id="sonoro-year-banner";b.type="button";
-  b.setAttribute("data-no-i18n","");
-  b.setAttribute("aria-label",ES?("Abrir tu año de aprendizaje "+year)
-                                 :("Open your Year of Learning "+year));
+  b.setAttribute("data-no-i18n",""); /* self-localised */
   b.style.cssText="display:block;width:100%;box-sizing:border-box;text-align:left;"
     +"margin:14px 0;padding:16px 18px;border:3px solid #171321;border-radius:20px;"
     +"background:linear-gradient(120deg,#ffd23f,#ff8fab 55%,#7bf1d3);"
     +"box-shadow:4px 4px 0 #171321;cursor:pointer;color:#171321;font:inherit";
-  b.innerHTML='<span style="display:block;font-size:clamp(21px,5vw,27px);font-weight:900;line-height:1.15">'
-    +(ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year))+'</span>'
-    +'<span style="display:block;margin-top:4px;font-size:15px;font-weight:700">'
-    +(ES?"Tus datos, rachas y jardín con Nori — toca para abrir ›"
-        :"Your stats, streaks and garden with Nori — tap to open ›")+'</span>';
-  b.onclick=function(){open(year)};
+  syrPaintBanner(b,year);
   app.insertBefore(b,after.nextSibling);
 }
 function addButton(){
   addHomeBanner();
-  if(document.getElementById("sonoro-year-btn"))return;
+  var label=syrText("🌟 Your year with Nori","🌟 Tu año con Nori","🌟 你和 Nori 的这一年");
+  var existingBtn=document.getElementById("sonoro-year-btn");
+  if(existingBtn){
+    existingBtn.onclick=function(){open()}; /* re-assert every pass */
+    if(existingBtn.textContent!==label)existingBtn.textContent=label;
+    return;
+  }
   var heads=document.querySelectorAll("h1,h2,h3");
   for(var i=0;i<heads.length;i++){
     if(/📊\s*(Progress|Progreso)/.test(heads[i].textContent)){
       var b=document.createElement("button");b.id="sonoro-year-btn";b.type="button";
-      b.textContent=ES?"🌟 Tu año con Nori":"🌟 Your year with Nori";
+      b.setAttribute("data-no-i18n",""); /* self-localised */
+      b.textContent=label;
       b.style.cssText="min-height:48px;padding:10px 18px;margin:10px 0;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer";
       b.onclick=function(){open()};
       heads[i].parentNode.insertBefore(b,heads[i].nextSibling);return;
@@ -10827,16 +11208,19 @@ function addButton(){
 try{new MutationObserver(addButton).observe(document.body,{childList:true,subtree:true})}catch(e){}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",addButton);
 else{addButton();setTimeout(addButton,800)}
-/* Auto popup: 27-31 Dec SGT (5 days before year end), once per year */
+/* Auto popup: in season only (27 Dec -> 1 Jan 00:01 SGT), once per year */
 function maybeAuto(){
-  var p=sgParts(new Date());
-  if(+p.month!==12||+p.day<27)return;
-  var key="sonoro-year-review-"+p.year+"-"+(ES?"es":"en");
+  var season=syrSeasonYear(new Date());
+  if(season==null)return;
+  var key="sonoro-year-review-"+season+"-"+(ES?"es":"en");
   try{if(localStorage.getItem(key))return;localStorage.setItem(key,"1")}catch(e){}
-  setTimeout(function(){open(+p.year)},1200);
+  setTimeout(function(){
+    if(syrSeasonYear(new Date())===season)open(season);
+  },1200);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",maybeAuto,{once:true});
 else maybeAuto();
+syrScheduleSeason(); /* banner/popup appear and expire by themselves */
 })();
 </script>
 
