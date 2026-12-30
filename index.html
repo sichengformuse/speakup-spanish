@@ -5987,56 +5987,47 @@ function liveTeardown(sc){
 }
 
 
-/* sonoro-scene-lang-recall-v1: typed replies must be in the target
-   language. Help-me-out remains the place to type English/Chinese and
-   get it phrased. Detector = function-word scoring, accents strong. */
+/* sonoro-scene-lang-v2: target-language enforcement at the addUser
+   choke point — typed, spoken and help-send all pass through it.
+   Detector: expanded function/content words + morphology. */
 function sceneLangCheck(text){
   var raw=String(text||"");
   if(/[\u4e00-\u9fff]/.test(raw))return {ok:false,lang:"zh"};
   var toks=raw.toLowerCase().replace(/[^a-záéíóúüñ\s'-]/g," ").split(/\s+/)
     .filter(Boolean).map(function(w){return w.replace(/^'+|'+$/g,"")});
   if(!toks.length)return {ok:true};
-  var ENW={the:1,and:1,i:1,you:1,please:1,want:1,need:1,thank:1,thanks:1,
-    hello:1,hi:1,yes:1,sorry:1,goodbye:1,how:1,what:1,where:1,when:1,
-    why:1,can:1,could:1,would:1,should:1,my:1,your:1,is:1,are:1,am:1,
-    do:1,does:1,did:1,have:1,has:1,go:1,going:1,get:1,buy:1,like:1,
-    this:1,that:1,with:1,for:1,from:1,me:1,it:1,very:1,much:1,one:1,
-    two:1,water:1,coffee:1,food:1,help:1,speak:1,english:1,good:1,
-    morning:1,afternoon:1,evening:1,night:1,here:1,there:1,now:1,
-    today:1,tomorrow:1,price:1,cheap:1,expensive:1,bathroom:1};
-  var ESW={hola:1,gracias:1,quiero:1,necesito:1,el:1,la:1,los:1,las:1,
-    un:1,una:1,unos:1,unas:1,de:1,en:1,y:1,que:1,es:1,estoy:1,esta:1,
-    tengo:1,tiene:1,puedo:1,puede:1,donde:1,cuando:1,cuanto:1,cuanta:1,
-    como:1,por:1,para:1,con:1,sin:1,mi:1,tu:1,su:1,me:1,te:1,se:1,
-    lo:1,le:1,si:1,pero:1,muy:1,mucho:1,bien:1,mal:1,hoy:1,manana:1,
-    ayer:1,ahora:1,aqui:1,alli:1,agua:1,cafe:1,comida:1,ayuda:1,
-    espanol:1,buenos:1,buenas:1,dias:1,tardes:1,noches:1,adios:1,
-    perdon:1,disculpe:1,favor:1,cuesta:1,precio:1,barato:1,caro:1,
-    bano:1,quieres:1,voy:1,va:1,soy:1,eres:1,somos:1,hay:1,mas:1};
+  var ENW=("the and i you he she we they please want wants need needs thank thanks hello hi hey yes sorry goodbye bye how what where when why who which can could would should will shall my your his her our their mine is are am was were be been do does did done have has had go goes going gone get gets buy bought like likes this that these those with for from me him them it its very much many one two three four five water coffee food help speak english good morning afternoon evening night here there now today tomorrow yesterday price cheap expensive bathroom hungry thirsty tired happy sad ticket tickets train bus station hotel room table menu bill money card cash open closed left right straight near far big small hot cold new old young people man woman friend friends school work home house city street shop store market restaurant breakfast lunch dinner eat drink sleep wake walk run sit stand look listen read write say tell ask answer know think feel love hate dont cant wont isnt arent didnt doesnt havent couldnt wouldnt shouldnt im youre hes shes were theyre ive weve lets thats whats wheres hows ok okay well just really also too but or if then than so because about into over under again more most some any all every each other another same different first last next only own out up down off on at by to of in as an a no not").split(" ");
+  var ESW=("hola gracias quiero quieres quiere queremos necesito necesitas necesita el la los las un una unos unas de en y que es estoy esta estan tengo tienes tiene tenemos puedo puedes puede podemos donde cuando cuanto cuanta cuantos como por para con sin mi tu su mis tus sus me te se lo le les si pero muy mucho mucha bien mal hoy manana ayer ahora aqui alli agua cafe comida ayuda espanol buenos buenas dias tardes noches adios perdon disculpe disculpa favor cuesta precio barato caro bano voy vas va vamos soy eres somos hay mas menos tambien tampoco porque pues entonces luego despues antes siempre nunca algo nada alguien nadie todo toda todos todas otro otra otros casa calle ciudad tienda mercado restaurante hotel habitacion mesa cuenta dinero tarjeta efectivo abierto cerrada izquierda derecha recto cerca lejos grande pequeno caliente frio nuevo vieja joven gente hombre mujer amigo amiga escuela trabajo desayuno almuerzo cena comer beber dormir caminar correr sentarse mirar escuchar leer escribir decir preguntar responder saber pensar sentir amar odiar hambre sed cansado cansada feliz triste billete tren autobus estacion").split(" ");
+  var EN={},ESD={};ENW.forEach(function(w){EN[w]=1});ESW.forEach(function(w){ESD[w]=1});
+  /* neutral in both languages */
+  ["no","a","me","si","hotel","menu","bus","ok","idea","doctor","hospital","radio","video","taxi","pizza","cafe"].forEach(function(w){delete EN[w];delete ESD[w]});
   var en=0,es=0;
   toks.forEach(function(w){
     var plain=w.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-    if(ENW[plain]&&!ESW[plain])en++;
-    else if(ESW[plain]&&!ENW[plain])es++;
+    if(EN[plain]&&!ESD[plain])en++;
+    else if(ESD[plain]&&!EN[plain])es++;
     if(/[áéíóúñ¿¡]/.test(w))es+=2;
+    if(/^(th|wh)/.test(plain)&&plain.length>3)en++;
+    if(/(ing|edly|ness|tion)$/.test(plain)&&plain.length>5)en++;
+    if(/(ando|iendo|ado|ada|ados|adas|cion|mente)$/.test(plain)&&plain.length>5)es++;
+    if(/'/.test(w))en++; /* contractions */
   });
-  var strongEn=/^(hello|hi|thanks|thank|please|yes|sorry|goodbye)$/;
-  var strongEs=/^(hola|gracias|adios|perdon)$/;
   if(ES){
-    if(en>=2&&en>=es)return {ok:false,lang:"en"};
-    if(en===1&&toks.length<=3&&strongEn.test(toks[0]))return {ok:false,lang:"en"};
-    if(en>=1&&es===0&&toks.length>=4&&en/toks.length>=0.3)return {ok:false,lang:"en"};
-    return {ok:true};
+    if(en>=1&&en>es)return {ok:false,lang:"en",en:en,es:es};
+    if(en>=2&&en>=es)return {ok:false,lang:"en",en:en,es:es};
+    return {ok:true,en:en,es:es};
   }
-  if(es>=2&&es>=en)return {ok:false,lang:"es"};
-  if(es===1&&toks.length<=3&&strongEs.test(
-    toks[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"")))
-    return {ok:false,lang:"es"};
-  return {ok:true};
+  if(es>=1&&es>en)return {ok:false,lang:"es",en:en,es:es};
+  if(es>=2&&es>=en)return {ok:false,lang:"es",en:en,es:es};
+  return {ok:true,en:en,es:es};
 }
-function sceneLangError(){
-  return ES?L("That's English — in this scene, type in Spanish. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
-              "Eso es inglés: en esta escena escribe en español. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.")
+function sceneLangError(spoken){
+  if(ES)return spoken?L("That was English — in this scene, say it in Spanish. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
+              "Eso fue inglés: en esta escena dilo en español. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.")
+           :L("That's English — in this scene, type in Spanish. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
+              "Eso es inglés: en esta escena escribe en español. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.");
+  return spoken?L("That wasn't English — in this scene, say it in English. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
+              "Eso no fue inglés: en esta escena dilo en inglés. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.")
            :L("That's not English — in this scene, type in English. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
               "Eso no es inglés: en esta escena escribe en inglés. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.");
 }
@@ -6078,6 +6069,7 @@ function recallPlay(){
 
 function addUser(text,audio,spoken){
   text=String(text||"").trim();if(!text||!S||S.ended)return;
+  if(!sceneLangCheck(text).ok){S.status=sceneLangError(!!spoken);render();return} /* sonoro-scene-lang-v2 */
   S.recallOpen=false;S.recallNote="";
   if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
   liveTeardown(S); /* supersede any in-flight generation */
