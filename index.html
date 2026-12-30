@@ -10474,51 +10474,76 @@ function lines(st){
   if(st.extra)L.push("🧩 "+st.extra);
   if(st.late)L.push((ES?"🦉 Prácticas de búho (después de las 10 pm): ":"🦉 Night-owl practices (after 10 pm): ")+st.late);
 
-  /* Random garden facts: honest playful size comparison.
-     Spain largest botanical garden ~27 ha; Wakehurst (England) 535 acres.
-     Assumption stated to user: one bloom = 30cm x 30cm = 0.09 m2. */
+  /* sonoro-year-review-sensible-facts-v2: human-scale garden facts (max 365/366 bloom days a year).
+     Assumption stated to user: one bloom = 30cm x 30cm = 0.09 m2,
+     so even a perfect year is only about 33 m2. */
   (function(){
-    var flowers=st.flowers||0, area=flowers*0.09;
-    var spainM2=27*10000, engM2=535*4046.8564224;
-    function pct(part,whole){if(!part)return "0%";var p=part/whole*100;
-      return (p>=0.01?p.toFixed(2):p.toPrecision(2))+"%"}
-    function oneIn(part,whole){if(!part)return null;
-      return Math.round(whole/part).toLocaleString(ES?"es-ES":"en-GB")}
+    var flowers=st.flowers||0, area=flowers*0.09, row=flowers*0.3;
+    var leap=(st.year%4===0&&st.year%100!==0)||st.year%400===0;
+    var yearDays=leap?366:365;
+    function num(x){return x.toLocaleString(ES?"es-ES":"en-GB",
+      {maximumFractionDigits:x<10?1:0})}
+    function pct(part,whole){var p=part/whole*100;return (p>0&&p<1?"<1":Math.round(p))+"%"}
+    /* nearest comparison at a sensible scale for this year's size */
+    function pick(refs,value){
+      for(var i=0;i<refs.length;i++)if(value<=refs[i][0]*1.6)return refs[i];
+      return refs[refs.length-1];
+    }
+    var areaRefs=[
+      [1,ES?"una alfombra de 1 m²":"a 1 m² rug","🧺"],
+      [4.18,ES?"una mesa de tenis de mesa":"a table-tennis table","🏓"],
+      [12.5,ES?"una plaza de aparcamiento":"a parking space","🚗"],
+      [81.4,ES?"una pista de bádminton":"a badminton court","🏸"]];
+    var rowRefs=[
+      [12,ES?"un autobús urbano":"a city bus","🚌"],
+      [50,ES?"una piscina olímpica":"an Olympic swimming pool","🏊"],
+      [100,ES?"una pista de 100 metros":"a 100-metre running track","🏃"]];
     L.push(ES?"🌻 Dato curioso del jardín:":"🌻 Random garden fact:");
     if(!flowers){
       L.push(ES?"Todavía no hay flores este año: una flor nace un día con 3 o más prácticas. 🌱"
                :"No flowers yet this year: a flower blooms on a day with 3 or more practices. 🌱");
-    }else{
-      L.push((ES?"🌸 Flores en tu jardín este año: ":"🌸 Flowers in your Sound Garden this year: ")+flowers
-        +(ES?" (días con 3+ prácticas)":" (days with 3+ practices)"));
-      L.push(ES?"Si cada flor ocupara 30 × 30 cm de verdad, tu jardín mediría unos "
-               :"If each bloom took up a real 30 × 30 cm, your garden would cover about "
-        +(area<1?area.toFixed(2):area.toFixed(1))+" m².");
-      L.push((ES?"🇪🇸 Eso es el ":"🇪🇸 That is ")+pct(area,spainM2)
-        +(ES?" del Jardín Botánico Canario Viera y Clavijo (unas 27 hectáreas, el jardín botánico más grande de España)"
-            :" of the Jardín Botánico Canario Viera y Clavijo (about 27 hectares, Spain's largest botanical garden)")
-        +(oneIn(area,spainM2)?(ES?", o sea 1 parte de cada ":", about 1 part in ")+oneIn(area,spainM2):"")+".");
-      L.push((ES?"🌿 Y el ":"🌿 And ")+pct(area,engM2)
-        +(ES?" de Wakehurst, el jardín botánico silvestre de Kew en Inglaterra (535 acres, unas 217 hectáreas)"
-            :" of Wakehurst, Kew's wild botanic garden in England (535 acres, about 217 hectares)")
-        +(oneIn(area,engM2)?(ES?", o sea 1 parte de cada ":", about 1 part in ")+oneIn(area,engM2):"")+".");
-      var pool=[];
-      pool.push(ES?("🌱 A este ritmo tardarías unos "+Math.round(spainM2/area).toLocaleString("es-ES")
-                    +" años en cubrir el jardín de España. Nori tiene paciencia.")
-                  :("🌱 At this year's rate you would need about "+Math.round(spainM2/area).toLocaleString("en-GB")
-                    +" years to cover Spain's garden. Nori is patient."));
-      if(st.activeDays)pool.push(ES?("🌼 Floreciste el "+Math.round(flowers/st.activeDays*100)
-                    +"% de tus días activos.")
-                  :("🌼 You bloomed on "+Math.round(flowers/st.activeDays*100)
-                    +"% of your active days."));
-      pool.push(ES?("🧺 Tus flores llenarían el "+pct(area,1)+" de una alfombra de 1 m².")
-                  :("🧺 Your blooms would fill "+pct(area,1)+" of a 1 m² rug."));
-      pool.push(ES?"🐝 Una flor de verdad puede recibir decenas de visitas de abejas en un día soleado; las tuyas reciben visitas de Nori."
-                  :"🐝 A real flower can get dozens of bee visits on a sunny day; yours get visits from Nori.");
-      /* seeded pick so the 'random' facts are stable within the year */
-      var seed=(st.year*31+flowers*7+st.total)%pool.length;
-      L.push(pool[seed]);L.push(pool[(seed+1)%pool.length]);
+      L.push(ES?"La primera flor ya llenaría el 9% de una alfombra de 1 m² (si midiera 30 × 30 cm de verdad)."
+               :"Your first flower would already fill 9% of a 1 m² rug (at a real 30 × 30 cm).");
+      return;
     }
+    L.push((ES?"🌸 Flores en tu jardín este año: ":"🌸 Flowers in your Sound Garden this year: ")+flowers
+      +(ES?" (días con 3+ prácticas)":" (days with 3+ practices)"));
+    L.push((ES?"📅 Floreciste el ":"📅 You bloomed on ")+pct(flowers,yearDays)
+      +(ES?" de los días del año ("+flowers+" de "+yearDays+")."
+          :" of the days this year ("+flowers+" of "+yearDays+")."));
+    var ar=pick(areaRefs,area);
+    L.push(ar[2]+" "+(ES?"Si cada flor ocupara 30 × 30 cm de verdad, tu jardín mediría unos "
+                         :"If each bloom took up a real 30 × 30 cm, your garden would cover about ")
+      +num(area)+" m² — "+(ES?"el ":"")+pct(area,ar[0])
+      +(ES?" de ":" of ")+ar[1]+".");
+    var rr=pick(rowRefs,row);
+    L.push(rr[2]+" "+(ES?"En fila, tus flores medirían unos ":"In a row, your blooms would stretch about ")
+      +num(row)+" m — "+(ES?"el ":"")+pct(row,rr[0])
+      +(ES?" de la longitud de ":" of the length of ")+rr[1]+".");
+    var pool=[];
+    if(st.activeDays)pool.push(ES?("🌼 Floreciste el "+pct(flowers,st.activeDays)
+                  +" de tus días activos.")
+                :("🌼 You bloomed on "+pct(flowers,st.activeDays)
+                  +" of your active days."));
+    if(flowers>=6)pool.push(ES?("💐 Eso da para unos "+num(flowers/12)
+                  +" ramos de una docena de flores.")
+                :("💐 That is enough for about "+num(flowers/12)
+                  +" bouquets of a dozen flowers."));
+    pool.push(ES?("💧 Si Nori regara cada flor un minuto, habría regado "
+                  +num(flowers)+" minutos este año.")
+                :("💧 If Nori watered each bloom for one minute, that would be "
+                  +num(flowers)+" minutes of watering this year."));
+    pool.push(ES?"🐝 Una flor de verdad puede recibir decenas de visitas de abejas en un día soleado; las tuyas reciben visitas de Nori."
+                :"🐝 A real flower can get dozens of bee visits on a sunny day; yours get visits from Nori.");
+    if(flowers<yearDays)pool.push(ES?("🌱 Te quedan "+(yearDays-flowers)
+                  +" días sin flor por conquistar: un año perfecto serían "
+                  +yearDays+" flores, unos 33 m² — el 40% de una pista de bádminton.")
+                :("🌱 There are "+(yearDays-flowers)
+                  +" flowerless days left to conquer: a perfect year would be "
+                  +yearDays+" blooms, about 33 m² — 40% of a badminton court."));
+    /* seeded pick so the 'random' fact is stable within the year */
+    var seed=(st.year*31+flowers*7+st.total)%pool.length;
+    L.push(pool[seed]);
   })();
   return L;
 }
@@ -10615,53 +10640,84 @@ function syrCountUp(div){
     el.textContent="0";requestAnimationFrame(step);
   });
 }
+/* sonoro-year-review-paged-v1 */
 function open(year){
   year=year||+sgParts(new Date()).year;
   var st=stats(year),ls=lines(st);
   var old=document.getElementById("sonoro-year-review");if(old)old.remove();
   var div=document.createElement("div");div.id="sonoro-year-review";
   div.setAttribute("role","dialog");div.setAttribute("aria-label","Year review");
-  div.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(23,19,33,.55);display:flex;align-items:center;justify-content:center;padding:16px";
+  div.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(23,19,33,.55);display:flex;align-items:center;justify-content:center;padding:12px";
   var title=ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year);
   var sub=ES?"Nori ha mirado tu jardín y tus prácticas. Esto es lo que creciste:"
            :"Nori looked through your garden and practices. Here is what you grew:";
-  div.innerHTML='<style>'+SYR_CSS+'</style>'
-    +'<div class="syr-card" style="color:#171321;max-width:520px;width:100%;max-height:88vh;overflow:auto;'
-    +'border:3px solid #171321;border-radius:22px;box-shadow:6px 6px 0 #171321;padding:22px">'
-    +syrConfetti()
-    +'<h2 class="syr-title" style="margin:0 0 6px">'+title+'</h2><p class="syr-sub" style="margin:0 0 14px">'+sub+'</p>'
-    +syrScene(st)+syrHero(st)
-    +ls.map(function(l,i){return '<p class="syr-line" style="--i:'+i+'">'+l.replace(/[<>&]/g,"")+'</p>'}).join("")
-    +'<p class="syr-note" style="--i:'+ls.length+'">'+(ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
-        :"Counts only what is saved on this device. Nothing invented.")+'</p>'
-    +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'
-    +'<button type="button" id="syr-copy" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
-    +(ES?"📋 Copiar resumen":"📋 Copy summary")+'</button>'
-    +'<button type="button" id="syr-replay" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#c5f6fa;font-weight:800;cursor:pointer">'
-    +(ES?"↻ Repetir animación":"↻ Replay")+'</button>'
-    +'<button type="button" id="syr-close" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#fff;font-weight:800;cursor:pointer">'
-    +(ES?"Cerrar":"Close")+'</button></div></div>';
-  document.body.appendChild(div);
-  syrCountUp(div);
+  var note=ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
+             :"Counts only what is saved on this device. Nothing invented.";
+  var pageCss="<style>"
+    +"#sonoro-year-review .syr-card{height:min(88dvh,620px);display:flex;flex-direction:column;overflow:hidden}"
+    +"#sonoro-year-review .syr-page{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;padding:6px 34px 6px 6px;animation:syrPageIn .45s cubic-bezier(.18,1.25,.32,1) both}"
+    +"@keyframes syrPageIn{from{opacity:0;transform:translateX(56px) scale(.97)}to{opacity:1;transform:none}}"
+    +"#sonoro-year-review .syr-stat{font-size:clamp(24px,6.2vw,36px);font-weight:900;line-height:1.3;margin:0;overflow-wrap:anywhere}"
+    +"#sonoro-year-review .syr-stat.long{font-size:clamp(19px,4.8vw,27px)}"
+    +"#sonoro-year-review .syr-bar{height:10px;border:2.5px solid #171321;border-radius:999px;background:#fff;overflow:hidden;margin-bottom:12px;flex:none}"
+    +"#sonoro-year-review .syr-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff5d8f,#7b2ff7);transition:width .4s ease}"
+    +"#sonoro-year-review .syr-nav{flex:none;display:flex;align-items:center;gap:10px;margin-top:12px}"
+    +"#sonoro-year-review .syr-count{flex:1;text-align:center;font-weight:900;opacity:.7}"
+    +"#sonoro-year-review .syr-next{margin-left:auto;min-height:56px;padding:12px 26px;font-size:19px;border:3px solid #171321;border-radius:999px;background:#ffd23f;box-shadow:3px 3px 0 #171321;font-weight:900;cursor:pointer}"
+    +"#sonoro-year-review .syr-back{min-height:56px;padding:12px 18px;border:2.5px solid #171321;border-radius:999px;background:#fff;font-weight:800;cursor:pointer}"
+    +"#sonoro-year-review .syr-back[disabled]{opacity:.35;cursor:default}"
+    +"#sonoro-year-review .syr-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:58px;height:104px;border:3px solid #171321;border-radius:20px;background:#ff5d8f;color:#fff;font-size:38px;font-weight:900;box-shadow:3px 3px 0 #171321;cursor:pointer;z-index:3;animation:syrNudge 1.6s ease-in-out infinite}"
+    +"@keyframes syrNudge{0%,100%{transform:translateY(-50%)}50%{transform:translateY(-50%) translateX(5px)}}"
+    +"#sonoro-year-review .syr-x{position:absolute;left:12px;top:12px;width:44px;height:44px;border:2.5px solid #171321;border-radius:50%;background:#fff;font-size:18px;font-weight:900;cursor:pointer;z-index:3}"
+    +"@media (prefers-reduced-motion:reduce){#sonoro-year-review .syr-page,#sonoro-year-review .syr-arrow{animation:none!important}}"
+    +"</style>";
+  /* pages: cover, one stat per page, final actions page */
+  var totalPages=ls.length+2,page=0;
+  function escHtml(l){return l.replace(/[<>&]/g,"")}
+  function render(){
+    var isCover=page===0,isFinal=page===totalPages-1;
+    var body="";
+    if(isCover){
+      body='<h2 class="syr-title" style="margin:0 0 6px;font-size:clamp(26px,6vw,38px)">'+title+'</h2>'
+        +'<p class="syr-sub" style="margin:0 0 14px;font-size:18px">'+sub+'</p>'
+        +'<div style="width:100%">'+syrScene(st)+'</div>'
+        +'<p style="font-weight:900;font-size:18px;margin:4px 0 0">'
+        +(ES?"Toca Siguiente para ver tu año, dato a dato 👉":"Tap Next to see your year, one stat at a time 👉")+'</p>';
+    }else if(isFinal){
+      body='<p class="syr-stat">'+(ES?"🌟 ¡Ese fue tu año!":"🌟 That was your year!")+'</p>'
+        +'<p class="syr-note" style="margin-top:16px">'+note+'</p>'
+        +'<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px">'
+        +'<button type="button" id="syr-copy" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
+        +(ES?"📋 Copiar resumen":"📋 Copy summary")+'</button>'
+        +'<button type="button" id="syr-replay" class="syr-btn" style="min-height:52px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#c5f6fa;font-weight:800;cursor:pointer">'
+        +(ES?"↻ Ver otra vez":"↻ Watch again")+'</button></div>';
+    }else{
+      var line2=ls[page-1];
+      body='<p class="syr-stat'+(line2.length>90?" long":"")+'">'+escHtml(line2)+'</p>';
+    }
+    div.innerHTML='<style>'+SYR_CSS+'</style>'+pageCss
+      +'<div class="syr-card" style="color:#171321;max-width:560px;width:100%;'
+      +'border:3px solid #171321;border-radius:22px;box-shadow:6px 6px 0 #171321;padding:20px">'
+      +((isCover||isFinal)?syrConfetti():"")
+      +'<button type="button" id="syr-close" class="syr-x" aria-label="'+(ES?"Cerrar":"Close")+'">✕</button>'
+      +'<div class="syr-bar"><i style="width:'+Math.round((page+1)/totalPages*100)+'%"></i></div>'
+      +'<div class="syr-page">'+body+'</div>'
+      +(isFinal?"":'<button type="button" id="syr-arrow" class="syr-arrow" aria-label="'+(ES?"Siguiente":"Next")+'">›</button>')
+      +'<div class="syr-nav">'
+      +'<button type="button" id="syr-back" class="syr-back"'+(page===0?" disabled":"")+'>'+(ES?"‹ Atrás":"‹ Back")+'</button>'
+      +'<span class="syr-count">'+(page+1)+" / "+totalPages+'</span>'
+      +(isFinal
+        ?'<button type="button" id="syr-done" class="syr-next">'+(ES?"Cerrar ✓":"Done ✓")+'</button>'
+        :'<button type="button" id="syr-next" class="syr-next">'+(ES?"Siguiente ›":"Next ›")+'</button>')
+      +'</div></div>';
+    wire();
+  }
+  function go(n){page=Math.max(0,Math.min(totalPages-1,n));render()}
   function closeReview(){
+    document.removeEventListener("keydown",onKey);
     if(syrReduced()){div.remove();return}
     div.classList.add("syr-out");
     setTimeout(function(){div.remove()},230);
-  }
-  div.querySelector("#syr-close").onclick=closeReview;
-  div.onclick=function(e){if(e.target===div)closeReview()};
-  function replayReview(){
-    var card=div.querySelector(".syr-card");
-    var fresh=card.cloneNode(true);
-    card.parentNode.replaceChild(fresh,card);
-    wireButtons(fresh);
-    syrCountUp(div);
-  }
-  div.querySelector("#syr-replay").onclick=replayReview;
-  function wireButtons(scope){
-    scope.querySelector("#syr-close").onclick=closeReview;
-    scope.querySelector("#syr-replay").onclick=replayReview;
-    scope.querySelector("#syr-copy").onclick=copySummary;
   }
   function copySummary(){
     var text=title+"\n"+ls.join("\n");
@@ -10669,11 +10725,93 @@ function open(year){
     this.textContent=ES?"✓ Copiado":"✓ Copied";
     this.classList.remove("syr-copied");void this.offsetWidth;
     this.classList.add("syr-copied");}
-  div.querySelector("#syr-copy").onclick=copySummary;
+  function wire(){
+    var q=function(id){return div.querySelector(id)};
+    q("#syr-close").onclick=closeReview;
+    var back=q("#syr-back");if(back)back.onclick=function(){go(page-1)};
+    var next=q("#syr-next");if(next)next.onclick=function(){go(page+1)};
+    var arrow=q("#syr-arrow");if(arrow)arrow.onclick=function(){go(page+1)};
+    var done=q("#syr-done");if(done)done.onclick=closeReview;
+    var copy=q("#syr-copy");if(copy)copy.onclick=copySummary;
+    var replay=q("#syr-replay");if(replay)replay.onclick=function(){go(0)};
+    var card=q(".syr-card");
+    card.onclick=function(e){
+      if(e.target.closest("button"))return;
+      var r=card.getBoundingClientRect();
+      if(e.clientX>r.left+r.width*0.62)go(page+1);
+      else if(e.clientX<r.left+r.width*0.2)go(page-1);
+    };
+    var tx=null;
+    card.ontouchstart=function(e){tx=e.touches[0].clientX};
+    card.ontouchend=function(e){
+      if(tx==null)return;
+      var dx=e.changedTouches[0].clientX-tx;tx=null;
+      if(dx<-40)go(page+1);else if(dx>40)go(page-1);
+    };
+  }
+  function onKey(e){
+    if(e.key==="ArrowRight"||e.key===" ")go(page+1);
+    else if(e.key==="ArrowLeft")go(page-1);
+    else if(e.key==="Escape")closeReview();
+  }
+  document.addEventListener("keydown",onKey);
+  div.onclick=function(e){if(e.target===div)closeReview()};
+  document.body.appendChild(div);
+  render();
 }
 window.SonoroYearReview={open:open,stats:stats};
-/* Progress button, any time */
+/* sonoro-year-review-home-banner-v1: obvious Home banner + Progress button, any time */
+function syrBannerYear(){
+  var p=sgParts(new Date());
+  return (+p.month===1)?(+p.year-1):+p.year;
+}
+function syrBannerStyle(){
+  if(document.getElementById("sonoro-year-banner-css"))return;
+  var st=document.createElement("style");st.id="sonoro-year-banner-css";
+  st.textContent="@keyframes syrBannerPulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}"
+    +"#sonoro-year-banner{animation:syrBannerPulse 2.4s ease-in-out infinite}"
+    +"#sonoro-year-banner:hover{filter:brightness(1.05)}"
+    +"#sonoro-year-banner:active{transform:translateY(2px);box-shadow:2px 2px 0 #171321}"
+    +"@media (prefers-reduced-motion:reduce){#sonoro-year-banner{animation:none!important}}";
+  (document.head||document.body).appendChild(st);
+}
+function addHomeBanner(){
+  if(document.getElementById("sonoro-year-banner"))return;
+  var app=document.getElementById("app");if(!app)return;
+  var heads=app.querySelectorAll("h1,h2"),anchor=null;
+  for(var i=0;i<heads.length;i++){
+    if(/Sonoro\s+EN|¡Hola!\s*A1|Sonoro\s+ES\s+Lite/.test(heads[i].textContent)){
+      anchor=heads[i];break;
+    }
+  }
+  if(!anchor)return;
+  /* climb to the direct child of #app, then sit under the intro line/card */
+  var node=anchor;
+  while(node.parentNode&&node.parentNode!==app)node=node.parentNode;
+  if(node.parentNode!==app)return;
+  var after=node;
+  if(node.nextSibling&&node.nextSibling.className==="sub")after=node.nextSibling;
+  syrBannerStyle();
+  var year=syrBannerYear();
+  var b=document.createElement("button");
+  b.id="sonoro-year-banner";b.type="button";
+  b.setAttribute("data-no-i18n","");
+  b.setAttribute("aria-label",ES?("Abrir tu año de aprendizaje "+year)
+                                 :("Open your Year of Learning "+year));
+  b.style.cssText="display:block;width:100%;box-sizing:border-box;text-align:left;"
+    +"margin:14px 0;padding:16px 18px;border:3px solid #171321;border-radius:20px;"
+    +"background:linear-gradient(120deg,#ffd23f,#ff8fab 55%,#7bf1d3);"
+    +"box-shadow:4px 4px 0 #171321;cursor:pointer;color:#171321;font:inherit";
+  b.innerHTML='<span style="display:block;font-size:clamp(21px,5vw,27px);font-weight:900;line-height:1.15">'
+    +(ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year))+'</span>'
+    +'<span style="display:block;margin-top:4px;font-size:15px;font-weight:700">'
+    +(ES?"Tus datos, rachas y jardín con Nori — toca para abrir ›"
+        :"Your stats, streaks and garden with Nori — tap to open ›")+'</span>';
+  b.onclick=function(){open(year)};
+  app.insertBefore(b,after.nextSibling);
+}
 function addButton(){
+  addHomeBanner();
   if(document.getElementById("sonoro-year-btn"))return;
   var heads=document.querySelectorAll("h1,h2,h3");
   for(var i=0;i<heads.length;i++){
@@ -10687,6 +10825,8 @@ function addButton(){
   }
 }
 try{new MutationObserver(addButton).observe(document.body,{childList:true,subtree:true})}catch(e){}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",addButton);
+else{addButton();setTimeout(addButton,800)}
 /* Auto popup: 27-31 Dec SGT (5 days before year end), once per year */
 function maybeAuto(){
   var p=sgParts(new Date());
