@@ -10977,6 +10977,9 @@ function open(year){
     +"#sonoro-year-review .syr-stat.long{font-size:clamp(17px,4.4vw,24px)}"
     +"#sonoro-year-review button{touch-action:manipulation;pointer-events:auto;position:relative;z-index:5}"
     +"#sonoro-year-review .syr-bar{pointer-events:none}"
+    +"/* sonoro-year-review-blank-buttons-fix-v1: explicit text colour on every button — global button rule is white text */"
+    +"#sonoro-year-review .syr-back,#sonoro-year-review .syr-x,#sonoro-year-review .syr-next,#sonoro-year-review .syr-btn{color:#171321!important}"
+    +"#sonoro-year-review .syr-arrow{color:#fff!important}"
     +"@media (max-height:700px){#sonoro-year-review .syr-fact-scene{height:96px;margin-bottom:9px}#sonoro-year-review .syr-fs-main{font-size:44px}#sonoro-year-review .syr-scene{height:86px}#sonoro-year-review .syr-nori-wrap.big{width:70px;height:80px}}"
 
     +"#sonoro-year-review .syr-bar{height:10px;border:2.5px solid #171321;border-radius:999px;background:#fff;overflow:hidden;margin-bottom:12px;flex:none}"
@@ -11041,6 +11044,20 @@ function open(year){
         :'<button type="button" id="syr-next" data-syr-action="next" class="syr-next">'
           +syrText("Next ›","Siguiente ›","下一步 ›")+'</button>')
       +'</div></div>';
+    /* Direct binding per render (sonoro-year-review-blank-buttons-fix-v1): clicks work even if
+       delegation is ever disturbed; stopPropagation prevents the
+       delegated dialog handler from firing the same action twice. */
+    div.querySelectorAll("[data-syr-action]").forEach(function(btn){
+      btn.onclick=function(e){
+        e.preventDefault();e.stopPropagation();
+        var action=btn.getAttribute("data-syr-action");
+        if(action==="next")go(page+1);
+        else if(action==="back")go(page-1);
+        else if(action==="close")closeReview();
+        else if(action==="replay")go(0);
+        else if(action==="copy")copySummary(btn);
+      };
+    });
   }
   function go(n){page=Math.max(0,Math.min(totalPages-1,n));render()}
   var expiryTimer=null,closed=false;
@@ -11199,7 +11216,7 @@ function addButton(){
       var b=document.createElement("button");b.id="sonoro-year-btn";b.type="button";
       b.setAttribute("data-no-i18n",""); /* self-localised */
       b.textContent=label;
-      b.style.cssText="min-height:48px;padding:10px 18px;margin:10px 0;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer";
+      b.style.cssText="min-height:48px;padding:10px 18px;margin:10px 0;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;color:#171321;font-weight:800;cursor:pointer";
       b.onclick=function(){open()};
       heads[i].parentNode.insertBefore(b,heads[i].nextSibling);return;
     }
