@@ -816,7 +816,8 @@ function reportHtml(target,sc,blob){
  ${sc.calibration?`<p class="small">Corrección ${sc.calibration.variant} · A ${sc.calibration.overallA} / B ${sc.calibration.overallB}${sc.calibration.overallC!=null?` / C ${sc.calibration.overallC}`:""} (misma grabación; cambia en Ajustes)</p>` :""}
  <div class="sent">${window.SonoroEsWordDetail?SonoroEsWordDetail.colouredWords(sc.words,blob||null,target):sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100">${esc(x.w)}</span>`).join(" ")}</div>
  <p class="small">Toca una palabra: nota, sonidos, tu voz y la muestra. Verde bien · amarillo casi · rojo practicar.</p>
- ${sc.wpm?`<p class="small">⏱️ Ritmo: <b>${sc.wpm} palabras por minuto</b> (${sc.wordCount} palabras en ${sc.durationSec} s grabados, pausas incluidas). Mira tu constancia en Progreso.</p>`:""}
+ ${sc.wpm?`<p class="small">⏱️ Ritmo: <b>${sc.wpm} palabras por minuto</b> (${sc.wordCount} palabras en ${sc.durationSec} s grabados, pausas incluidas).</p>`:""}
+ ${wpmReportGraphHtml(sc.wpm,profile().attempts.filter(x=>x.wpm>0).map(x=>({wpm:x.wpm,title:x.title,when:x.d})),[70,110],"es","Esta lectura")}
  ${sc.completeness!=null?`<p class="small">Completitud: ${Math.round(sc.completeness)}%${sc.fluency!=null?" · Fluidez: "+Math.round(sc.fluency)+"/100":""}</p>`:""}
  ${sc.method==="phoneme"?`<p class="small">🎯 ${esc(sc.methodNote||"Corrección por fonemas en este dispositivo.")}</p>`:`<p class="small">Corrección por reconocimiento de voz (el modelo de fonemas no cargó esta vez).</p>`}
  ${sc.words.some(x=>x.phonemes&&x.phonemes.length)?`<div class="sent" style="font-size:15px">${sc.words.map(x=>`<span style="display:inline-block;margin:2px 6px 2px 0"><b>${esc(x.w)}</b> ${esc(x.ipa||"")} ${(x.phonemes||[]).map(ph=>`<span class="${col(ph.s)}" title="${ph.s}/100${ph.deleted?" · no se oyó":ph.s<80&&ph.competing?" · sonó como /"+esc(ph.competing)+"/":""}" style="border:2px solid #171321;border-radius:999px;padding:0 7px;font-weight:800">/${esc(ph.ipa)}/ ${ph.s}</span>`).join(" ")}</span>`).join("")}</div>`:``}
@@ -829,7 +830,7 @@ function saveAttempt(kind,title,score,extra){
  const a={id:"run-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),
   d:Date.now(),kind:String(kind||"lectura").slice(0,30),
   title:String(title||"Práctica").slice(0,120),score};
- if(extra&&extra.wpm&&["lectura","sección"].includes(a.kind)){
+ if(extra&&extra.wpm&&["lectura","sección","escena"].includes(a.kind)){
   a.wpm=Math.round(extra.wpm);a.durationSec=Math.round(extra.durationSec||0);
   a.wordCount=Math.round(extra.wordCount||0)} /* sonoro-wpm-v1 */
  p.attempts.push(a);
@@ -2160,11 +2161,11 @@ function delWord(w){const p=profile();p.words=p.words.filter(x=>x!==w);saveProfi
    Band is practice guidance, not an exam standard. */
 function wpmGraphHtml(pts,band,lang){
   var es=lang==="es";
-  var head=es?"⏱️ Ritmo de lectura (palabras por minuto)":"⏱️ Reading pace (words per minute)";
-  var note=es?"Medido de tu grabación real: palabras del texto ÷ minutos grabados, pausas incluidas. La franja verde es una guía de práctica, no una nota de examen."
+  var head=es?"⏱️ Ritmo al hablar (palabras por minuto)":"⏱️ Reading pace (words per minute)";
+  var note=es?"Medido de tu grabación real: palabras ÷ minutos grabados, pausas incluidas. La franja verde es una guía de práctica, no una nota de examen."
              :"Measured from your real recording: passage words ÷ recorded minutes, pauses included. The green band is practice guidance, not an exam standard.";
   if(!pts.length)return '<div class="card"><h3 class="prog-sec">'+head+'</h3><p class="small">'
-    +(es?"Graba una lectura completa y tu ritmo aparecerá aquí. Las lecturas antiguas no tenían duración guardada, así que no se inventa nada."
+    +(es?"Graba una lectura o habla en una escena y tu ritmo aparecerá aquí. Las lecturas antiguas no tenían duración guardada, así que no se inventa nada."
         :"Record a full reading and your pace will appear here. Older readings had no saved duration, so nothing is invented for them.")
     +'</p><p class="small">'+note+'</p></div>';
   var vals=pts.map(function(p){return p.wpm}).sort(function(a,b){return a-b});
@@ -2203,6 +2204,31 @@ function wpmGraphHtml(pts,band,lang){
         :"Median <b>"+med+" wpm</b> · range "+vals[0]+"–"+vals[vals.length-1]+" · variation "+cv+"% ("+consist+") · last "+pts.length+" readings");
   return '<div class="card"><h3 class="prog-sec">'+head+'</h3>'+svg
     +'<p class="small">'+stats+'</p><p class="small">'+note+'</p></div>';
+}
+
+/* sonoro-wpm-report-v2: graph for a report: history pts + this run's measured point
+   (appended only if not already the last saved point). */
+function wpmReportGraphHtml(currentWpm,pts,band,lang,currentTitle){
+  pts=(pts||[]).slice(-19);
+  if(currentWpm>0){
+    var last=pts[pts.length-1];
+    var lastWhen=last?(typeof last.when==="number"?last.when:Date.parse(last.when||"")):0;
+    var alreadySaved=last&&last.wpm===Math.round(currentWpm)
+      &&lastWhen&&Math.abs(Date.now()-lastWhen)<180000;
+    if(!alreadySaved)pts.push({wpm:Math.round(currentWpm),
+      title:currentTitle||(lang==="es"?"Esta vez":"This time"),when:Date.now()});
+  }
+  return wpmGraphHtml(pts.slice(-20),band,lang);
+}
+function wpmFromTurns(user){
+  var words=0,secs=0;
+  (user||[]).forEach(function(t){
+    var s=+(t.audioSecs||0);
+    if(s>0&&t.text){secs+=s;
+      words+=String(t.text).trim().split(/\s+/).filter(Boolean).length}});
+  if(words>=5&&secs>=3)return{wpm:Math.round(words/(secs/60)),
+    durationSec:Math.round(secs),wordCount:words};
+  return null;
 }
 
 function vProgress(){const p=profile();const a=p.attempts;
@@ -5528,6 +5554,13 @@ function reportHtml(){
         "Objetivo sin terminar: la próxima vez intenta un final educado (gracias + adiós)."))+"</p>"+
    "<p>🗣️ "+r.turns+" "+L(r.turns===1?"turn":"turns",r.turns===1?"turno":"turnos")+" · "+r.words+" "+L(r.words===1?"word":"words",r.words===1?"palabra":"palabras")+/* es-audit3 */
    " · "+r.unique+" "+L("different words","palabras distintas")+"</p>"+
+   (typeof wpmReportGraphHtml==="function"
+     ?wpmReportGraphHtml(r.wpm,(typeof profile==="function"?profile().attempts:[])
+        .filter(function(x){return x.wpm>0})
+        .map(function(x){return{wpm:x.wpm,title:x.title,when:x.d}}),
+        [70,110],"es","Esta escena"):"")+
+   (r.wpm?"":"<p class=\"small\">⏱️ "+L("No measured pace this scene — speak (don't type) at least a few words and your words-per-minute graph will include it.",
+        "Sin ritmo medido en esta escena: habla (no escribas) unas palabras y el gráfico lo incluirá.")+"</p>")+
    "<h3>✏️ "+L("Grammar check","Revisión de gramática")+"</h3>"+
    (r.fixes.length?"<ul>"+
      r.fixes.map(function(f){return "<li>“"+esc(f.said)+"” → <b>"+esc(f.fix)+"</b>"
@@ -6067,13 +6100,14 @@ function recallPlay(){
   }
 }
 
-function addUser(text,audio,spoken){
+function addUser(text,audio,spoken,audioSecs){
   text=String(text||"").trim();if(!text||!S||S.ended)return;
   if(!sceneLangCheck(text).ok){S.status=sceneLangError(!!spoken);render();return} /* sonoro-scene-lang-v2 */
   S.recallOpen=false;S.recallNote="";
   if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
   liveTeardown(S); /* supersede any in-flight generation */
-  S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
+  S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken,
+    audioSecs:spoken?(+audioSecs||0):0}); /* sonoro-wpm-report-v2 */
   /* sonoro-live-ai-es-v1: guardrails FIRST, before any LLM/proxy call.
      Self-harm/unsafe/rude/personal get the existing safety script. */
   if(guard(text)){
@@ -6208,7 +6242,9 @@ function finishAiListening(){
           "No clear voice heard (silence) — no score. Speak closer and try again.",
           "No se oyó voz clara (silencio): sin nota. Habla más cerca e inténtalo otra vez.");
           render();return}}catch(e){}
-      if(S===sc)addUser(text,blob,true)});}
+      var _secs=0;try{_secs=(typeof gate!=="undefined"&&gate&&gate.duration)
+        ?gate.duration:((Date.now()-(S.startedAt||Date.now()))/1000)}catch(e){}
+      if(S===sc)addUser(text,blob,true,_secs)});} /* sonoro-wpm-report-v2 */
   else{S.status=text?L("Paused. Tap Start speaking when ready.","En pausa. Pulsa Empezar a hablar cuando quieras.")
                     :L("I didn't hear that — try again or type.","No lo escuché: inténtalo otra vez o escríbelo.");
        render()}
@@ -6251,7 +6287,10 @@ function endScene(){
                "La escena terminó. Mira tu informe.");
     render();scrollReportTopEs();return}
   var trial=!!(window.SonoroTrial&&SonoroTrial.isOn());
+  var _pace=wpmFromTurns(user); /* sonoro-wpm-report-v2 */
   S.report={score:score,turns:user.length,words:all.length,
+    wpm:_pace?_pace.wpm:null,durationSec:_pace?_pace.durationSec:null,
+    wordCount:_pace?_pace.wordCount:null,
     unique:Object.keys(uniq).length,fixes:fixes.slice(0,5),goalDone:S.goalDone,
     trial:trial,saved:false,
     diag:user.map(function(t){return{text:t.text,spoken:!!t.spoken,
@@ -6269,7 +6308,8 @@ function scrollReportTopEs(){setTimeout(function(){
   if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},80)}
 function saveReport(score,suffix){
   try{
-    if(ES&&typeof saveAttempt==="function")return !!saveAttempt("escena",S.title+" (AI"+(suffix||"")+")",score);
+    if(ES&&typeof saveAttempt==="function")return !!saveAttempt("escena",S.title+" (AI"+(suffix||"")+")",score,
+      S.report&&S.report.wpm?S.report:null); /* sonoro-wpm-report-v2 */
     else if(window.__SPEAKUP__&&window.__SPEAKUP__.state){
       var st=window.__SPEAKUP__.state;
       st.sessions.push({id:"run-"+Date.now().toString(36)+"-aiscene",
