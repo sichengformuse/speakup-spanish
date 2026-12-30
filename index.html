@@ -5334,6 +5334,9 @@ function render(){ /* sonoro-jolt-grammar-v1 */
      :'<button type="button" id="ai-mic" class="big ai-bigbtn"'+(S.ended?" disabled":"")+'>🎤 '+
        L("Start speaking","Empezar a hablar")+"</button>")+
    '<button type="button" id="ai-hear" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>▶ '+L("Hear NPC","Oír al NPC")+'</button>'+
+   '<button type="button" id="ai-recall" class="alt ai-bigbtn"'+
+     (S.turns.some(function(t){return t.who==="user"})?"":" disabled")+'>↩ '+
+     L("Recall what I said","Recordar lo que dije")+'</button>'+
    '<button type="button" id="ai-help-open" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🆘 '+
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
    '<button type="button" id="ai-end" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🏁 '+
@@ -5351,6 +5354,7 @@ function render(){ /* sonoro-jolt-grammar-v1 */
    '<button type="button" id="ai-send" class="ai-bigbtn"'+(S.ended?" disabled":"")+'>'+L("Send","Enviar")+"</button></div>"+
    '<div id="ai-send-error" class="field-error" role="alert"></div>'+
    (S.helpOpen&&!S.ended?helpHtml():"")+
+   recallHtml()+
    '<div class="ai-log2" id="ai-log">'+
    S.turns.map(function(t){return bubble(t.who,t.text,t.engine)}).join("")+"</div>";
   wire();
@@ -5982,8 +5986,99 @@ function liveTeardown(sc){
      only the in-flight generation is interrupted. */
 }
 
+
+/* sonoro-scene-lang-recall-v1: typed replies must be in the target
+   language. Help-me-out remains the place to type English/Chinese and
+   get it phrased. Detector = function-word scoring, accents strong. */
+function sceneLangCheck(text){
+  var raw=String(text||"");
+  if(/[\u4e00-\u9fff]/.test(raw))return {ok:false,lang:"zh"};
+  var toks=raw.toLowerCase().replace(/[^a-záéíóúüñ\s'-]/g," ").split(/\s+/)
+    .filter(Boolean).map(function(w){return w.replace(/^'+|'+$/g,"")});
+  if(!toks.length)return {ok:true};
+  var ENW={the:1,and:1,i:1,you:1,please:1,want:1,need:1,thank:1,thanks:1,
+    hello:1,hi:1,yes:1,sorry:1,goodbye:1,how:1,what:1,where:1,when:1,
+    why:1,can:1,could:1,would:1,should:1,my:1,your:1,is:1,are:1,am:1,
+    do:1,does:1,did:1,have:1,has:1,go:1,going:1,get:1,buy:1,like:1,
+    this:1,that:1,with:1,for:1,from:1,me:1,it:1,very:1,much:1,one:1,
+    two:1,water:1,coffee:1,food:1,help:1,speak:1,english:1,good:1,
+    morning:1,afternoon:1,evening:1,night:1,here:1,there:1,now:1,
+    today:1,tomorrow:1,price:1,cheap:1,expensive:1,bathroom:1};
+  var ESW={hola:1,gracias:1,quiero:1,necesito:1,el:1,la:1,los:1,las:1,
+    un:1,una:1,unos:1,unas:1,de:1,en:1,y:1,que:1,es:1,estoy:1,esta:1,
+    tengo:1,tiene:1,puedo:1,puede:1,donde:1,cuando:1,cuanto:1,cuanta:1,
+    como:1,por:1,para:1,con:1,sin:1,mi:1,tu:1,su:1,me:1,te:1,se:1,
+    lo:1,le:1,si:1,pero:1,muy:1,mucho:1,bien:1,mal:1,hoy:1,manana:1,
+    ayer:1,ahora:1,aqui:1,alli:1,agua:1,cafe:1,comida:1,ayuda:1,
+    espanol:1,buenos:1,buenas:1,dias:1,tardes:1,noches:1,adios:1,
+    perdon:1,disculpe:1,favor:1,cuesta:1,precio:1,barato:1,caro:1,
+    bano:1,quieres:1,voy:1,va:1,soy:1,eres:1,somos:1,hay:1,mas:1};
+  var en=0,es=0;
+  toks.forEach(function(w){
+    var plain=w.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    if(ENW[plain]&&!ESW[plain])en++;
+    else if(ESW[plain]&&!ENW[plain])es++;
+    if(/[áéíóúñ¿¡]/.test(w))es+=2;
+  });
+  var strongEn=/^(hello|hi|thanks|thank|please|yes|sorry|goodbye)$/;
+  var strongEs=/^(hola|gracias|adios|perdon)$/;
+  if(ES){
+    if(en>=2&&en>=es)return {ok:false,lang:"en"};
+    if(en===1&&toks.length<=3&&strongEn.test(toks[0]))return {ok:false,lang:"en"};
+    if(en>=1&&es===0&&toks.length>=4&&en/toks.length>=0.3)return {ok:false,lang:"en"};
+    return {ok:true};
+  }
+  if(es>=2&&es>=en)return {ok:false,lang:"es"};
+  if(es===1&&toks.length<=3&&strongEs.test(
+    toks[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"")))
+    return {ok:false,lang:"es"};
+  return {ok:true};
+}
+function sceneLangError(){
+  return ES?L("That's English — in this scene, type in Spanish. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
+              "Eso es inglés: en esta escena escribe en español. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.")
+           :L("That's not English — in this scene, type in English. Stuck? Tap 🆘 Help me out and I'll phrase it for you.",
+              "Eso no es inglés: en esta escena escribe en inglés. ¿Atascado? Toca 🆘 Ayúdame y te lo fraseo.");
+}
+/* sonoro-scene-lang-recall-v1: recall what you said */
+function recallHtml(){
+  if(!S||!S.recallOpen)return "";
+  var mine=S.turns.filter(function(t){return t.who==="user"});
+  if(!mine.length)return "";
+  return '<div class="card" id="ai-recall" style="margin-top:12px;text-align:left">'+
+   '<h3 style="margin-top:0">↩ '+L("What you said","Lo que dijiste")+'</h3>'+
+   mine.map(function(t,i){
+     return '<p style="margin:6px 0;font-size:17px'+
+      (i===mine.length-1?';font-weight:900':'')+'">'+(i+1)+'. '+esc(t.text)+
+      (t.audio||t.audioBlob?' 🎙️':'')+'</p>'}).join("")+
+   '<p class="small">'+esc(S.recallNote||"")+'</p>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+   '<button type="button" id="ai-recall-play" class="alt">▶ '+
+     L("Hear my last line again","Oír mi última frase otra vez")+'</button>'+
+   '<button type="button" id="ai-recall-close" class="alt">✕ '+
+     L("Close","Cerrar")+'</button></div></div>';
+}
+function recallPlay(){
+  if(!S)return;
+  var mine=S.turns.filter(function(t){return t.who==="user"});
+  var t=mine[mine.length-1];if(!t)return;
+  var blob=t.audio||t.audioBlob;
+  if(blob){
+    S.recallNote=L("Playing your own recording 🎙️","Reproduciendo tu grabación 🎙️");
+    render();
+    try{stopSpeak()}catch(e){}
+    var a=new Audio(URL.createObjectURL(blob));
+    a.play().catch(function(){});
+  }else{
+    S.recallNote=L("That line was typed (no recording), so this is the sample voice.",
+                   "Esa frase fue escrita (sin grabación): esta es la voz de muestra.");
+    render();if(!ES)S.voice=true;speak(t.text,true);
+  }
+}
+
 function addUser(text,audio,spoken){
   text=String(text||"").trim();if(!text||!S||S.ended)return;
+  S.recallOpen=false;S.recallNote="";
   if(S.report){S.report=null;S._savedTurns=null}/* es-audit3: stale report */
   liveTeardown(S); /* supersede any in-flight generation */
   S.turns.push({who:"user",text:text,audio:audio||null,spoken:!!spoken});
@@ -6208,6 +6303,9 @@ function wire(){
   if(q("ai-live-optin"))q("ai-live-optin").onclick=function(){prewarmLiveAI(true)};
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
   if(q("ai-hear"))q("ai-hear").onclick=function(){var t="";for(var i=S.turns.length-1;i>=0;i--){if(S.turns[i].who==="npc"){t=S.turns[i].text;break}}if(t)speak(t,true,1,null,true)};
+  if(q("ai-recall"))q("ai-recall").onclick=function(){S.recallOpen=!S.recallOpen;S.recallNote="";render()};
+  if(q("ai-recall-play"))q("ai-recall-play").onclick=recallPlay;
+  if(q("ai-recall-close"))q("ai-recall-close").onclick=function(){S.recallOpen=false;render()};
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
   if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
   if(q("ai-end"))q("ai-end").onclick=endScene;
@@ -6243,6 +6341,9 @@ function wire(){
     if(S.ended)return;
     var inp=q("ai-input"),err=q("ai-send-error"),v=inp?inp.value.trim():"";
     if(!v){if(err)err.textContent=L("Write something first.","Escribe algo primero.");
+      if(inp){inp.setAttribute("aria-invalid","true");inp.focus()}return}
+    if(!sceneLangCheck(v).ok){
+      if(err)err.textContent=sceneLangError();
       if(inp){inp.setAttribute("aria-invalid","true");inp.focus()}return}
     if(err)err.textContent="";if(inp){inp.removeAttribute("aria-invalid");inp.value=""}
     if(S.listening)stopListening(false);addUser(v)};
