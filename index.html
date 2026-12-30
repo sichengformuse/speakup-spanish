@@ -7213,22 +7213,24 @@ document.addEventListener("pointerdown",function(e){
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <script>
-(()=>{"use strict";const L="es",T={"beta": "Beta", "privacy": "Privacidad", "terms": "Términos", "guide": "Guía", "close": "Cerrar", "start": "Empezar a practicar", "skip": "Saltar", "welcome": "Bienvenido a Sonoro", "sub": "Un entrenador de pronunciación en beta. Las puntuaciones son práctica, no un examen.", "steps": [["1 · Escucha", "Escucha primero la lectura o la escena."], ["2 · Habla", "Lee la sección completa. Sonoro espera hasta que termines."], ["3 · Mejora", "Revisa los sonidos, toca palabras difíciles y haz crecer tu jardín."]], "mic": "El micrófono solo se usa al pulsar Grabar. En Escenas, no digas contraseñas, direcciones ni datos privados.", "privacy_body": ["En este dispositivo: tu perfil, progreso, palabras, ajustes y jardín se guardan en el navegador salvo que elijas sincronización en la nube.", "Micrófono y voz: la puntuación por fonemas se ejecuta en tu navegador cuando está disponible. El servicio de reconocimiento de voz de tu navegador puede procesar audio según la política de ese proveedor; Sonoro no sube grabaciones intencionalmente a su propio servidor.", "Cuenta en la nube (opcional): si inicias sesión y sincronizas, Firebase Authentication/Firestore guarda tu correo/ID y progreso para usar otro dispositivo. Solo tu cuenta debería acceder a tu documento.", "Descargas: la app puede descargar modelos de voz y audio de proveedores de alojamiento/CDN, que reciben datos técnicos normales como IP y tipo de navegador.", "Sin anuncios y sin venta de datos personales. Esta beta no incluye analítica publicitaria de terceros.", "Tus controles: exporta o borra datos locales desde Perfil/Ajustes cuando esté disponible, cierra sesión para dejar de sincronizar y borra el almacenamiento del sitio para eliminar datos locales. Para borrar la nube, contacta al organizador beta por el canal de invitación.", "Menores: si no tienes edad para consentir localmente, usa Sonoro con permiso y supervisión de un padre/madre o tutor."], "terms_body": ["Servicio beta: Sonoro es para pruebas y aprendizaje. Funciones, lecturas, puntuaciones y disponibilidad pueden cambiar o parar sin aviso.", "Comentarios de aprendizaje: las puntuaciones y respuestas de escenas IA pueden fallar. No son decisiones médicas, educativas, migratorias, laborales ni certificación de examen.", "Tu cuenta: protege tu contraseña y avisa al organizador si crees que otra persona la usó. No suplantes a otros ni intentes acceder a datos ajenos.", "Uso seguro: no introduzcas contraseñas, pagos, direcciones precisas ni datos sensibles en escenas o textos. No uses Sonoro para acosar, hacer trampa en una evaluación en vivo o infringir la ley.", "Contenido: lecturas y materiales son para práctica personal. Las noticias conservan los derechos de su fuente y se etiquetan con fuente/enlace cuando se proporcionan.", "Comentarios: al enviar comentarios beta, permites usarlos para mejorar Sonoro sin pago; tus datos personales siguen bajo el aviso de Privacidad.", "Sin garantía: la beta se ofrece 'tal cual'. En la medida permitida por la ley, el organizador no responde por progreso perdido o pérdidas indirectas. Nada elimina derechos irrenunciables."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
+(()=>{"use strict";const L="es",T={"beta": "Beta", "privacy": "Privacidad", "terms": "Términos", "guide": "Guía", "close": "Cerrar", "start": "Empezar a practicar", "skip": "Saltar", "welcome": "Bienvenido a Sonoro", "sub": "Un entrenador de pronunciación en beta. Las puntuaciones son práctica, no un examen.", "steps": [["1 · Escucha", "Escucha primero la lectura o la escena."], ["2 · Habla", "Lee la sección completa. Sonoro espera hasta que termines."], ["3 · Mejora", "Revisa los sonidos, toca palabras difíciles y haz crecer tu jardín."]], "mic": "El micrófono solo se usa al pulsar Grabar. En Escenas, no digas contraseñas, direcciones ni datos privados.", "privacy_body": ["En este dispositivo: tu perfil, progreso, palabras, ajustes y jardín se guardan en el navegador salvo que elijas sincronización en la nube.", "Micrófono y voz: la puntuación por fonemas se ejecuta en tu navegador cuando está disponible. El servicio de reconocimiento de voz de tu navegador puede procesar audio según la política de ese proveedor; Sonoro no sube grabaciones intencionalmente a su propio servidor.", "Cuenta en la nube (opcional): si inicias sesión y sincronizas, Firebase Authentication/Firestore guarda tu correo/ID y progreso para usar otro dispositivo. Solo tu cuenta debería acceder a tu documento.", "Descargas: la app puede descargar modelos de voz y audio de proveedores de alojamiento/CDN, que reciben datos técnicos normales como IP y tipo de navegador.", "Sin anuncios y sin venta de datos personales. Esta beta no incluye analítica publicitaria de terceros.", "Tus controles: exporta o borra datos locales desde Perfil/Ajustes cuando esté disponible, cierra sesión para dejar de sincronizar y borra el almacenamiento del sitio para eliminar datos locales. Para borrar la nube, contacta al organizador beta por el canal de invitación.", "Menores: si no tienes edad para consentir localmente, usa Sonoro con permiso y supervisión de un padre/madre o tutor.", "Escenas IA y voces en la nube: por defecto, el texto de la conversación se envía al proxy de Sonoro (Cloudflare Worker) y a un proveedor de IA (Groq) para generar la respuesta, y parte de la voz se genera en la nube. No digas ni escribas datos privados en las escenas.", "Recordatorios por correo (opcional): si los activas, tu correo, idioma, hora y zona horaria se guardan en el proxy (Cloudflare KV) y se comparten con el proveedor de correo (Brevo) solo para enviar confirmación, recordatorio diario y cancelación. Nada se envía hasta que confirmas; cada correo trae enlace para cancelar y al cancelar se borra el registro.", "Prevención de abuso: el proxy aplica límites de velocidad y cuotas diarias y puede procesar tu IP y conteos de peticiones para frenar spam y proteger las cuotas gratuitas.", "Soporte y operador (marcador beta): el correo público de soporte y el nombre legal/jurisdicción del operador están [POR AÑADIR ANTES DEL LANZAMIENTO DE PAGO]. Hasta entonces contacta al organizador beta por el canal de invitación. Nunca envíes tu contraseña."], "terms_body": ["Servicio beta: Sonoro es para pruebas y aprendizaje. Funciones, lecturas, puntuaciones y disponibilidad pueden cambiar o parar sin aviso.", "Comentarios de aprendizaje: las puntuaciones y respuestas de escenas IA pueden fallar. No son decisiones médicas, educativas, migratorias, laborales ni certificación de examen.", "Tu cuenta: protege tu contraseña y avisa al organizador si crees que otra persona la usó. No suplantes a otros ni intentes acceder a datos ajenos.", "Uso seguro: no introduzcas contraseñas, pagos, direcciones precisas ni datos sensibles en escenas o textos. No uses Sonoro para acosar, hacer trampa en una evaluación en vivo o infringir la ley.", "Contenido: lecturas y materiales son para práctica personal. Las noticias conservan los derechos de su fuente y se etiquetan con fuente/enlace cuando se proporcionan.", "Comentarios: al enviar comentarios beta, permites usarlos para mejorar Sonoro sin pago; tus datos personales siguen bajo el aviso de Privacidad.", "Sin garantía: la beta se ofrece 'tal cual'. En la medida permitida por la ley, el organizador no responde por progreso perdido o pérdidas indirectas. Nada elimina derechos irrenunciables.", "Cuotas beta gratuitas: la IA en la nube, las voces, el correo y los avisos usan cuotas gratuitas con límites. Pueden pausarse al llegar al límite; la práctica en el dispositivo sigue disponible cuando sea posible.", "Recordatorios por correo: registra solo un correo tuyo. Al confirmar aceptas un correo diario hasta cancelar.", "Operador (marcador beta): [NOMBRE LEGAL Y JURISDICCIÓN POR AÑADIR ANTES DEL LANZAMIENTO DE PAGO]. Esta beta no cobra, así que aún no aplican términos de pago o reembolso."]},KEY="sonoro-beta-onboarded-"+L+"-v1";
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 function close(o){o.remove();document.body.style.overflow=""}
 function modal(title,build){document.querySelectorAll(".sonoro-beta-overlay").forEach(x=>x.remove());const o=el("div","sonoro-beta-overlay");o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-label",title);const c=el("div","sonoro-beta-card");c.append(el("h2","",title));build(c,o);o.append(c);o.addEventListener("click",e=>{if(e.target===o)close(o)});o.addEventListener("keydown",e=>{if(e.key==="Escape")close(o)});document.body.append(o);document.body.style.overflow="hidden";const b=c.querySelector("button");if(b)b.focus();return o}
 function actions(c,o,primary,fn){const a=el("div","sonoro-beta-actions");const p=el("button","",primary);p.onclick=()=>{try{if(fn)fn()}catch(e){}finally{close(o)}};a.append(p);c.append(a);return a}
 function legal(kind){modal(kind==="privacy"?T.privacy:T.terms,(c,o)=>{const ul=el("ul");(kind==="privacy"?T.privacy_body:T.terms_body).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
 function guide(){modal(T.welcome,(c,o)=>{c.append(el("p","",T.sub));const s=el("div","sonoro-beta-steps");T.steps.forEach(x=>{const d=el("div","sonoro-beta-step");d.append(el("strong","",x[0]),el("div","",x[1]));s.append(d)});c.append(s,el("p","",T.mic));const a=actions(c,o,T.start,()=>localStorage.setItem(KEY,"1"));const skip=el("button","secondary",T.skip);skip.onclick=()=>{try{localStorage.setItem(KEY,"1")}catch(e){}finally{close(o)}};a.append(skip);const links=el("p");[["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const b=el("button","secondary",x[1]);b.onclick=()=>legal(x[0]);links.append(b)});c.append(links)})}
-function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():legal(x[0]);b.append(btn)});document.body.append(b)}
+function support(){modal("Soporte",(c,o)=>{const ul=el("ul");T.privacy_body.filter(x=>/Support|Soporte/.test(x)).forEach(x=>ul.append(el("li","",x)));c.append(ul);actions(c,o,T.close)})}
+function bar(){if(document.getElementById("sonoro-beta-bar")||!document.body)return;const b=el("footer","sonoro-beta-bar");b.id="sonoro-beta-bar";b.append(el("span","sonoro-beta-badge",T.beta));[["guide",T.guide],["privacy",T.privacy],["terms",T.terms],["support","Soporte"]].forEach(x=>{const btn=el("button","",x[1]);btn.onclick=()=>x[0]==="guide"?guide():x[0]==="support"?support():legal(x[0]);b.append(btn)});document.body.append(b)}
 function perf(){document.querySelectorAll("img:not([loading])").forEach(i=>{i.loading="lazy";i.decoding="async"})}
 function init(){bar();perf();if(!localStorage.getItem(KEY))setTimeout(guide,500)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 new MutationObserver(()=>{bar();perf()}).observe(document.documentElement,{childList:true,subtree:true});
-window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms")};
+window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),support};
 })();
 </script>
 <!-- /sonoro-beta-readiness-v1 -->
+<!-- sonoro-free-launch-v1 -->
 
 <script>
 /* sonoro-mt-v1: on-device zh translation for unknown SOS Chinese.
@@ -8705,6 +8707,59 @@ async function test(){
  }catch(e){setStatus((ES?"Prueba falló: ":"Test failed: ")+e.message)}
 }
 window.SonoroPush={subscribe:subscribe,unsubscribe:unsubscribe,test:test};
+/* sonoro-email-reminders-v1: email reminders (double opt-in via Worker+Brevo free tier) */
+function emailStatus(t){var el=document.getElementById("sn-email-status");if(el)el.textContent=t}
+function emailKey(){return ES?"sonoro-email-reminder-es":"sonoro-email-reminder-en"}
+function savedEmail(){try{return JSON.parse(localStorage.getItem(emailKey())||"{}")}catch(e){return{}}}
+async function emailSubscribe(){
+ var inp=document.getElementById("sn-email-input"),email=(inp&&inp.value||"").trim().toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){emailStatus(ES?"Escribe un correo válido.":"Enter a valid email address. 请输入有效邮箱。");return}
+ emailStatus(ES?"Enviando confirmación…":"Sending confirmation… 发送确认邮件中…");
+ try{
+  var tz="Asia/Singapore";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz}catch(e){}
+  await post("/email/subscribe",{email:email,lang:ES?"es":"en",reminderTime:reminderTime(),timezone:tz});
+  try{localStorage.setItem(emailKey(),JSON.stringify({email:email}))}catch(e){}
+  emailStatus(ES?"📧 Revisa tu correo y pulsa el enlace para confirmar. Sin confirmar no enviamos recordatorios. (Mira spam si no llega.)"
+    :"📧 Check your inbox and tap the link to confirm. No reminders until you confirm. (Check spam if it doesn't arrive.) 请查收确认邮件。");
+ }catch(e){emailStatus((ES?"No se pudo: ":"Couldn't do that: ")+e.message)}
+}
+async function emailUnsubscribe(){
+ var s=savedEmail(),inp=document.getElementById("sn-email-input");
+ var email=((inp&&inp.value)||s.email||"").trim().toLowerCase();
+ if(!email){emailStatus(ES?"Escribe tu correo primero.":"Enter your email first. 请先输入邮箱。");return}
+ try{await post("/email/unsubscribe",{email:email,lang:ES?"es":"en"});
+  try{localStorage.removeItem(emailKey())}catch(e){}
+  emailStatus(ES?"Recordatorios por correo desactivados.":"Email reminders off. 邮件提醒已关闭。");
+ }catch(e){emailStatus(e.message)}
+}
+async function emailTest(){
+ var s=savedEmail(),inp=document.getElementById("sn-email-input");
+ var email=((inp&&inp.value)||s.email||"").trim().toLowerCase();
+ if(!email){emailStatus(ES?"Escribe tu correo primero.":"Enter your email first. 请先输入邮箱。");return}
+ try{await post("/email/test",{email:email,lang:ES?"es":"en"});
+  emailStatus(ES?"Prueba enviada 📧":"Test email sent 📧 测试邮件已发送");
+ }catch(e){emailStatus((ES?"Prueba falló: ":"Test failed: ")+e.message)}
+}
+window.SonoroEmailReminders={subscribe:emailSubscribe,unsubscribe:emailUnsubscribe,test:emailTest};
+function emailCard(){
+ var d=document.createElement("div");d.className="sn-push-card";d.id="sn-email-card";d.setAttribute("data-no-i18n","");
+ var s=savedEmail();
+ var h=ES?"📧 Recordatorios por correo":"📧 Email reminders 邮件提醒";
+ var p=ES?"Un correo gratis al día a tu hora de recordatorio. Te enviamos primero un enlace de confirmación; cada correo trae enlace para cancelar. Sin confirmar, no enviamos nada."
+   :"One free email a day at your reminder time. We first send a confirmation link; every email has an unsubscribe link. Nothing is sent until you confirm. 每天一封免费提醒邮件，需先确认。";
+ d.innerHTML="<h3 style='margin:0 0 6px'>"+h+"</h3><p style='margin:0 0 8px'>"+p+"</p>"+
+ "<input id='sn-email-input' type='email' autocomplete='email' inputmode='email' placeholder='you@example.com' style='width:100%;box-sizing:border-box;min-height:48px;border:3px solid #171321;border-radius:14px;padding:10px 12px;font-size:16px'>"+
+ "<button id='sn-email-on'>"+(ES?"Activar por correo":"Turn on email reminders 开启")+"</button>"+
+ "<button id='sn-email-test' class='alt'>"+(ES?"Enviar prueba":"Send test 发送测试")+"</button>"+
+ "<button id='sn-email-off' class='alt'>"+(ES?"Desactivar":"Turn off 关闭")+"</button>"+
+ "<p id='sn-email-status' role='status' style='font-weight:700'></p>";
+ if(s.email)d.querySelector("#sn-email-input").value=s.email;
+ d.querySelector("#sn-email-on").onclick=emailSubscribe;
+ d.querySelector("#sn-email-off").onclick=emailUnsubscribe;
+ d.querySelector("#sn-email-test").onclick=emailTest;
+ return d;
+}
+
 function card(){
  var d=document.createElement("div");d.className="sn-push-card";d.id="sn-push-card";d.setAttribute("data-no-i18n","");
  d.innerHTML="<h3 style='margin:0 0 6px'>📱 Avisos en el teléfono</h3><p style='margin:0'>Recordatorio diario gratis en tu teléfono. En iPhone: añade Sonoro a la pantalla de inicio primero (Compartir → Añadir a pantalla de inicio), luego activa aquí. En Android Chrome funciona directo.</p>"+
@@ -8717,12 +8772,13 @@ function card(){
 }
 function inject(){
  if(document.getElementById("sn-push-card"))return;
+ var frag=document.createDocumentFragment();frag.appendChild(emailCard());frag.appendChild(card());
  /* settings/profile: anchor after tutorial replay button if present, else bell panel */
  var btns=[].slice.call(document.querySelectorAll("button"));
  var anchor=btns.filter(function(b){return /tutorial|新手教程/i.test(b.textContent||"")})[0];
  var panel=document.getElementById("sn-panel");
- if(anchor&&anchor.parentElement){anchor.parentElement.insertBefore(card(),anchor.nextSibling);return}
- if(panel&&panel.offsetParent!==null){panel.appendChild(card())}
+ if(anchor&&anchor.parentElement){anchor.parentElement.insertBefore(frag,anchor.nextSibling);return}
+ if(panel&&panel.offsetParent!==null){panel.appendChild(frag)}
 }
 new MutationObserver(function(){inject()}).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",inject);inject();

@@ -26,3 +26,18 @@ Repo: `speakup-spanish` (public). Upload `index.html`, `sw.js`, `README.md`, `ma
 ## Credits
 - Pronunciation grading: Pronunciada (Apache-2.0), ZIPA model CC BY 4.0; see assets/pronunciada/NOTICE.
 - Dynamic Spanish voice: Piper es_ES-sharvard (female speaker), CC BY 3.0, via onnxruntime-web (MIT); Kokoro ef_dora (Apache-2.0) fallback.
+
+## Free public beta launch (sonoro-free-launch-v1)
+
+- Email reminders: Worker + KV + Brevo free tier (300/day), double opt-in,
+  unsubscribe link in every email, test only to confirmed addresses.
+  Owner setup before it can send: create Brevo account, verify a sender
+  (single sender works without a domain; authenticated domain is better),
+  set Worker secret `BREVO_API_KEY` and var `EMAIL_FROM`, redeploy Worker.
+  Until then the app honestly reports email is not set up yet.
+- Abuse/cost guards: Worker per-IP rate limits (AI 60/10min, voice 30/10min,
+  email sign-up 5/hour, test 3/hour) and daily caps (AI 2000, voice 500,
+  email 250; env-tunable). Best-effort, not a WAF.
+- Privacy/Terms updated for cloud AI/voice, email reminders and quotas.
+  Support email + operator legal name/jurisdiction are honest placeholders
+  to fill before any paid launch; no payments in the free beta.
