@@ -10421,6 +10421,99 @@ function lines(st){
   })();
   return L;
 }
+
+/* sonoro-year-review-animations-v1 */
+var SYR_CSS=[
+"#sonoro-year-review{animation:syrFade .35s ease both}",
+"#sonoro-year-review.syr-out{animation:syrFadeOut .22s ease both}",
+"#sonoro-year-review .syr-card{position:relative;overflow-x:hidden;background:linear-gradient(160deg,#fff8e6,#ffeef7 55%,#e6fbff);background-size:220% 220%;animation:syrPop .65s cubic-bezier(.18,1.35,.32,1) both,syrGlow 7s ease-in-out infinite alternate}",
+"#sonoro-year-review.syr-out .syr-card{animation:syrPopOut .22s ease both}",
+"#sonoro-year-review .syr-title{background:linear-gradient(90deg,#171321,#7b2ff7,#ff5d8f,#171321);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:syrShine 3.2s linear infinite}",
+"#sonoro-year-review .syr-sub{animation:syrLineIn .5s ease .12s both}",
+"#sonoro-year-review .syr-hero{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}",
+"#sonoro-year-review .syr-chip{flex:1 1 100px;text-align:center;background:#fff;border:2.5px solid #171321;border-radius:16px;box-shadow:3px 3px 0 #171321;padding:10px 6px;animation:syrChipIn .55s cubic-bezier(.18,1.35,.32,1) both;animation-delay:calc(.18s + var(--i)*.09s);transition:transform .18s ease}",
+"#sonoro-year-review .syr-chip:hover{transform:translateY(-3px) rotate(-1deg)}",
+"#sonoro-year-review .syr-chip b{display:block;font-size:26px;line-height:1.1}",
+"#sonoro-year-review .syr-chip span{font-size:12px;font-weight:800;opacity:.75}",
+"#sonoro-year-review .syr-line{margin:8px 0;font-size:17px;background:rgba(255,255,255,.72);border:2px solid rgba(23,19,33,.16);border-radius:14px;padding:9px 12px;animation:syrLineIn .5s ease both;animation-delay:calc(.3s + var(--i)*.07s);transition:transform .18s ease,border-color .18s ease}",
+"#sonoro-year-review .syr-line:hover{transform:translateX(4px);border-color:#171321}",
+"#sonoro-year-review .syr-note{opacity:.75;font-size:13px;animation:syrLineIn .5s ease both;animation-delay:calc(.34s + var(--i)*.07s)}",
+"#sonoro-year-review .syr-btn{transition:transform .15s ease,box-shadow .15s ease}",
+"#sonoro-year-review .syr-btn:hover{transform:translateY(-2px) scale(1.03)}",
+"#sonoro-year-review .syr-btn:active{transform:scale(.96)}",
+"#sonoro-year-review .syr-btn.syr-copied{animation:syrCopied .5s cubic-bezier(.18,1.6,.32,1)}",
+"#sonoro-year-review .syr-scene{position:relative;height:104px;border:3px solid #171321;border-radius:18px;overflow:hidden;background:linear-gradient(#aee9ff 0 62%,#8ee08a 62% 100%);margin:4px 0 12px;animation:syrLineIn .55s ease both}",
+"#sonoro-year-review .syr-sun{position:absolute;top:10px;left:16px;width:34px;height:34px;border-radius:50%;background:#ffd23f;border:3px solid #171321;animation:syrBob 3s ease-in-out infinite}",
+"#sonoro-year-review .syr-rays{position:absolute;top:2px;left:8px;width:50px;height:50px;border-radius:50%;background:repeating-conic-gradient(rgba(255,210,63,.85) 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,transparent 55%,#000 56%);mask:radial-gradient(circle,transparent 55%,#000 56%);animation:syrSpin 16s linear infinite}",
+"#sonoro-year-review .syr-cloud{position:absolute;width:54px;height:18px;border-radius:999px;background:#fff;opacity:.95;animation:syrDrift 9s ease-in-out infinite alternate}",
+"#sonoro-year-review .syr-cloud:before{content:'';position:absolute;top:-10px;left:12px;width:28px;height:28px;border-radius:50%;background:#fff}",
+"#sonoro-year-review .syr-flower{position:absolute;bottom:8px;font-size:24px;transform-origin:50% 100%;animation:syrBloom .7s cubic-bezier(.18,1.6,.32,1) both,syrSway 3.4s ease-in-out infinite alternate;animation-delay:calc(.45s + var(--i)*.12s),calc(1.2s + var(--i)*.2s)}",
+"#sonoro-year-review .syr-sprout{position:absolute;bottom:8px;font-size:22px;animation:syrBob 2.6s ease-in-out infinite}",
+"#sonoro-year-review .syr-bee{position:absolute;top:26px;left:8%;font-size:20px;animation:syrBee 7s ease-in-out infinite}",
+"#sonoro-year-review .syr-sparkle{position:absolute;color:#ff5d8f;font-size:15px;animation:syrTwinkle 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*.28s)}",
+"#sonoro-year-review .syr-confetti{position:absolute;top:-14px;width:9px;height:14px;border-radius:3px;pointer-events:none;opacity:0;animation:syrConfetti 2.6s ease-in both;animation-delay:calc(.25s + var(--i)*.11s)}",
+"@keyframes syrFade{from{opacity:0}to{opacity:1}}",
+"@keyframes syrFadeOut{from{opacity:1}to{opacity:0}}",
+"@keyframes syrPop{0%{opacity:0;transform:translateY(46px) scale(.9) rotate(-1.2deg)}60%{opacity:1;transform:translateY(-8px) scale(1.015) rotate(.4deg)}100%{opacity:1;transform:none}}",
+"@keyframes syrPopOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(30px) scale(.94)}}",
+"@keyframes syrGlow{from{background-position:0% 0%}to{background-position:100% 100%}}",
+"@keyframes syrShine{from{background-position:0% 0}to{background-position:220% 0}}",
+"@keyframes syrLineIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}",
+"@keyframes syrChipIn{from{opacity:0;transform:translateY(22px) scale(.8) rotate(-3deg)}to{opacity:1;transform:none}}",
+"@keyframes syrCopied{0%{transform:scale(1)}45%{transform:scale(1.14) rotate(-2deg)}100%{transform:scale(1)}}",
+"@keyframes syrSpin{to{transform:rotate(360deg)}}",
+"@keyframes syrBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}",
+"@keyframes syrDrift{from{transform:translateX(0)}to{transform:translateX(46px)}}",
+"@keyframes syrBloom{from{opacity:0;transform:scale(0) rotate(-40deg)}to{opacity:1;transform:scale(1) rotate(0)}}",
+"@keyframes syrSway{from{rotate:-4deg}to{rotate:4deg}}",
+"@keyframes syrBee{0%{transform:translate(0,0) rotate(-6deg)}25%{transform:translate(120px,-14px) rotate(6deg)}50%{transform:translate(240px,4px) rotate(-6deg)}75%{transform:translate(130px,16px) rotate(6deg)}100%{transform:translate(0,0) rotate(-6deg)}}",
+"@keyframes syrTwinkle{0%,100%{opacity:.15;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(35deg)}}",
+"@keyframes syrConfetti{0%{opacity:0;transform:translateY(0) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translateY(560px) rotate(620deg)}}",
+"@media (prefers-reduced-motion:reduce){#sonoro-year-review,#sonoro-year-review *,#sonoro-year-review *:before{animation:none!important;transition:none!important}#sonoro-year-review .syr-confetti{display:none}}"
+].join("\n");
+function syrReduced(){try{return window.matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}}
+function syrScene(st){
+  var blooms=Math.min(st.flowers||0,10),h='<div class="syr-scene" aria-hidden="true">'
+    +'<span class="syr-rays"></span><span class="syr-sun"></span>'
+    +'<span class="syr-cloud" style="top:16px;right:70px"></span>'
+    +'<span class="syr-cloud" style="top:38px;right:18px;animation-delay:-4s;transform:scale(.75)"></span>';
+  var icons=["🌸","🌼","🌻","🌷","🌺"];
+  if(blooms){for(var i=0;i<blooms;i++)
+    h+='<span class="syr-flower" style="--i:'+i+';left:'+(6+i*9)+'%">'+icons[i%icons.length]+'</span>';}
+  else h+='<span class="syr-sprout" style="left:46%">🌱</span>';
+  h+='<span class="syr-bee">🐝</span>';
+  for(var j=0;j<6;j++)
+    h+='<span class="syr-sparkle" style="--i:'+j+';top:'+(8+j*11)+'px;left:'+(18+j*13)+'%">✦</span>';
+  return h+"</div>";
+}
+function syrConfetti(){
+  if(syrReduced())return "";
+  var cols=["#ffd23f","#ff5d8f","#7b2ff7","#2ec4b6","#ff8c42"],h="";
+  for(var i=0;i<22;i++)
+    h+='<span class="syr-confetti" aria-hidden="true" style="--i:'+i+';left:'
+      +(3+(i*41)%94)+'%;background:'+cols[i%cols.length]+'"></span>';
+  return h;
+}
+function syrHero(st){
+  var chips=[[st.total,ES?"prácticas":"practices"],[st.activeDays,ES?"días activos":"active days"],
+    [st.bestStreak,ES?"mejor racha":"best streak"],[st.flowers||0,ES?"flores 🌸":"flowers 🌸"]];
+  return '<div class="syr-hero">'+chips.map(function(c,i){
+    return '<div class="syr-chip" style="--i:'+i+'"><b data-count="'+c[0]+'">'+c[0]
+      +'</b><span>'+c[1]+'</span></div>'}).join("")+"</div>";
+}
+function syrCountUp(div){
+  if(syrReduced())return;
+  div.querySelectorAll("[data-count]").forEach(function(el){
+    var target=+el.getAttribute("data-count")||0;
+    if(target<2)return;
+    var t0=null;
+    function step(t){if(!t0)t0=t;var p=Math.min((t-t0)/900,1);
+      el.textContent=Math.round(target*(1-Math.pow(1-p,3)));
+      if(p<1&&document.body.contains(el))requestAnimationFrame(step);
+      else el.textContent=target;}
+    el.textContent="0";requestAnimationFrame(step);
+  });
+}
 function open(year){
   year=year||+sgParts(new Date()).year;
   var st=stats(year),ls=lines(st);
@@ -10431,24 +10524,51 @@ function open(year){
   var title=ES?("🌟 Tu año de aprendizaje "+year):("🌟 Your Year of Learning "+year);
   var sub=ES?"Nori ha mirado tu jardín y tus prácticas. Esto es lo que creciste:"
            :"Nori looked through your garden and practices. Here is what you grew:";
-  div.innerHTML='<div style="background:#fff8e6;color:#171321;max-width:520px;width:100%;max-height:88vh;overflow:auto;'
+  div.innerHTML='<style>'+SYR_CSS+'</style>'
+    +'<div class="syr-card" style="color:#171321;max-width:520px;width:100%;max-height:88vh;overflow:auto;'
     +'border:3px solid #171321;border-radius:22px;box-shadow:6px 6px 0 #171321;padding:22px">'
-    +'<h2 style="margin:0 0 6px">'+title+'</h2><p style="margin:0 0 14px">'+sub+'</p>'
-    +ls.map(function(l){return '<p style="margin:8px 0;font-size:17px">'+l.replace(/[<>&]/g,"")+'</p>'}).join("")
-    +'<p style="opacity:.75;font-size:13px">'+(ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
+    +syrConfetti()
+    +'<h2 class="syr-title" style="margin:0 0 6px">'+title+'</h2><p class="syr-sub" style="margin:0 0 14px">'+sub+'</p>'
+    +syrScene(st)+syrHero(st)
+    +ls.map(function(l,i){return '<p class="syr-line" style="--i:'+i+'">'+l.replace(/[<>&]/g,"")+'</p>'}).join("")
+    +'<p class="syr-note" style="--i:'+ls.length+'">'+(ES?"Solo cuenta lo guardado en este dispositivo. Nada inventado."
         :"Counts only what is saved on this device. Nothing invented.")+'</p>'
     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">'
-    +'<button type="button" id="syr-copy" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
+    +'<button type="button" id="syr-copy" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#ffd23f;font-weight:800;cursor:pointer">'
     +(ES?"📋 Copiar resumen":"📋 Copy summary")+'</button>'
-    +'<button type="button" id="syr-close" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#fff;font-weight:800;cursor:pointer">'
+    +'<button type="button" id="syr-replay" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#c5f6fa;font-weight:800;cursor:pointer">'
+    +(ES?"↻ Repetir animación":"↻ Replay")+'</button>'
+    +'<button type="button" id="syr-close" class="syr-btn" style="min-height:48px;padding:10px 18px;border:2.5px solid #171321;border-radius:999px;background:#fff;font-weight:800;cursor:pointer">'
     +(ES?"Cerrar":"Close")+'</button></div></div>';
   document.body.appendChild(div);
-  div.querySelector("#syr-close").onclick=function(){div.remove()};
-  div.onclick=function(e){if(e.target===div)div.remove()};
-  div.querySelector("#syr-copy").onclick=function(){
+  syrCountUp(div);
+  function closeReview(){
+    if(syrReduced()){div.remove();return}
+    div.classList.add("syr-out");
+    setTimeout(function(){div.remove()},230);
+  }
+  div.querySelector("#syr-close").onclick=closeReview;
+  div.onclick=function(e){if(e.target===div)closeReview()};
+  function replayReview(){
+    var card=div.querySelector(".syr-card");
+    var fresh=card.cloneNode(true);
+    card.parentNode.replaceChild(fresh,card);
+    wireButtons(fresh);
+    syrCountUp(div);
+  }
+  div.querySelector("#syr-replay").onclick=replayReview;
+  function wireButtons(scope){
+    scope.querySelector("#syr-close").onclick=closeReview;
+    scope.querySelector("#syr-replay").onclick=replayReview;
+    scope.querySelector("#syr-copy").onclick=copySummary;
+  }
+  function copySummary(){
     var text=title+"\n"+ls.join("\n");
     if(navigator.clipboard)navigator.clipboard.writeText(text);
-    this.textContent=ES?"✓ Copiado":"✓ Copied";};
+    this.textContent=ES?"✓ Copiado":"✓ Copied";
+    this.classList.remove("syr-copied");void this.offsetWidth;
+    this.classList.add("syr-copied");}
+  div.querySelector("#syr-copy").onclick=copySummary;
 }
 window.SonoroYearReview={open:open,stats:stats};
 /* Progress button, any time */
