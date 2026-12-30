@@ -39,7 +39,7 @@ th{background:#ffedd5}
 .pano{position:absolute;inset:-40px -260px;transition:none}
 .npc{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-size:96px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25))}
 .hud{position:absolute;top:10px;left:10px;right:10px;background:rgba(255,255,255,.94);border-radius:14px;padding:12px;font-size:20px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:#111827;color:#fff;padding:11px 18px;border-radius:999px;z-index:99;display:none;max-width:92vw;text-align:center}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:#111827;color:#fff;padding:11px 18px;border-radius:999px;z-index:99;display:none;max-width:92vw;text-align:center;pointer-events:none}
 label.tog{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #ffedd5;font-size:17px}
 label.tog input{width:auto;transform:scale(1.5)}
 .small{font-size:14px;color:#6b7280}.hidden{display:none}
@@ -1712,7 +1712,7 @@ function vHome(){
   `<button class="pcard" onclick="openPassage(${arg(x.id)})"><span class="chip ${lv.toLowerCase()}">${lv}</span> <span class="chip">${esc(x.topic)}</span>
    <div style="font-size:19px;font-weight:700;margin:6px 0">${esc(x.title)}</div><div class="small">${esc(cardSubEs(x))}</div></button>`).join("")}</div>`).join("")}
  <div class="card" id="custom"><h3>✍️ Texto propio</h3>
- <input id="ct" placeholder="Título"><textarea id="cx" rows="4" placeholder="Pega tu texto en español aquí…"></textarea>
+ <input id="ct" placeholder="Título" aria-label="Título del texto propio"><textarea id="cx" rows="4" placeholder="Pega tu texto en español aquí…" aria-label="Tu texto en español"></textarea>
  <button onclick="saveCustom()">Guardar y practicar</button>
  ${p.custom.map((c,i)=>`<p><button class="alt" onclick="openCustom(${i})">${esc(c.title)}</button> <button class="alt" style="color:#b00020" onclick="deleteCustom(${arg(c.id)})">🗑 Eliminar</button></p>`).join("")}</div>
  <div id="reader"></div>`;
@@ -1855,7 +1855,7 @@ function vScenes(){
  <button data-audio onclick="AE.playScene('${s.id}-${sceneState.turn}-0')">▶ Oír a ${esc(s.npcName)}</button>
  <button class="alt" onclick="AE.kill()">■ Parar</button>
  <h3>Tu respuesta:</h3>
- ${[0,1].map(k=>{const line=t[3+k*3];return `<button class="choice alt ${sceneState.choice===k?"sel":""}" onclick="sceneState.choice=${k};renderKeep()">
+ ${[0,1].map(k=>{const line=t[3+k*3];return `<button class="choice alt ${sceneState.choice===k?"sel":""}" aria-pressed="${sceneState.choice===k}" onclick="sceneState.choice=${k};renderKeep()">
   ${esc(line)}<div class="cap">${esc(t[5+k*3])}</div><div class="cap">${esc(t[4+k*3])}</div></button>`}).join("")}
  <button data-audio class="alt" onclick="AE.playScene('${s.id}-${sceneState.turn}-${sceneState.choice+1}')">▶ Oír mi frase (voz neural)</button>
  <div id="scenerec"></div>
@@ -2016,7 +2016,7 @@ function customPracticeHtmlEs(){
  <label>Nivel <select id="cp-level">${["A1","A2","B1","B2","C1"].map(l=>`<option${l===level?" selected":""}>${l}</option>`).join("")}</select></label>
  <label>Minutos <select id="cp-mins">${[5,10,20,30].map(m=>`<option value="${m}"${m===10?" selected":""}>${m} min</option>`).join("")}</select></label>
  <p class="small"><b>Sonidos débiles para incluir</b></p>
- <div>${DATA.drills.map((d,i)=>`<button type="button" class="alt${weakIdx.includes(i)?" sel":""}" data-cp-sound="${i}">${esc(d[0])}</button>`).join(" ")}</div>
+ <div>${DATA.drills.map((d,i)=>`<button type="button" class="alt${weakIdx.includes(i)?" sel":""}" aria-pressed="${weakIdx.includes(i)}" data-cp-sound="${i}">${esc(d[0])}</button>`).join(" ")}</div>
  ${weak.length?`<p class="small">Elegidos de tus resultados: ${weak.map(x=>esc(x.label)+" ("+Math.round(x.avg)+")").join(" · ")}</p>`:""}
  <p><button class="big" onclick="generateCustomPracticeEs()">✨ Generar mi práctica</button></p></div>`;
  if(p.customPlans.length){
@@ -2077,7 +2077,7 @@ function cpDeleteEs(id){const p=profile(),pl=(p.customPlans||[]).find(x=>x.id===
  p.customPlans=p.customPlans.filter(x=>x.id!==id);saveProfile(p);render()}
 function wireCustomPracticeEs(){
  document.querySelectorAll("[data-cp-sound]").forEach(b=>{
-  b.onclick=()=>b.classList.toggle("sel")})}
+  b.onclick=()=>{b.classList.toggle("sel");b.setAttribute("aria-pressed",b.classList.contains("sel"))}})}
 
 /* practice drills */
 function vPractice(){
@@ -2148,7 +2148,7 @@ function grammarQuiz(i){const g=DATA.grammar[i];if(!g||!g.quiz||!g.quiz.length)r
 /* words */
 function vWords(){const p=profile();
  $("#app").innerHTML=`<h2>📝 Mis palabras</h2><p class="small">Solo se añaden palabras cuando tú pulsas «A Palabras». Nada automático.</p>
- <div class="card"><input id="newword" placeholder="Palabra nueva en español"><button onclick="addWord(document.getElementById('newword').value);render()">Añadir</button></div>
+ <div class="card"><input id="newword" placeholder="Palabra nueva en español" aria-label="Palabra nueva en español"><button onclick="addWord(document.getElementById('newword').value);render()">Añadir</button></div>
  ${p.words.length?p.words.map(w=>`<div class="card"><b style="font-size:22px">${esc(w)}</b>
   ${(DATA.dict[w]||DICT_NORM[stripAccEs(w)])?`<div class="cap">${esc(profile().settings.wordTr==="zh"?(DATA.dict[w]||DICT_NORM[stripAccEs(w)])[1]:(DATA.dict[w]||DICT_NORM[stripAccEs(w)])[0])}</div>`:""}
   <button data-audio class="alt" onclick="AE.playSprite(${arg(w)})">▶ Oír</button>
@@ -2752,8 +2752,8 @@ function unifiedHtmlEs(){
   h+=localOnly
    ?`<p class="small"><b>Perfil antiguo: ${esc(user)}.</b> Escribe tu PIN/contraseña antiguo una vez (o usa Google) y todo se fusiona en una cuenta. Nada se pierde.</p>`
    :`<p class="small">Un solo inicio de sesión para todo. El progreso de invitado se fusiona.</p>`;
-  h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o correo" value="${esc(localOnly?user:"")}">
-   <input id="uni-pass-es" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')unifiedAuthEs('signin')" placeholder="Contraseña (el PIN antiguo vale)"><!-- es-audit3 -->
+  h+=`<input id="uni-user-es" autocomplete="username" placeholder="Usuario o correo" aria-label="Usuario o correo" value="${esc(localOnly?user:"")}">
+   <input id="uni-pass-es" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')unifiedAuthEs('signin')" placeholder="Contraseña (el PIN antiguo vale)" aria-label="Contraseña"><!-- es-audit3 -->
    <button onclick="unifiedAuthEs('signin')">Entrar</button>
    <button class="alt" onclick="unifiedAuthEs('create')">Crear cuenta</button>
    <button class="alt" onclick="unifiedAuthEs('google')">Continuar con Google</button>
@@ -2761,7 +2761,7 @@ function unifiedHtmlEs(){
  }
  h+=`<details style="margin-top:14px"><summary class="small">Copia de seguridad</summary>
   <button class="alt" onclick="exportData()">📤 Exportar código</button>
-  <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo"></textarea>
+  <textarea id="imp" rows="3" placeholder="Pega aquí un código de otro dispositivo" aria-label="Código de otro dispositivo"></textarea>
   <button class="alt" onclick="importData()">📥 Importar</button><div id="expout"></div></details></div>`;
  return h}
 /* auto-sync after every save (debounced, quiet) */
@@ -5572,7 +5572,7 @@ function reportHtml(){
      "El reconocimiento a veces oye mal. Corrige lo que dijiste y revisa otra vez: solo gramática; tu nota de pronunciación no cambia.")+"</p>"+
    S.turns.filter(function(t){return t.who==="user"}).map(function(t,i){
      return '<label class="small" style="display:block;margin:8px 0">'+(i+1)+'. '
-       +'<textarea class="ai-edit-turn" data-turn="'+i+'" rows="2" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:2px solid #171321;border-radius:14px">'
+       +'<textarea class="ai-edit-turn" data-turn="'+i+'" rows="2" aria-label="'+L("Edit what you said","Corrige lo que dijiste")+'" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:2px solid #171321;border-radius:14px">'
        +esc(t.editedText!=null?t.editedText:t.text)+"</textarea></label>"}).join("")+
    '<button type="button" id="ai-rescan-grammar" class="big">🔍 '
    +L("Rescan grammar","Revisar gramática otra vez")+"</button></details>"+
@@ -6069,7 +6069,7 @@ function recallHtml(){
   if(!S||!S.recallOpen)return "";
   var mine=S.turns.filter(function(t){return t.who==="user"});
   if(!mine.length)return "";
-  return '<div class="card" id="ai-recall" style="margin-top:12px;text-align:left">'+
+  return '<div class="card" id="ai-recall-card" style="margin-top:12px;text-align:left">'+
    '<h3 style="margin-top:0">↩ '+L("What you said","Lo que dijiste")+'</h3>'+
    mine.map(function(t,i){
      return '<p style="margin:6px 0;font-size:17px'+
@@ -6354,7 +6354,7 @@ function wire(){
             if(!fixes.some(function(f){return f.said===c.said}))fixes.push(c)});});
     S.report.fixes=fixes.slice(0,8);
     render();
-    var el=document.getElementById("ai-report");
+    var el=document.getElementById("ai-report-top");
     if(el)el.scrollIntoView({block:"start",behavior:"smooth"});};
   document.querySelectorAll("[data-diag-rec]").forEach(function(b){
     b.onclick=function(){var i=+b.dataset.diagRec,d=S.report&&S.report.diag[i];
@@ -7145,7 +7145,7 @@ function openWord(raw,ctx){
     if(typeof addWord==="function")addWord(info.base===info.key?info.word:(info.base||info.key));
     this.disabled=true;this.textContent="✓ Ya está en Palabras";};
   pop.onclick=function(e){if(e.target===pop)closeWord()};
-  var c=document.getElementById("wp-close");if(c)c.focus();
+  var c=document.getElementById("wp-close");if(c){try{c.focus({preventScroll:true})}catch(e){c.focus()}}
   hearWord(info.word,false);
 }
 function closeWord(){
@@ -7358,7 +7358,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
 .sonoro-simple{font-size:17px;font-weight:700;color:#44405c;margin-top:8px}
 .sonoro-note{font-size:13px;color:#5b5470;font-weight:700}
 .sonoro-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
-.sonoro-cal button{border:2px solid #171321;border-radius:12px;background:#fff;min-height:52px;
+.sonoro-cal button{border:2px solid #171321;border-radius:12px;background:#fff;color:#171321;min-height:52px;
  font-weight:900;cursor:pointer;padding:4px 2px;font-size:14px}
 .sonoro-cal button.today{outline:3px solid #5b2ee5}
 .sonoro-cal button.done{background:#d3f9d8}.sonoro-cal button.missed{background:#f1f3f5;color:#868e96}
@@ -7576,7 +7576,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
       +L("Translator","Traductor")+'">'
       +'<div class="sonoro-row" style="justify-content:space-between">'
       +'<h2>🌐 '+L("Translator","Traductor")+'</h2>'
-      +'<button type="button" class="sonoro-btn alt" id="st-close">✕</button></div>'
+      +'<button type="button" class="sonoro-btn alt" id="st-close" aria-label="'+L("Close","Cerrar")+'">✕</button></div>'
       +'<p class="sonoro-note">'+L(
         "Type Chinese, English or Spanish. Translation runs on this device where possible (Chrome Translator or OPUS-MT); nothing is sent to a translation server unless you set up your own DeepL proxy below.",
         "Escribe en chino, inglés o español. La traducción se hace en este dispositivo cuando es posible (Chrome Translator u OPUS-MT); nada se envía a un servidor salvo que configures tu propio proxy de DeepL.")+"</p>"
@@ -7586,7 +7586,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
       +'<select id="st-tgt" aria-label="'+L("To","A")+'">'+langOptions(ES?"es":"en")+"</select>"
       +'<span class="sonoro-note" id="st-count">0 / 500</span>'
       +'<span class="sonoro-note" id="st-detected"></span></div>'
-      +'<textarea id="st-input" maxlength="500" placeholder="'
+      +'<textarea id="st-input" maxlength="500" aria-label="'+L("Text to translate","Texto para traducir")+'" placeholder="'
       +L("e.g. 我昨晚睡的太晚了","ej. 我昨晚睡的太晚了")+'"></textarea>'
       +'<div class="sonoro-row"><button type="button" class="sonoro-btn primary" id="st-go">'
       +L("Translate","Traducir")+'</button>'
@@ -7817,7 +7817,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
       +L("Garden calendar","Calendario del jardín")+'">'
       +'<div class="sonoro-row" style="justify-content:space-between">'
       +"<h2>📅 "+L("Garden calendar","Calendario del jardín")+"</h2>"
-      +'<button type="button" class="sonoro-btn alt" id="cal-close">✕</button></div>'
+      +'<button type="button" class="sonoro-btn alt" id="cal-close" aria-label="'+L("Close","Cerrar")+'">✕</button></div>'
       +'<p class="sonoro-note">🔥 '+streak+" "
       +L("day streak","días de racha")+" · "+L("best","mejor")+" "+best
       +" · "+days.length+" "+L("practice days","días de práctica")
@@ -7858,7 +7858,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
                "Sin práctica este día. Una práctica lo revive."));
       };
     });
-    q("cal-close").focus();
+    try{q("cal-close").focus({preventScroll:true})}catch(e){q("cal-close").focus()}
   }
   window.SonoroGardenCalendar={open:openCalendar};
   function wireGarden(){
@@ -7893,7 +7893,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
 
 <!-- sonoro-tutorial-reminders-v1 -->
 <style>
-#sn-bell{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:80;width:52px;height:52px;border-radius:50%;border:3px solid #171321;background:#ffd166;font-size:24px;cursor:pointer;box-shadow:3px 3px 0 #171321}
+#sn-bell{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:80;width:52px;height:52px;border-radius:50%;border:3px solid #171321;background:#ffd166;color:#171321;font-size:24px;cursor:pointer;box-shadow:3px 3px 0 #171321}
 #sn-bell .n{position:absolute;top:-6px;right:-6px;background:#e03131;color:#fff;border:2px solid #fff;border-radius:999px;min-width:24px;height:24px;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;padding:0 5px}
 #sn-panel{position:fixed;inset:0;z-index:90;background:rgba(23,19,33,.55);display:flex;align-items:flex-end;justify-content:center}
 #sn-card{background:#fff;color:#171321;width:min(560px,100vw);max-height:88vh;overflow:auto;border:3px solid #171321;border-radius:26px 26px 0 0;padding:20px;box-sizing:border-box}
@@ -7902,7 +7902,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
 .sn-msg{border:2px solid #171321;border-radius:16px;padding:12px;margin:10px 0;background:#fff8e1}.sn-msg.read{opacity:.65;background:#fff}
 .sn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.sn-row button{flex:1 1 120px;min-height:56px;border:2.5px solid #171321;border-radius:999px;font-size:17px;font-weight:900;cursor:pointer;background:#ffd166;color:#171321}.sn-row button.alt{background:#fff}
 .sn-dots{display:flex;gap:7px;justify-content:center;margin:14px 0}.sn-dots i{width:11px;height:11px;border-radius:50%;border:2px solid #171321;background:#fff}.sn-dots i.on{background:#7c3aed}
-.sn-x{float:right;width:44px;height:44px;border-radius:50%;border:2.5px solid #171321;background:#fff;font-size:19px;font-weight:900;cursor:pointer}
+.sn-x{float:right;width:44px;height:44px;border-radius:50%;border:2.5px solid #171321;background:#fff;color:#171321;font-size:19px;font-weight:900;cursor:pointer}/* sonoro-es-full-audit-2026-12-30 */
 .sn-extra{border:3px solid #171321;border-radius:22px;padding:16px;margin:14px 0;background:#fff;color:#171321}
 .sn-extra label{font-size:17px;font-weight:800;display:block;margin:10px 0}.sn-extra input[type=time]{font-size:18px;padding:9px;border:2px solid #171321;border-radius:12px}
 .sn-task{border:3px solid #171321;border-radius:20px;padding:12px 14px;margin:10px auto;background:#fff;color:#171321;max-width:760px;text-align:left}
@@ -8440,7 +8440,7 @@ function openDetail(id){
   document.getElementById("eswd-mine").onclick=function(){playMine(entry)};
   document.getElementById("eswd-add").onclick=function(){
     if(typeof addWord==="function")addWord(m.phrase?clean(w.w):w.w);
-    this.textContent="✓ En Palabras";};
+    this.disabled=true;this.textContent="✓ En Palabras";};
   pop.onclick=function(e){if(e.target===pop)closeDetail()};
 }
 function closeDetail(){
@@ -8748,7 +8748,7 @@ function emailCard(){
  var p=ES?"Un correo gratis al día a tu hora de recordatorio. Te enviamos primero un enlace de confirmación; cada correo trae enlace para cancelar. Sin confirmar, no enviamos nada."
    :"One free email a day at your reminder time. We first send a confirmation link; every email has an unsubscribe link. Nothing is sent until you confirm. 每天一封免费提醒邮件，需先确认。";
  d.innerHTML="<h3 style='margin:0 0 6px'>"+h+"</h3><p style='margin:0 0 8px'>"+p+"</p>"+
- "<input id='sn-email-input' type='email' autocomplete='email' inputmode='email' placeholder='you@example.com' style='width:100%;box-sizing:border-box;min-height:48px;border:3px solid #171321;border-radius:14px;padding:10px 12px;font-size:16px'>"+
+ "<input id='sn-email-input' type='email' autocomplete='email' inputmode='email' placeholder='you@example.com' aria-label='Correo electrónico' style='width:100%;box-sizing:border-box;min-height:48px;border:3px solid #171321;border-radius:14px;padding:10px 12px;font-size:16px'>"+
  "<button id='sn-email-on'>"+(ES?"Activar por correo":"Turn on email reminders 开启")+"</button>"+
  "<button id='sn-email-test' class='alt'>"+(ES?"Enviar prueba":"Send test 发送测试")+"</button>"+
  "<button id='sn-email-off' class='alt'>"+(ES?"Desactivar":"Turn off 关闭")+"</button>"+
@@ -9016,7 +9016,7 @@ function render(resetLock){
     [["flash",ES?L("Tarjetas","Flashcards"):L("Flashcards","单词卡")],
      ["mcq",ES?L("Significado","Meaning MCQ"):L("Meaning MCQ","意思选择题")],
      ["spell",ES?L("Ortografía","Spelling"):L("Spelling","拼写")]].map(function(m){
-      return "<button type='button' data-fc-mode='"+m[0]+"' class='"+(session.mode===m[0]?"on":"")+"'>"+esc(m[1])+"</button>"}).join("")+
+      return "<button type='button' data-fc-mode='"+m[0]+"' aria-pressed='"+(session.mode===m[0])+"' class='"+(session.mode===m[0]?"on":"")+"'>"+esc(m[1])+"</button>"}).join("")+
     "<button type='button' data-fc-shuffle>🔀 "+esc(ES?L("Mezclar","Shuffle"):L("Shuffle","打乱"))+"</button></div>";
   h+="<div class='sn-meta'><span>"+esc(ES?L("Palabras","Words"):L("Words","单词"))+": "+all.length+"</span>"+
      "<span>"+esc(ES?L("Para hoy","Due"):L("Due","待复习"))+": "+due+"</span>"+
