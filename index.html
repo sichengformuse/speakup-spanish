@@ -326,8 +326,9 @@ function normalizeProfileEs(raw){
    kind:String(x.kind||"lectura").slice(0,30),
    title:String(x.title||"Práctica").slice(0,120),
    score:Math.max(0,Math.min(100,Math.round(+x.score)))}));
- p.words=(Array.isArray(p.words)?p.words:[])
-  .filter(w=>typeof w==="string"&&w.trim()&&w.trim().toLowerCase()!=="gole").slice(0,1000);
+ p.words=[...new Set((Array.isArray(p.words)?p.words:[])
+  .filter(w=>typeof w==="string"&&w.trim()&&w.trim().toLowerCase()!=="gole")
+  .map(w=>w.trim().toLowerCase()==="seo"?"ser":w))].slice(0,1000); /* sonoro-longword-wpm-seo-v1 seo was invented base of sea */
  p.custom=(Array.isArray(p.custom)?p.custom:[])
   .filter(c=>c&&typeof c==="object"&&Array.isArray(c.sents)).slice(0,100)
   .map((c,i)=>Object.assign({},c,{
@@ -817,7 +818,7 @@ function reportHtml(target,sc,blob){
  <div class="sent">${window.SonoroEsWordDetail?SonoroEsWordDetail.colouredWords(sc.words,blob||null,target):sc.words.map(x=>`<span class="w ${col(x.s)}" title="${x.s}/100">${esc(x.w)}</span>`).join(" ")}</div>
  <p class="small">Toca una palabra: nota, sonidos, tu voz y la muestra. Verde bien · amarillo casi · rojo practicar.</p>
  ${sc.wpm?`<p class="small">⏱️ Ritmo: <b>${sc.wpm} palabras por minuto</b> (${sc.wordCount} palabras en ${sc.durationSec} s grabados, pausas incluidas).</p>`:""}
- ${wpmReportGraphHtml(sc.wpm,profile().attempts.filter(x=>x.wpm>0).map(x=>({wpm:x.wpm,title:x.title,when:x.d})),[70,110],"es","Esta lectura")}
+ ${wpmReportGraphHtml(sc.wpm,profile().attempts.filter(x=>x.wpm>0).map(x=>({wpm:x.wpm,title:x.title,when:x.d,kind:x.kind})),[70,110],"es","Esta lectura","passage")}
  ${sc.completeness!=null?`<p class="small">Completitud: ${Math.round(sc.completeness)}%${sc.fluency!=null?" · Fluidez: "+Math.round(sc.fluency)+"/100":""}</p>`:""}
  ${sc.method==="phoneme"?`<p class="small">🎯 ${esc(sc.methodNote||"Corrección por fonemas en este dispositivo.")}</p>`:`<p class="small">Corrección por reconocimiento de voz (el modelo de fonemas no cargó esta vez).</p>`}
  ${sc.words.some(x=>x.phonemes&&x.phonemes.length)?`<div class="sent" style="font-size:15px">${sc.words.map(x=>`<span style="display:inline-block;margin:2px 6px 2px 0"><b>${esc(x.w)}</b> ${esc(x.ipa||"")} ${(x.phonemes||[]).map(ph=>`<span class="${col(ph.s)}" title="${ph.s}/100${ph.deleted?" · no se oyó":ph.s<80&&ph.competing?" · sonó como /"+esc(ph.competing)+"/":""}" style="border:2px solid #171321;border-radius:999px;padding:0 7px;font-weight:800">/${esc(ph.ipa)}/ ${ph.s}</span>`).join(" ")}</span>`).join("")}</div>`:``}
@@ -1827,6 +1828,7 @@ function addWord(w){/* es-audit2-fix: keep written accents; norm() stripped
  const ACC={telefono:"teléfono",habitacion:"habitación",medico:"médico",rapido:"rápido",ingles:"inglés",senor:"señor",cafe:"café",camion:"camión",cancion:"canción",avion:"avión",espana:"españa",autobus:"autobús",menu:"menú",examen:"examen"};
  if(ACC[w])w=ACC[w];
  if(!w)return toast("Escribe una palabra en español.");
+ if(w==="seo")w="ser"; /* MARKER */
  if(w==="gole")return toast("«gole» no es una palabra española; prueba «gol» o «goles».");
  const p=profile();
  /* es-audit3: accent pairs (sí/si, tú/tu, papá/papa) are different words */
@@ -2154,17 +2156,75 @@ function vWords(){const p=profile();
 function delWord(w){const p=profile();p.words=p.words.filter(x=>x!==w);saveProfile(p);renderKeep()}
 /* progress */
 
-/* sonoro-wpm-v1: WPM consistency graph. pts=[{wpm,title,when}] oldest first.
-   Band is practice guidance, not an exam standard. */
-function wpmGraphHtml(pts,band,lang){
+/* sonoro-longword-wpm-seo-v1: WPM graph, pts=[{wpm,title,when,kind}] oldest first.
+   Passage points = purple circles, scene points = teal squares,
+   legend + tooltip label every point; All/Passages/Scenes filter
+   (persisted) re-renders only this card. Band is practice guidance,
+   not an exam standard. */
+function wpmKindOf(p){
+  var k=String((p&&p.kind)||"").toLowerCase();
+  if(/escena|scene|convers|talk/.test(k))return "scene";
+  if(/lectura|secci|passage|section|reading/.test(k))return "passage";
+  if(/scene|escena/i.test(String((p&&p.title)||"")))return "scene";
+  return "passage";
+}
+function wpmGraphHtml(pts,band,lang,filter,gid){
   var es=lang==="es";
-  var head=es?"⏱️ Ritmo al hablar (palabras por minuto)":"⏱️ Reading pace (words per minute)";
+  var head=es?"⏱️ Ritmo al hablar (palabras por minuto)":"⏱️ Speaking pace (words per minute)";
   var note=es?"Medido de tu grabación real: palabras ÷ minutos grabados, pausas incluidas. La franja verde es una guía de práctica, no una nota de examen."
-             :"Measured from your real recording: passage words ÷ recorded minutes, pauses included. The green band is practice guidance, not an exam standard.";
-  if(!pts.length)return '<div class="card"><h3 class="prog-sec">'+head+'</h3><p class="small">'
-    +(es?"Graba una lectura o habla en una escena y tu ritmo aparecerá aquí. Las lecturas antiguas no tenían duración guardada, así que no se inventa nada."
-        :"Record a full reading and your pace will appear here. Older readings had no saved duration, so nothing is invented for them.")
+             :"Measured from your real recording: words ÷ recorded minutes, pauses included. The green band is practice guidance, not an exam standard.";
+  var all=(pts||[]).filter(function(p){return p&&p.wpm>0});
+  if(!filter){try{filter=localStorage.getItem("sonoro.wpmFilter")||"all"}catch(e){filter="all"}}
+  if(["all","passage","scene"].indexOf(filter)<0)filter="all";
+  if(typeof window!=="undefined"){
+    window.__wpmGraphs=window.__wpmGraphs||{};
+    if(!gid)gid="wpmg"+(++window.__wpmSeq||(window.__wpmSeq=1));
+    window.__wpmGraphs[gid]={pts:all,band:band,lang:lang};
+    if(!window.__wpmFilterWired&&typeof document!=="undefined"){
+      window.__wpmFilterWired=1;
+      document.addEventListener("click",function(e){
+        var b=e.target&&e.target.closest?e.target.closest("[data-wpmf]"):null;
+        if(!b)return;
+        var g=window.__wpmGraphs[b.dataset.wpmId];if(!g)return;
+        var f=b.dataset.wpmf;
+        try{localStorage.setItem("sonoro.wpmFilter",f)}catch(err){}
+        var card=document.getElementById(b.dataset.wpmId);if(!card)return;
+        var y=window.scrollY||0;
+        card.outerHTML=wpmGraphHtml(g.pts,g.band,g.lang,f,b.dataset.wpmId);
+        var nb=document.querySelector('[data-wpm-id="'+b.dataset.wpmId+'"][data-wpmf="'+f+'"]');
+        if(nb){try{nb.focus({preventScroll:true})}catch(err){}}
+        if((window.scrollY||0)!==y)window.scrollTo(0,y);
+      });
+    }
+  }
+  var nP=all.filter(function(p){return wpmKindOf(p)==="passage"}).length;
+  var nS=all.length-nP;
+  var btn=function(f,label,n){
+    var on=filter===f;
+    return '<button type="button" data-wpmf="'+f+'" data-wpm-id="'+gid+'" aria-pressed="'+on
+      +'" style="font:inherit;font-weight:800;border:2.5px solid #171321;border-radius:999px;'
+      +'padding:7px 13px;min-height:40px;cursor:pointer;background:'+(on?"#171321":"#fff")
+      +';color:'+(on?"#ffe45e":"#171321")+'">'+label+" ("+n+")</button>";};
+  var controls='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0" role="group" aria-label="'
+    +(es?"Filtrar ritmo":"Filter pace")+'">'
+    +btn("all",es?"Todo":"All",all.length)
+    +btn("passage",es?"● Lecturas":"● Passages",nP)
+    +btn("scene",es?"■ Escenas":"■ Scenes",nS)+"</div>"
+    +'<p class="small" style="margin:4px 0"><span style="color:#5b2ee5;font-weight:900">●</span> '
+    +(es?"lectura":"passage")+' &nbsp; <span style="color:#0f766e;font-weight:900">■</span> '
+    +(es?"escena":"scene")+"</p>";
+  var shown=all.filter(function(p){return filter==="all"||wpmKindOf(p)===filter}).slice(-20);
+  if(!shown.length)return '<div class="card" id="'+gid+'"><h3 class="prog-sec">'+head+'</h3>'
+    +controls+'<p class="small">'
+    +(!all.length
+      ?(es?"Graba una lectura o habla en una escena y tu ritmo aparecerá aquí. Las lecturas antiguas no tenían duración guardada, así que no se inventa nada."
+          :"Record a passage or speak in a scene and your pace will appear here. Older readings had no saved duration, so nothing is invented for them.")
+      :(es?(filter==="scene"?"Todavía no hay escenas con ritmo medido: habla en una escena y aparecerá aquí."
+                            :"Todavía no hay lecturas con ritmo medido: graba una lectura y aparecerá aquí.")
+          :(filter==="scene"?"No measured scene pace yet — speak in a scene and it will appear here."
+                            :"No measured passage pace yet — record a passage and it will appear here.")))
     +'</p><p class="small">'+note+'</p></div>';
+  pts=shown;
   var vals=pts.map(function(p){return p.wpm}).sort(function(a,b){return a-b});
   var med=vals[Math.floor(vals.length/2)];
   var mean=vals.reduce(function(a,b){return a+b},0)/vals.length;
@@ -2186,36 +2246,55 @@ function wpmGraphHtml(pts,band,lang){
   svg+='<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(med)+'" y2="'+Y(med)+'" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="7 5"/>'
     +'<text x="'+padL+'" y="'+(Y(med)-5)+'" font-size="12" font-weight="700" fill="#b45309">'
     +(es?"tu mediana ":"your median ")+med+'</text>';
-  if(pts.length>1)svg+='<polyline fill="none" stroke="#5b2ee5" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" points="'
-    +pts.map(function(p,i){return X(i).toFixed(1)+","+Y(p.wpm).toFixed(1)}).join(" ")+'"/>';
+  ["passage","scene"].forEach(function(kind){
+    var line=pts.map(function(p,i){return wpmKindOf(p)===kind?X(i).toFixed(1)+","+Y(p.wpm).toFixed(1):null})
+      .filter(Boolean);
+    if(line.length>1)svg+='<polyline fill="none" stroke="'+(kind==="scene"?"#0f766e":"#5b2ee5")
+      +'" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" points="'+line.join(" ")+'"/>';
+  });
   pts.forEach(function(p,i){
-    svg+='<circle cx="'+X(i)+'" cy="'+Y(p.wpm)+'" r="5.5" fill="#fff" stroke="#5b2ee5" stroke-width="3"><title>'
-      +String(p.title||"").replace(/[<>&"]/g,"")+" · "+p.wpm+" wpm</title></circle>"
-      +'<text x="'+X(i)+'" y="'+(Y(p.wpm)-11)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#171321">'+p.wpm+'</text>';});
+    var kind=wpmKindOf(p);
+    var label=(kind==="scene"?(es?"Escena":"Scene"):(es?"Lectura":"Passage"))
+      +" · "+String(p.title||"").replace(/[<>&"]/g,"")+" · "+p.wpm+" wpm";
+    if(kind==="scene")
+      svg+='<rect x="'+(X(i)-5.5)+'" y="'+(Y(p.wpm)-5.5)+'" width="11" height="11" fill="#ccfbf1" stroke="#0f766e" stroke-width="3"><title>'+label+'</title></rect>';
+    else
+      svg+='<circle cx="'+X(i)+'" cy="'+Y(p.wpm)+'" r="5.5" fill="#fff" stroke="#5b2ee5" stroke-width="3"><title>'+label+'</title></circle>';
+    svg+='<text x="'+X(i)+'" y="'+(Y(p.wpm)-11)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#171321">'+p.wpm+'</text>';});
   svg+='<text x="'+padL+'" y="'+(H-8)+'" font-size="12" fill="#555">'+(es?"antes":"earlier")+'</text>'
     +'<text x="'+(W-padR)+'" y="'+(H-8)+'" text-anchor="end" font-size="12" fill="#555">'+(es?"ahora":"now")+'</text></svg>';
   var stats=pts.length===1
-    ?(es?"Primera lectura medida: <b>"+pts[0].wpm+" ppm</b>. Graba otra para ver tu constancia."
-        :"First measured reading: <b>"+pts[0].wpm+" wpm</b>. Record another to see consistency.")
-    :(es?"Mediana <b>"+med+" ppm</b> · rango "+vals[0]+"–"+vals[vals.length-1]+" · variación "+cv+"% ("+consist+") · últimas "+pts.length+" lecturas"
-        :"Median <b>"+med+" wpm</b> · range "+vals[0]+"–"+vals[vals.length-1]+" · variation "+cv+"% ("+consist+") · last "+pts.length+" readings");
-  return '<div class="card"><h3 class="prog-sec">'+head+'</h3>'+svg
+    ?(es?"Primera medición: <b>"+pts[0].wpm+" ppm</b>. Graba otra para ver tu constancia."
+        :"First measured point: <b>"+pts[0].wpm+" wpm</b>. Record another to see consistency.")
+    :(es?"Mediana <b>"+med+" ppm</b> · rango "+vals[0]+"–"+vals[vals.length-1]+" · variación "+cv+"% ("+consist+") · últimas "+pts.length+" mediciones"
+        :"Median <b>"+med+" wpm</b> · range "+vals[0]+"–"+vals[vals.length-1]+" · variation "+cv+"% ("+consist+") · last "+pts.length+" points");
+  if(filter==="all"&&nP&&nS){
+    var medOf=function(kind){var v=all.filter(function(p){return wpmKindOf(p)===kind})
+      .map(function(p){return p.wpm}).sort(function(a,b){return a-b});
+      return v[Math.floor(v.length/2)]};
+    stats+=" · "+(es?"lecturas ":"passages ")+medOf("passage")
+      +" · "+(es?"escenas ":"scenes ")+medOf("scene");
+  }
+  return '<div class="card" id="'+gid+'"><h3 class="prog-sec">'+head+'</h3>'+controls+svg
     +'<p class="small">'+stats+'</p><p class="small">'+note+'</p></div>';
 }
 
-/* sonoro-wpm-report-v2: graph for a report: history pts + this run's measured point
-   (appended only if not already the last saved point). */
-function wpmReportGraphHtml(currentWpm,pts,band,lang,currentTitle){
-  pts=(pts||[]).slice(-19);
+/* sonoro-longword-wpm-seo-v1: graph for a report: history pts + this run's measured
+   point (appended only if not already the last saved point), kinded
+   passage/scene so labels and the filter are honest. */
+function wpmReportGraphHtml(currentWpm,pts,band,lang,currentTitle,currentKind){
+  pts=(pts||[]).slice();
   if(currentWpm>0){
     var last=pts[pts.length-1];
     var lastWhen=last?(typeof last.when==="number"?last.when:Date.parse(last.when||"")):0;
+    var kind=currentKind||wpmKindOf({title:currentTitle});
     var alreadySaved=last&&last.wpm===Math.round(currentWpm)
+      &&wpmKindOf(last)===kind
       &&lastWhen&&Math.abs(Date.now()-lastWhen)<180000;
-    if(!alreadySaved)pts.push({wpm:Math.round(currentWpm),
+    if(!alreadySaved)pts.push({wpm:Math.round(currentWpm),kind:kind,
       title:currentTitle||(lang==="es"?"Esta vez":"This time"),when:Date.now()});
   }
-  return wpmGraphHtml(pts.slice(-20),band,lang);
+  return wpmGraphHtml(pts,band,lang,"all"); /* report: current point always visible */
 }
 function wpmFromTurns(user){
   var words=0,secs=0;
@@ -2262,7 +2341,7 @@ function vProgress(){const p=profile();const a=p.attempts;
     :`<p class="small">Añade palabras tocándolas en un texto y aparecerán aquí. Tienes <b>${p.words.length}</b> guardadas.</p>`}
    ${p.words.length?`<p class="small">${p.words.length} palabra${p.words.length===1?"":"s"} guardada${p.words.length===1?"":"s"} en total.</p>`:""}</div>
  </div>
- ${wpmGraphHtml(a.filter(x=>x.wpm>0).slice(-20).map(x=>({wpm:x.wpm,title:x.title,when:x.d})),[70,110],"es")}
+ ${wpmGraphHtml(a.filter(x=>x.wpm>0).map(x=>({wpm:x.wpm,title:x.title,when:x.d,kind:x.kind})),[70,110],"es")}
  ${a.length?`<div class="card"><h3 class="prog-sec">📈 Notas recientes</h3>
    <div style="display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:22px">
    ${recent.map(x=>`<div title="${esc(x.title)}" style="flex:1;background:#5b2ee5;border:2.5px solid #171321;border-radius:8px 8px 0 0;height:${Math.max(6,x.score)}%;position:relative"><span style="position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px;font-weight:800">${x.score}</span></div>`).join("")}
@@ -2401,7 +2480,7 @@ function importData(){try{const raw=JSON.parse(decodeURIComponent(escape(atob($(
  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw 0;
  const p={attempts:[],words:[],custom:[],customPlans:[],talkReports:[],settings:{cap:"en",wordTr:"en",uiLang:"es",pageMode:"standard",litePick:null},diag:null,grammarDone:[]};
  if(Array.isArray(raw.attempts))p.attempts=raw.attempts.filter(x=>x&&isFinite(+x.score)).slice(-2000).map(x=>({id:(typeof x.id==="string"&&x.id)?x.id.slice(0,80):undefined,d:+x.d||Date.now(),kind:String(x.kind||"lectura").slice(0,30),title:String(x.title||"").slice(0,120),score:Math.max(0,Math.min(100,+x.score))}));
- if(Array.isArray(raw.words))p.words=[...new Set(raw.words.filter(x=>typeof x==="string").map(x=>(x.toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0]).filter(w=>Boolean(w)&&w!=="gole"))].slice(0,1000);/* es-audit3: keep accents */
+ if(Array.isArray(raw.words))p.words=[...new Set(raw.words.filter(x=>typeof x==="string").map(x=>(x.toLowerCase().match(/[a-záéíóúüñ]+/)||[""])[0]).filter(w=>Boolean(w)&&w!=="gole").map(w=>w==="seo"?"ser":w))].slice(0,1000);/* es-audit3: keep accents */
  if(Array.isArray(raw.custom))p.custom=raw.custom.filter(c=>c&&Array.isArray(c.sents)).slice(0,100).map((c,i)=>({id:(typeof c.id==="string"&&c.id)?c.id.slice(0,80):"custom-imp-"+Date.now()+"-"+i,title:String(c.title||"Mi texto").slice(0,120),level:String(c.level||"").slice(0,4),topic:String(c.topic||"Propio").slice(0,40),titleEn:String(c.titleEn||c.title||"Mi texto").slice(0,120),titleZh:String(c.titleZh||c.title||"Mi texto").slice(0,120),sents:c.sents.slice(0,200).map(sn=>[String((sn&&sn[0])||"").slice(0,2000),String((sn&&sn[1])||""),String((sn&&sn[2])||"")])}));
  /* audit-fix: export/import used to silently drop generated plans and
     talk reports; normalizeProfileEs sanitizes them on save */
@@ -4892,6 +4971,7 @@ function esWordPhones(raw){
       push("i",true);i++;continue}
     if(c==="i"||c==="u"){
       if(isV(n)&&STRONG.indexOf(n)>=0){push(c==="i"?"j":"w");i++;continue}
+      if((c==="i"&&n==="u")||(c==="u"&&n==="i")){push(c==="i"?"j":"w");i++;continue} /* sonoro-longword-wpm-seo-v1 iu/ui diphthong: ciudad, ruido */
       push(c,true);i++;continue}
     if(isV(c)){
       const base="áéíóú".indexOf(c)>=0?"aeiou"["áéíóú".indexOf(c)]:(c==="ü"?"u":c);
@@ -4914,10 +4994,27 @@ function esWordPhones(raw){
     let onset=stressed;
     const prevVowel=vowelIdx[vowelIdx.indexOf(stressed)-1];
     const start=prevVowel==null?0:prevVowel+1;
-    if(stressed-start>=2&&phones[stressed-1].p==="ʃ"&&phones[stressed-2].p==="t")onset=stressed-2; /* sonoro-kokoro-primary-v1 */
+    if(stressed-start>=3&&"jw".indexOf(phones[stressed-1].p)>=0&&"ɾl".indexOf(phones[stressed-2].p)>=0&&"pbtdkɡf".indexOf(phones[stressed-3].p)>=0)onset=stressed-3; /* sonoro-longword-wpm-seo-v1 legal onset */
+    else if(stressed-start>=2&&phones[stressed-1].p==="ʃ"&&phones[stressed-2].p==="t")onset=stressed-2; /* sonoro-kokoro-primary-v1 */
     else if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
     else if(stressed-start>=1)onset=stressed-1;
     phones.splice(onset,0,{p:"ˈ"});
+    /* sonoro-longword-wpm-seo-v1: long words (>=4 syllables) get secondary stress like
+       the espeak phonemes both voices trained on: first syllable, or
+       -mente / retained adjective stress. acondicionado was flat. */
+    if(vowelIdx.length>=4){
+      var _sp=vowelIdx.indexOf(stressed),_sec=-1;
+      if(/mente$/.test(w))_sec=_sp===vowelIdx.length-2?vowelIdx.length-3:vowelIdx.length-2;
+      else if(_sp>=2)_sec=0;
+      if(_sec>=0&&_sec!==_sp){
+        var _sv=vowelIdx[_sec],_pv=_sec>0?vowelIdx[_sec-1]:null;
+        var _st=_pv==null?0:_pv+1,_so=_sv;
+        if(_sv-_st>=2&&"ɾrljw".indexOf(phones[_sv-1].p)>=0)_so=_sv-2;
+        else if(_sv-_st>=1)_so=_sv-1;
+        if(_so>onset)_so++;
+        phones.splice(_so,0,{p:"ˌ"});
+      }
+    }
   }
   return phones.map(function(p){return p.p}).join("");
 }
@@ -5006,17 +5103,17 @@ function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if
   var el2=document.getElementById("voice-status");if(el2)el2.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function cacheKey(text,voice,speed){
-  return "kokoro-wasm-q8-v8-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
+  return "kokoro-wasm-q8-v9-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
 try{if(typeof caches!=="undefined")caches.delete("sonoro-es-neural-v1");caches.delete("sonoro-es-neural-v2-wasm-q8");caches.delete("sonoro-neural-audio-v1")}catch(e){}
 function persistGet(key){
   if(typeof caches==="undefined")return Promise.resolve(null);
-  return caches.open("sonoro-es-neural-v9-ear").then(function(c){
+  return caches.open("sonoro-es-neural-v10-longword").then(function(c){
     return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
   }).then(function(r){return r?r.blob():null}).catch(function(){return null});
 }
 function persistPut(key,blob){
   if(typeof caches==="undefined"||!blob)return;
-  caches.open("sonoro-es-neural-v9-ear").then(function(c){
+  caches.open("sonoro-es-neural-v10-longword").then(function(c){
     return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
       new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
   }).catch(function(){});
@@ -5554,8 +5651,8 @@ function reportHtml(){
    (typeof wpmReportGraphHtml==="function"
      ?wpmReportGraphHtml(r.wpm,(typeof profile==="function"?profile().attempts:[])
         .filter(function(x){return x.wpm>0})
-        .map(function(x){return{wpm:x.wpm,title:x.title,when:x.d}}),
-        [70,110],"es","Esta escena"):"")+
+        .map(function(x){return{wpm:x.wpm,title:x.title,when:x.d,kind:x.kind}}),
+        [70,110],"es","Esta escena","scene"):"")+
    (r.wpm?"":"<p class=\"small\">⏱️ "+L("No measured pace this scene — speak (don't type) at least a few words and your words-per-minute graph will include it.",
         "Sin ritmo medido en esta escena: habla (no escribas) unas palabras y el gráfico lo incluirá.")+"</p>")+
    "<h3>✏️ "+L("Grammar check","Revisión de gramática")+"</h3>"+
@@ -8614,6 +8711,7 @@ function ipa(raw){
    push("i",true);i++;continue}
   if(c==="i"||c==="u"){
    if(isV(n)&&STRONG.indexOf(n)>=0){push(c==="i"?"j":"w");i++;continue}
+   if((c==="i"&&n==="u")||(c==="u"&&n==="i")){push(c==="i"?"j":"w");i++;continue}
    push(c,true,"íú".indexOf(c)>=0);i++;continue}
   if(isV(c)){
    var base="áéíóú".indexOf(c)>=0?"aeiou"["áéíóú".indexOf(c)]:(c==="ü"?"u":c);
@@ -8637,7 +8735,8 @@ function ipa(raw){
   var onset=stressed;
   var prevVowel=vowelIdx[vowelIdx.indexOf(stressed)-1];
   var start=prevVowel==null?0:prevVowel+1;
-  if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
+  if(stressed-start>=3&&"jw".indexOf(phones[stressed-1].p)>=0&&"ɾl".indexOf(phones[stressed-2].p)>=0&&"pbtdkɡf".indexOf(phones[stressed-3].p)>=0)onset=stressed-3;
+  else if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
   else if(stressed-start>=1)onset=stressed-1;
   phones.splice(onset,0,{p:"ˈ"});
  }
@@ -9031,12 +9130,49 @@ function meaningLabel(c){
  if(fcFailed[c.word])return ES?L("Significado no guardado","Meaning not saved yet"):L("Meaning not saved yet","还没有保存意思");
  return ES?L("Cargando significado…","Loading meaning…"):L("Loading meaning…","正在加载意思…");
 }
+
+/* sonoro-longword-wpm-seo-v1: purge/migrate saved "seo" garbage (invented base of sea)
+   to "ser" (to be / 是): SRS record merged, meaning caches purged
+   of seo and sEO-style garbage. ES only; EN SEO is a real acronym. */
+var fcSeoPurged=false;
+function purgeSeoGarbage(){
+  if(!ES||fcSeoPurged)return;fcSeoPurged=true;
+  try{
+    var srs=loadSrs();
+    if(srs.seo){
+      var a=srsFor(srs,"seo"),b=srsFor(srs,"ser");
+      srs.ser={box:Math.max(a.box,b.box),
+        due:Math.min(a.due||Infinity,b.due||Infinity)===Infinity?0:Math.min(a.due||Infinity,b.due||Infinity),
+        seen:(a.seen||0)+(b.seen||0),right:(a.right||0)+(b.right||0),
+        last:Math.max(a.last||0,b.last||0)};
+      delete srs.seo;saveSrs(srs);
+    }
+    var cache=fcCache(),dirty=false;
+    Object.keys(cache).forEach(function(k){
+      var m=cache[k]&&(cache[k].meaning||"");
+      if(k.toLowerCase()==="seo"||/^[a-z][A-Z]+$/.test(String(m).trim())){
+        delete cache[k];dirty=true}});
+    if(dirty)fcSaveCache(cache);
+    var drop=[];
+    for(var i=0;i<localStorage.length;i++){
+      var key=localStorage.key(i)||"";
+      if(key.indexOf("sonoro-word-meaning")===0
+        &&(/\|seo$/.test(key)||/^[a-z][A-Z]+$/.test(String(localStorage.getItem(key)||"").trim())))
+        drop.push(key);
+    }
+    drop.forEach(function(k){localStorage.removeItem(k)});
+  }catch(e){}
+}
 function cards(){
+  purgeSeoGarbage();
   var out=[];
   try{
     if(ES){
       var p=profile();
+      var seenW={};
       (p.words||[]).forEach(function(w){
+        if(String(w).toLowerCase()==="seo")w="ser"; /* sonoro-longword-wpm-seo-v1 */
+        if(seenW[w])return;seenW[w]=1;
         var d=null;try{d=DATA.dict[w]||DATA.dict[String(w).toLowerCase()]||DICT_NORM[stripAccEs(w)]||FC_EXTRA[String(w).toLowerCase()]}catch(e){}
         var cached=fcCache()[w];if(!d&&cached)d=[cached.meaning||"",cached.zh||""];
         var ip="";try{ip=ipa(w)}catch(e){}
@@ -9418,6 +9554,7 @@ function esPiperWordPhones(raw){
       push("i",true);i++;continue}
     if(c==="i"||c==="u"){
       if(isV(n)&&STRONG.indexOf(n)>=0){push(c==="i"?"j":"w");i++;continue}
+      if((c==="i"&&n==="u")||(c==="u"&&n==="i")){push(c==="i"?"j":"w");i++;continue} /* sonoro-longword-wpm-seo-v1 iu/ui diphthong: ciudad, ruido */
       push(c,true);i++;continue}
     if(isV(c)){
       const base="áéíóú".indexOf(c)>=0?"aeiou"["áéíóú".indexOf(c)]:(c==="ü"?"u":c);
@@ -9440,10 +9577,27 @@ function esPiperWordPhones(raw){
     let onset=stressed;
     const prevVowel=vowelIdx[vowelIdx.indexOf(stressed)-1];
     const start=prevVowel==null?0:prevVowel+1;
-    if(stressed-start>=2&&phones[stressed-1].p==="ʃ"&&phones[stressed-2].p==="t")onset=stressed-2; /* sonoro-kokoro-primary-v1 */
+    if(stressed-start>=3&&"jw".indexOf(phones[stressed-1].p)>=0&&"ɾl".indexOf(phones[stressed-2].p)>=0&&"pbtdkɡf".indexOf(phones[stressed-3].p)>=0)onset=stressed-3; /* sonoro-longword-wpm-seo-v1 legal onset */
+    else if(stressed-start>=2&&phones[stressed-1].p==="ʃ"&&phones[stressed-2].p==="t")onset=stressed-2; /* sonoro-kokoro-primary-v1 */
     else if(stressed-start>=2&&"ɾrljw".indexOf(phones[stressed-1].p)>=0)onset=stressed-2;
     else if(stressed-start>=1)onset=stressed-1;
     phones.splice(onset,0,{p:"ˈ"});
+    /* sonoro-longword-wpm-seo-v1: long words (>=4 syllables) get secondary stress like
+       the espeak phonemes both voices trained on: first syllable, or
+       -mente / retained adjective stress. acondicionado was flat. */
+    if(vowelIdx.length>=4){
+      var _sp=vowelIdx.indexOf(stressed),_sec=-1;
+      if(/mente$/.test(w))_sec=_sp===vowelIdx.length-2?vowelIdx.length-3:vowelIdx.length-2;
+      else if(_sp>=2)_sec=0;
+      if(_sec>=0&&_sec!==_sp){
+        var _sv=vowelIdx[_sec],_pv=_sec>0?vowelIdx[_sec-1]:null;
+        var _st=_pv==null?0:_pv+1,_so=_sv;
+        if(_sv-_st>=2&&"ɾrljw".indexOf(phones[_sv-1].p)>=0)_so=_sv-2;
+        else if(_sv-_st>=1)_so=_sv-1;
+        if(_so>onset)_so++;
+        phones.splice(_so,0,{p:"ˌ"});
+      }
+    }
   }
   return phones.map(function(p){return p.p}).join("");
 }
@@ -9526,10 +9680,10 @@ function piperEsIds(text){
 function piperEsGenerate(text,speed){
  text=String(text||"").trim();
  if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sample-audio: sea. */
- var key="piper-sharvard-f-v2|"+(speed||1)+"|"+text;
+ var key="piper-sharvard-f-v3|"+(speed||1)+"|"+text;
  if(piperEs.cache[key])return Promise.resolve(piperEs.cache[key]);
  if(!piperEs.__persistChecked){piperEs.__persistChecked={};}
- if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v6-ear").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
+ if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v7-longword").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
  if(piperEs.inflight[key])return piperEs.inflight[key];
  if(Date.now()-piperEs.failedAt<60000&&piperEs.failedAt)
    return Promise.reject(new Error("Piper ES cooling down"));
@@ -9545,7 +9699,7 @@ function piperEsGenerate(text,speed){
    w.postMessage({type:"generate",id:id,ids:ids,lengthScale:1/(speed||1)});
  }).then(function(blob){
    piperEs.cache[key]=blob;
-   if("caches" in window)caches.open("sonoro-piper-es-audio-v6-ear").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
+   if("caches" in window)caches.open("sonoro-piper-es-audio-v7-longword").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
    var ks=Object.keys(piperEs.cache);
    while(ks.length>60)delete piperEs.cache[ks.shift()];
    return blob;});
@@ -10105,14 +10259,14 @@ function wrapPiper(){
     text=String(text||"").trim();
     if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sea -> sea. */
     var key="https://sonoro.invalid/piper-es/"+encodeURIComponent((speed||1)+"|"+text);
-    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v6-ear")
+    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v7-longword")
       .then(function(c){return c.match(key)}).then(function(r){
         return r?r.blob():null}).catch(function(){return null})
       :Promise.resolve(null);
     return hitP.then(function(hit){
       if(hit)return hit;
       return orig(text,speed).then(function(blob){
-        if("caches" in window)caches.open("sonoro-piper-es-audio-v6-ear")
+        if("caches" in window)caches.open("sonoro-piper-es-audio-v7-longword")
           .then(function(c){return c.put(key,new Response(blob.slice(0),
             {headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
         return blob;});});
