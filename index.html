@@ -4883,7 +4883,7 @@ function esWordPhones(raw){
     if(c==="ñ"){push("ɲ");i++;continue}
     if(c==="c"){push("eiéí".indexOf(n)>=0?"s":"k");i++;continue} /* sonoro-seseo-voice-v1 */
     if(c==="z"){push("s");i++;continue}
-    if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||w[i-1]==="r"||w[i-1]==="l")?"ɣ":"ɡ"));i++;continue}
+    if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
     if(c==="j"){push("x");i++;continue}
     if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else{push("k");push("s")}i++;continue}
     if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
@@ -4928,12 +4928,17 @@ function spanishPhonemes(text){
   let t=String(text||"").replace(/\d+/g,function(m){return esNumWords(m)});
   t=t.replace(/[¿¡]/g,"");
   const parts=t.split(/(\s+|[.,;:!?…—()"«»“”]+)/);
-  return parts.map(function(part){
+  var out=parts.map(function(part){
     if(!part)return "";
     if(/^\s+$/.test(part))return " ";
     if(/^[.,;:!?…—()"«»“”]+$/.test(part))return part.replace(/[()«»“”]/g,'"');
     return part.split("-").map(esWordPhones).join(" ");
   }).join("").replace(/\s+([.,;:!?…])/g,"$1").replace(/\s+/g," ").trim();
+  /* sonoro-allophone-shortword-v1: isolated short word = citation form; soft allophones
+     are realised unreliably alone (vida), harden to stops. Sentences
+     keep natural softening; IPA/grading untouched. */
+  if(/^[^\s]+$/.test(t.trim()))out=out.replace(/β/g,"b").replace(/ð/g,"d").replace(/ɣ/g,"ɡ");
+  return out;
 }
 async function gen(d){
   const tts=await ensure();const t0=Date.now();
@@ -5004,17 +5009,17 @@ function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if
   var el2=document.getElementById("voice-status");if(el2)el2.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function cacheKey(text,voice,speed){
-  return "kokoro-wasm-q8-v6-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
+  return "kokoro-wasm-q8-v8-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
 try{if(typeof caches!=="undefined")caches.delete("sonoro-es-neural-v1");caches.delete("sonoro-es-neural-v2-wasm-q8");caches.delete("sonoro-neural-audio-v1")}catch(e){}
 function persistGet(key){
   if(typeof caches==="undefined")return Promise.resolve(null);
-  return caches.open("sonoro-es-neural-v7-g2p").then(function(c){
+  return caches.open("sonoro-es-neural-v9-ear").then(function(c){
     return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
   }).then(function(r){return r?r.blob():null}).catch(function(){return null});
 }
 function persistPut(key,blob){
   if(typeof caches==="undefined"||!blob)return;
-  caches.open("sonoro-es-neural-v7-g2p").then(function(c){
+  caches.open("sonoro-es-neural-v9-ear").then(function(c){
     return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
       new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
   }).catch(function(){});
@@ -6901,7 +6906,24 @@ beber:["to drink","喝","tomar líquido"],
 aprender:["to learn","学习；学会","saber algo nuevo"],
 comprender:["to understand","理解；明白","entender algo"],
 responder:["to answer","回答","contestar una pregunta"],
-vender:["to sell","卖","dar algo por dinero"]}; /* sonoro-wordctx-v1 */
+vender:["to sell","卖","dar algo por dinero"],
+/* sonoro-ear-verbs-v1: -ear verbs; pasea is pasear, never paseo */
+pasear:["to stroll / go for a walk","散步","caminar despacio por placer"],
+plantear:["to raise / pose (a question)","提出","presentar una pregunta o idea"],
+desear:["to wish / want","希望；想要","querer que algo pase"],
+crear:["to create / make","创造；创建","hacer algo nuevo"],
+emplear:["to use / employ","使用；雇用","usar algo; dar trabajo"],
+golpear:["to hit / knock","打；敲","dar un golpe"],
+rodear:["to surround / go around","围绕；绕行","estar o ir alrededor"],
+planear:["to plan","计划","preparar un plan"],
+pelear:["to fight / quarrel","打架；争吵","luchar o discutir"],
+marear:["to make dizzy / feel sick","使头晕","sentirse mal, con mareo"],
+teclear:["to type (on a keyboard)","打字","escribir con el teclado"],
+ojear:["to glance at","瞥一眼","mirar rápido"],
+hojear:["to leaf through / browse","翻阅","mirar las páginas rápido"],
+voltear:["to turn over / flip","翻转","dar la vuelta a algo"],
+bloquear:["to block","堵住；屏蔽","cerrar el paso"],
+poseer:["to own / possess","拥有","tener algo como tuyo"]}; /* sonoro-wordctx-v1 */
 var IRREG_FORM_ES={};
 function addFormsEs(base,forms){forms.split(" ").forEach(function(f){
   if(f)IRREG_FORM_ES[stripAcc(f)]=base;});}
@@ -6939,7 +6961,7 @@ addFormsEs("costar","cuesta cuestan costaba costaban costó costaron cueste cues
 addFormsEs("parecer","parezco pareces parece parecemos parecéis parecen parecía pareciste pareció parecieron parezca parezcan pareciendo parecido");
 addFormsEs("oir","oigo oyes oye oímos oís oyen oía oíste oyó oyeron oiga oigan oyendo oído");
 addFormsEs("leer","leo lees lee leemos leéis leen leía leí leíste leyó leyeron lea lean leyendo leído");
-addFormsEs("creer","creo crees cree creemos creéis creen creía creí creíste creyó creyeron crea crean creyendo creído");
+addFormsEs("creer","creo crees cree creemos creéis creen creía creí creíste creyó creyeron creyendo creído"); /* sonoro-ear-verbs-v1 crea/crean ambiguous */
 addFormsEs("caer","caigo caes cae caemos caéis caen caía caí caíste cayó cayeron caiga caigan cayendo caído");
 addFormsEs("construir","construyo construyes construye construimos construís construyen construía construí construiste construyó construyeron construya construyan construyendo construido");
 addFormsEs("huir","huyo huyes huye huimos huís huyen huía huí huiste huyó huyeron huya huyan huyendo huido");
@@ -6954,7 +6976,9 @@ todavia:["still / yet","还；仍然","hasta ahora; aún"],
 ciencia:["science","科学","estudio de la naturaleza"],ciencias:["science / sciences","科学","estudio de la naturaleza"],
 idioma:["language","语言","lengua para hablar"],idiomas:["languages","语言","lenguas para hablar"],
 futuro:["future","未来；将来","el tiempo que viene"],
-necesito:["I need","我需要","yo necesito algo"]};
+necesito:["I need","我需要","yo necesito algo"],
+crea:["creates (crear) / believe (creer, subjunctive), según la frase","创造；相信（看句子）","forma de crear o de creer, según la frase"],
+crean:["create (crear) / believe (creer, subjunctive), según la frase","创造；相信（看句子）","forma de crear o de creer, según la frase"]};
 
 function lookupWord(raw){
   var w=String(raw||"").trim(),low=w.toLowerCase().replace(/^[¿¡"'«(]+|[.,;:!?%"'»)]+$/g,""),key=stripAcc(w);
@@ -6996,6 +7020,7 @@ function lookupWord(raw){
   if(EXTRA_ES[key]){entry=[EXTRA_ES[key][0],EXTRA_ES[key][1]];
     return{word:w,key:key,base:key,entry:entry,simple:EXTRA_ES[key][2],verified:true};}
   entry=dict[low]||dict[key]||normMap[key]||null;
+  if(!entry&&IRREG_BASE_ES[key])entry=entryFor(key); /* sonoro-ear-verbs-v1 */
   if(!entry&&ENCL[low]){var eb=ENCL[low],ee=entryFor(eb);
     if(ee||simpleFor(eb)){base=eb;entry=ee;}}
   if(!entry&&FORM_ES[key]){var fb=FORM_ES[key],fe=entryFor(fb);
@@ -8481,7 +8506,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
    scene-card dedupe, stored gole purge. Spotlight tutorial untouched. */
 (function(){
 "use strict";
-var IPA_TABLE={"conversación":"konβeɾsaˈsjon","sencilla":"senˈsiʝa",
+var IPA_TABLE={"pasea":"paˈsea","pasear":"paseˈaɾ","paseo":"paˈseo","plantea":"planˈtea","desear":"deseˈaɾ","crear":"kɾeˈaɾ","conversación":"konβeɾsaˈsjon","sencilla":"senˈsiʝa",
  "sencillo":"senˈsiʝo","llegaré":"ʝeɣaˈɾe","nivel":"niˈβel",
  "rápido":"ˈrapiðo","rapido":"ˈrapiðo"};
 function ipa(raw){
@@ -8503,7 +8528,7 @@ function ipa(raw){
   if(c==="ñ"){push("ɲ");i++;continue}
   if(c==="c"){push("eiéí".indexOf(n)>=0?"s":"k");i++;continue}
   if(c==="z"){push("s");i++;continue}
-  if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||w[i-1]==="r"||w[i-1]==="l")?"ɣ":"ɡ"));i++;continue}
+  if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
   if(c==="j"){push("x");i++;continue}
   if(c==="x"){push("k");push("s");i++;continue}
   if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
@@ -9307,7 +9332,7 @@ function esPiperWordPhones(raw){
     if(c==="ñ"){push("ɲ");i++;continue}
     if(c==="c"){push("eiéí".indexOf(n)>=0?"s":"k");i++;continue} /* sonoro-seseo-voice-v1 */
     if(c==="z"){push("s");i++;continue}
-    if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||w[i-1]==="r"||w[i-1]==="l")?"ɣ":"ɡ"));i++;continue}
+    if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
     if(c==="j"){push("x");i++;continue}
     if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else{push("k");push("s")}i++;continue}
     if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
@@ -9352,12 +9377,14 @@ function esPiperPhonemes(text){
   let t=String(text||"").replace(/\d+/g,function(m){return esPiperNumWords(m)});
   t=t.replace(/[¿¡]/g,"");
   const parts=t.split(/(\s+|[.,;:!?…—()"«»“”]+)/);
-  return parts.map(function(part){
+  var out=parts.map(function(part){
     if(!part)return "";
     if(/^\s+$/.test(part))return " ";
     if(/^[.,;:!?…—()"«»“”]+$/.test(part))return part.replace(/[()«»“”]/g,'"');
     return part.split("-").map(esPiperWordPhones).join(" ");
   }).join("").replace(/\s+([.,;:!?…])/g,"$1").replace(/\s+/g," ").trim();
+  if(/^[^\s]+$/.test(t.trim()))out=out.replace(/β/g,"b").replace(/ð/g,"d").replace(/ɣ/g,"ɡ"); /* sonoro-allophone-shortword-v1 */
+  return out;
 }
 var PIPER_ES_URL="https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx";
 var PIPER_ES_ID_MAP={"_": [0], "^": [1], "$": [2], " ": [3], "!": [4], "'": [5], "(": [6], ")": [7], ",": [8], "-": [9], ".": [10], ":": [11], ";": [12], "?": [13], "a": [14], "b": [15], "c": [16], "d": [17], "e": [18], "f": [19], "h": [20], "i": [21], "j": [22], "k": [23], "l": [24], "m": [25], "n": [26], "o": [27], "p": [28], "q": [29], "r": [30], "s": [31], "t": [32], "u": [33], "v": [34], "w": [35], "x": [36], "y": [37], "z": [38], "æ": [39], "ç": [40], "ð": [41], "ø": [42], "ħ": [43], "ŋ": [44], "œ": [45], "ǀ": [46], "ǁ": [47], "ǂ": [48], "ǃ": [49], "ɐ": [50], "ɑ": [51], "ɒ": [52], "ɓ": [53], "ɔ": [54], "ɕ": [55], "ɖ": [56], "ɗ": [57], "ɘ": [58], "ə": [59], "ɚ": [60], "ɛ": [61], "ɜ": [62], "ɞ": [63], "ɟ": [64], "ɠ": [65], "ɡ": [66], "ɢ": [67], "ɣ": [68], "ɤ": [69], "ɥ": [70], "ɦ": [71], "ɧ": [72], "ɨ": [73], "ɪ": [74], "ɫ": [75], "ɬ": [76], "ɭ": [77], "ɮ": [78], "ɯ": [79], "ɰ": [80], "ɱ": [81], "ɲ": [82], "ɳ": [83], "ɴ": [84], "ɵ": [85], "ɶ": [86], "ɸ": [87], "ɹ": [88], "ɺ": [89], "ɻ": [90], "ɽ": [91], "ɾ": [92], "ʀ": [93], "ʁ": [94], "ʂ": [95], "ʃ": [96], "ʄ": [97], "ʈ": [98], "ʉ": [99], "ʊ": [100], "ʋ": [101], "ʌ": [102], "ʍ": [103], "ʎ": [104], "ʏ": [105], "ʐ": [106], "ʑ": [107], "ʒ": [108], "ʔ": [109], "ʕ": [110], "ʘ": [111], "ʙ": [112], "ʛ": [113], "ʜ": [114], "ʝ": [115], "ʟ": [116], "ʡ": [117], "ʢ": [118], "ʲ": [119], "ˈ": [120], "ˌ": [121], "ː": [122], "ˑ": [123], "˞": [124], "β": [125], "θ": [126], "χ": [127], "ᵻ": [128], "ⱱ": [129], "0": [130], "1": [131], "2": [132], "3": [133], "4": [134], "5": [135], "6": [136], "7": [137], "8": [138], "9": [139], "̧": [140], "̃": [141], "̪": [142], "̯": [143], "̩": [144], "ʰ": [145], "ˤ": [146], "ε": [147], "↓": [148], "#": [149], "\"": [150], "↑": [151], "̺": [152], "̻": [153], "g": [154], "ʦ": [155], "X": [156], "̝": [157], "̊": [158], "ɝ": [159], "ʷ": [160], "aɪ": [161], "aʊ": [162], "ɔɪ": [163], "eɪ": [164], "oʊ": [165]};
@@ -9425,10 +9452,10 @@ function piperEsIds(text){
 function piperEsGenerate(text,speed){
  text=String(text||"").trim();
  if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sample-audio: sea. */
- var key="piper-sharvard-f|"+(speed||1)+"|"+text;
+ var key="piper-sharvard-f-v2|"+(speed||1)+"|"+text;
  if(piperEs.cache[key])return Promise.resolve(piperEs.cache[key]);
  if(!piperEs.__persistChecked){piperEs.__persistChecked={};}
- if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v4-g2p").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
+ if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v6-ear").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
  if(piperEs.inflight[key])return piperEs.inflight[key];
  if(Date.now()-piperEs.failedAt<60000&&piperEs.failedAt)
    return Promise.reject(new Error("Piper ES cooling down"));
@@ -9444,7 +9471,7 @@ function piperEsGenerate(text,speed){
    w.postMessage({type:"generate",id:id,ids:ids,lengthScale:1/(speed||1)});
  }).then(function(blob){
    piperEs.cache[key]=blob;
-   if("caches" in window)caches.open("sonoro-piper-es-audio-v4-g2p").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
+   if("caches" in window)caches.open("sonoro-piper-es-audio-v6-ear").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
    var ks=Object.keys(piperEs.cache);
    while(ks.length>60)delete piperEs.cache[ks.shift()];
    return blob;});
@@ -10004,14 +10031,14 @@ function wrapPiper(){
     text=String(text||"").trim();
     if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sea -> sea. */
     var key="https://sonoro.invalid/piper-es/"+encodeURIComponent((speed||1)+"|"+text);
-    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v4-g2p")
+    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v6-ear")
       .then(function(c){return c.match(key)}).then(function(r){
         return r?r.blob():null}).catch(function(){return null})
       :Promise.resolve(null);
     return hitP.then(function(hit){
       if(hit)return hit;
       return orig(text,speed).then(function(blob){
-        if("caches" in window)caches.open("sonoro-piper-es-audio-v4-g2p")
+        if("caches" in window)caches.open("sonoro-piper-es-audio-v6-ear")
           .then(function(c){return c.put(key,new Response(blob.slice(0),
             {headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
         return blob;});});
