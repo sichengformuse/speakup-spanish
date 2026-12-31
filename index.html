@@ -1852,12 +1852,9 @@ function vScenes(){
  <div class="hud">💬 ${esc(t[0])}<div class="cap">${esc(t[2])}</div><div class="cap">${esc(t[1])}</div></div>
  <div class="npc">${s.npc}</div></div>
  <p class="small">↔ Arrastra para mirar · Turno ${sceneState.turn+1} de ${s.turns.length}</p>
- <button data-audio onclick="AE.playScene('${s.id}-${sceneState.turn}-0')">▶ Oír a ${esc(s.npcName)}</button>
- <button class="alt" onclick="AE.kill()">■ Parar</button>
  <h3>Tu respuesta:</h3>
  ${[0,1].map(k=>{const line=t[3+k*3];return `<button class="choice alt ${sceneState.choice===k?"sel":""}" aria-pressed="${sceneState.choice===k}" onclick="sceneState.choice=${k};renderKeep()">
   ${esc(line)}<div class="cap">${esc(t[5+k*3])}</div><div class="cap">${esc(t[4+k*3])}</div></button>`}).join("")}
- <button data-audio class="alt" onclick="AE.playScene('${s.id}-${sceneState.turn}-${sceneState.choice+1}')">▶ Oír mi frase (voz neural)</button>
  <div id="scenerec"></div>
  <button class="big" onclick="nextTurn()">${sceneState.turn<2?"Siguiente turno →":"Terminar escena ✓"}</button>`;
  $("#scenerec").innerHTML=recordUI(t[3+sceneState.choice*3],(sc)=>{
@@ -5139,7 +5136,7 @@ function playBlob(blob,gen){
     var iv=setInterval(function(){if(gen!==neural.gen)fin(false)},200);
     a.onended=function(){fin(true)};
     a.onerror=function(){fin(false)};
-    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){if(gen===neural.gen){window.__sonoroPendingReplay=function(){return playBlob(blob,gen)};setVoiceStatus(L("🔇 Tap ▶ Hear NPC","🔇 Toca ▶ Oír al NPC"))}fin(false)});
+    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){if(gen===neural.gen){window.__sonoroPendingReplay=function(){return playBlob(blob,gen)};setVoiceStatus(L("🔇 Tap ▶ Hear again","🔇 Toca ▶ Oír otra vez"))}fin(false)});
   });
 }
 
@@ -5314,7 +5311,7 @@ function bubble(who,text,engine){
                  "background:#fff;color:#171321;border-bottom-left-radius:6px")+'">'+
    (who==="npc"?esc(S.npc)+" · ":"")+(typeof window!=="undefined"&&window.SonoroWordify?window.SonoroWordify(text):esc(text))+
    (engine?'<div style="font-size:12px;opacity:.65;font-weight:700;margin-top:4px">'+esc(engine)+"</div>":"")+"</div></div>"}
-var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-diag{margin-top:16px;text-align:left}.ai-diag-row{border:2px dashed #171321;border-radius:18px;padding:12px 14px;margin:10px 0}.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n</style>';
+var AI_CSS='<style id="ai-scenes-css">\n.ai-stage{position:relative;overflow:hidden;border-radius:28px;border:3px solid #171321;box-shadow:6px 6px 0 #171321;min-height:300px;padding:26px 20px 22px;color:#fff;text-align:center;animation:aiDolly .9s cubic-bezier(.2,.9,.25,1) both;contain:layout paint;transform:translateZ(0)}\n@keyframes aiDolly{from{transform:scale(1.02)}to{transform:scale(1)}}\n.ai-stage:before,.ai-stage:after{content:"";position:absolute;left:0;right:0;height:14px;background:#171321;z-index:3}\n.ai-stage:before{top:0}.ai-stage:after{bottom:0}\n.ai-blob{position:absolute;border-radius:50%;opacity:.35;will-change:transform;animation:aiFloat 7s ease-in-out infinite alternate}\n@keyframes aiFloat{from{transform:translateY(-14px) scale(1)}to{transform:translateY(18px) scale(1.12)}}\n.ai-mote{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;opacity:.7;will-change:transform,opacity;animation:aiMote 5s linear infinite}\n@keyframes aiMote{from{transform:translateY(30px);opacity:0}25%{opacity:.85}to{transform:translateY(-90px);opacity:0}}\n.ai-npc{position:relative;z-index:2;width:128px;height:128px;margin:14px auto 6px;border-radius:50%;background:rgba(255,255,255,.92);border:4px solid #171321;box-shadow:0 14px 30px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:64px;animation:aiBob 2.6s ease-in-out infinite}\n@keyframes aiBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}\n.ai-stage.ai-talking .ai-npc{animation:aiTalk .38s ease-in-out infinite}\n@keyframes aiTalk{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.05)}}\n.ai-ring{position:absolute;inset:-14px;border-radius:50%;border:4px solid rgba(255,255,255,.85);opacity:0;pointer-events:none}\n.ai-stage.ai-talking .ai-ring{animation:aiRing 1.1s ease-out infinite}\n.ai-stage.ai-talking .ai-ring.r2{animation-delay:.38s}\n@keyframes aiRing{from{transform:scale(.82);opacity:.9}to{transform:scale(1.35);opacity:0}}\n.ai-npcname{position:relative;z-index:2;font-weight:900;font-size:24px;text-shadow:0 2px 10px rgba(0,0,0,.45)}\n.ai-line{position:relative;z-index:2;max-width:640px;margin:14px auto 4px;background:#fff;color:#171321;border:3px solid #171321;border-radius:22px;box-shadow:4px 4px 0 #171321;padding:16px 20px;font-size:23px;line-height:1.45;font-weight:700}\n.ai-goal{display:inline-block;margin-top:12px;background:rgba(23,19,33,.55);border-radius:999px;padding:8px 16px;font-size:16px;font-weight:700;position:relative;z-index:2}\n.ai-steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 4px;font-weight:900;font-size:17px}\n.ai-steps span{background:#fff7e6;border:2.5px solid #171321;border-radius:999px;padding:8px 14px;box-shadow:3px 3px 0 #171321}\n.ai-bigbtn{font-size:21px!important;padding:16px 22px!important;border-radius:999px!important;min-height:64px}\n.ai-diag{margin-top:16px;text-align:left}.ai-diag-row{border:2px dashed #171321;border-radius:18px;padding:12px 14px;margin:10px 0}.ai-log2{background:#fff;border:2.5px solid #171321;border-radius:24px;box-shadow:5px 5px 0 #171321;padding:14px 16px;max-height:36vh;overflow:auto;margin-top:14px}\n@media (prefers-reduced-motion:reduce){.ai-stage,.ai-npc,.ai-blob,.ai-mote,.ai-ring{animation:none!important}}\n\n/* sonoro-scene-jolt-v2: reserved heights, no layout shift while recording */\n#app{overflow-anchor:none}\n.ai-stage .ai-line{min-height:96px;display:flex;align-items:center;justify-content:center}\n#ai-interim{height:96px;overflow-y:auto;overflow-anchor:none}\n.ai-status{min-height:56px;display:flex;align-items:center;justify-content:center}\n.ai-primary,.scene-controls{min-height:76px;align-content:flex-start}\n.ai-log2{height:32vh}\n.ai-goalsteps{min-height:44px;align-content:flex-start}</style>';
 function render(){ /* sonoro-jolt-grammar-v1 */
   var app=document.getElementById("app");if(!app||!S)return;
   var _keepY=window.scrollY||0;
@@ -5353,8 +5350,7 @@ function render(){ /* sonoro-jolt-grammar-v1 */
    '</div>'+
    '<p class="small ai-hint" style="font-size:16px;text-align:center;margin:6px 0">'+
      L("Say anything — you will never be interrupted; pause any time.",
-       "Di lo que quieras: nunca te interrumpirá; pausa cuando quieras.")+
-     ' <span id="ai-voicestatus" style="font-weight:800"></span></p>'+
+       "Di lo que quieras: nunca te interrumpirá; pausa cuando quieras.")+'</p>'+
    '<div id="ai-engine" class="small" style="text-align:center;font-weight:800;margin:4px 0">'+esc(liveEngineLabel())+"</div>"+
    (S._engine==="optin"?'<div style="text-align:center;margin:6px 0"><button type="button" id="ai-live-optin" class="big ai-bigbtn">'+L("🧠 Turn on live AI (one-time ~1 GB download, then cached on this device)","🧠 Activar IA en vivo (descarga única de ~1 GB, luego queda guardada en tu dispositivo)")+"</button></div>":"")+
    (S.report?'<div id="ai-report-top">'+reportHtml()+"</div>":"")+
@@ -5364,7 +5360,6 @@ function render(){ /* sonoro-jolt-grammar-v1 */
        L("Done — your turn","Listo — tu turno")+"</button>"
      :'<button type="button" id="ai-mic" class="big ai-bigbtn"'+(S.ended?" disabled":"")+'>🎤 '+
        L("Start speaking","Empezar a hablar")+"</button>")+
-   '<button type="button" id="ai-hear" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>▶ '+L("Hear NPC","Oír al NPC")+'</button>'+
    '<button type="button" id="ai-recall" class="alt ai-bigbtn"'+
      (S.turns.some(function(t){return t.who==="user"})?"":" disabled")+'>↩ '+
      L("Recall what I said","Recordar lo que dije")+'</button>'+
@@ -5372,12 +5367,9 @@ function render(){ /* sonoro-jolt-grammar-v1 */
      L("Help me out — pause","Ayúdame — pausa")+"</button>"+
    '<button type="button" id="ai-end" class="alt ai-bigbtn"'+(S.ended?" disabled":"")+'>🏁 '+
      L("End & report","Terminar e informe")+"</button>"+
-   '</div><details class="ai-more"><summary>'+L("More options","Más opciones")+'</summary><div class="ai-secondary">'+
-   '<button type="button" id="ai-voice" class="alt ai-bigbtn">'+
-     (S.voice?L("🎙️ Neural voice on","🎙️ Voz neural sí"):L("🔇 Voice off","🔇 Voz no"))+"</button>"+
-"</div></details>"+
-   '<div class="small" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
-   '<div class="ai-line" style="border-style:dashed;min-height:64px;visibility:'+(S.listening?"visible":"hidden")+'" aria-hidden="'+(!S.listening)+'">'+esc(S.listening?(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo.")):" ")+"</div>"+
+   '</div>'+
+   '<div class="small ai-status" style="margin:10px 2px;font-size:16px;font-weight:700;text-align:center">'+esc(S.status)+"</div>"+
+   '<div class="ai-line" id="ai-interim" style="border-style:dashed;visibility:'+(S.listening?"visible":"hidden")+'" aria-hidden="'+(!S.listening)+'">'+esc(S.listening?(S.interim||L("🎤 Listening… take your time, pauses are fine.","🎤 Escuchando… tómate tu tiempo.")):" ")+"</div>"+
    '<div style="display:flex;gap:8px;margin-top:12px">'+
    '<input id="ai-input" type="text" '+(S.ended?"disabled ":"")+'placeholder="'+
      L("…or type what you want to say","…o escribe lo que quieres decir")+
@@ -5921,33 +5913,8 @@ function cleanLiveText(t){
     .replace(/\s+/g," ").trim();
   return t;
 }
-function makeClauseTts(){
-  stopSpeak();
-  var gen=++neural.gen,chain=Promise.resolve(),spoken=[];
-  return {gen:gen,spoken:spoken,
-    enqueue:function(clause){
-      spoken.push(clause);
-      if(!S||!S.voice)return;
-      /* generate now (parallel with playback of earlier clauses),
-         play in order; ef_dora via existing ES neural pipeline */
-      var jobs=chunkText(clause).map(function(c){
-        return neuralGenerate(c,1,gen,null,2).catch(function(){return null});
-      });
-      jobs.forEach(function(job){
-        chain=chain.then(function(){
-          if(gen!==neural.gen)return false;
-          return job.then(function(blob){
-            if(gen!==neural.gen)return false;
-            if(blob)return playBlob(blob,gen);
-            setVoiceStatus(L("Neural voice unavailable here — browser voice",
-              "Voz neural no disponible aquí — voz del navegador"));
-            return browserSpeak(clause);
-          });
-        });
-      });
-    },
-    done:function(){return chain}};
-}
+/* sonoro-scene-text-only-v1: scene NPC audio deleted — replies are text only;
+   passage/word samples and recording grading unchanged. */
 function livePaint(turn){
   try{
     var line=document.querySelector(".ai-line");
@@ -5970,9 +5937,8 @@ async function liveReply(text,turn){
   else throw new Error("no live engine ready");
   var ctl={aborted:false},sc=S;
   S._liveCtl=ctl;
-  var tts=makeClauseTts(),buf="",full="",lastDelta=Date.now(),
+  var buf="",full="",lastDelta=Date.now(),
       started=Date.now(),gotAny=false,blocked=false;
-  S._liveClauses=tts.spoken;
   var watchdog=setInterval(function(){
     var now=Date.now();
     if((!gotAny&&now-started>cfg.firstTokenMs)||
@@ -5996,7 +5962,6 @@ async function liveReply(text,turn){
         if(blocked)return;
         if(guard(clause)){blocked=true;ctl.aborted=true;
           if(ctl._abort)ctl._abort();stopSpeak();return}
-        tts.enqueue(clause);
       });
       if(full.length>=cfg.maxChars){ctl.aborted=true;
         if(ctl._abort)ctl._abort()}
@@ -6006,13 +5971,12 @@ async function liveReply(text,turn){
   var tail=extractClauses(cleanLiveText(buf),true);
   tail.clauses.forEach(function(clause){
     if(guard(clause)){blocked=true;return}
-    if(tts.spoken.indexOf(clause)<0)tts.enqueue(clause);
   });
   if(blocked)throw new Error("output guardrail");
   var finalText=cleanLiveText(full);
   if(finalText.length<2)throw new Error("empty live reply");
   if(guard(finalText))throw new Error("output guardrail");
-  return {text:finalText,engine:engineTag,ttsDone:tts.done()};
+  return {text:finalText,engine:engineTag};
 }
 function liveTeardown(sc){
   sc=sc||S;if(!sc)return;
@@ -6082,8 +6046,10 @@ function recallHtml(){
       (t.audio||t.audioBlob?' 🎙️':'')+'</p>'}).join("")+
    '<p class="small">'+esc(S.recallNote||"")+'</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-   '<button type="button" id="ai-recall-play" class="alt">▶ '+
-     L("Hear my last line again","Oír mi última frase otra vez")+'</button>'+
+   (mine[mine.length-1].audio||mine[mine.length-1].audioBlob
+     ?'<button type="button" id="ai-recall-play" class="alt">▶ '+
+       L("Hear my last line again","Oír mi última frase otra vez")+'</button>'
+     :"")+
    '<button type="button" id="ai-recall-close" class="alt">✕ '+
      L("Close","Cerrar")+'</button></div></div>';
 }
@@ -6099,9 +6065,9 @@ function recallPlay(){
     var a=new Audio(URL.createObjectURL(blob));
     a.play().catch(function(){});
   }else{
-    S.recallNote=L("That line was typed (no recording), so this is the sample voice.",
-                   "Esa frase fue escrita (sin grabación): esta es la voz de muestra.");
-    render();if(!ES)S.voice=true;speak(t.text,true);
+    S.recallNote=L("That line was typed, so there is no recording to play.",
+                   "Esa frase fue escrita: no hay grabación.");
+    render();
   }
 }
 
@@ -6119,7 +6085,7 @@ function addUser(text,audio,spoken,audioSecs){
     var safe=npcReply(S,text);
     S.turns.push({who:"npc",text:safe,engine:"🛡️ "+L("safety script","guion de seguridad")});
     S.status=L("Your turn — say anything.","Tu turno: di lo que quieras.");
-    render();speak(safe);return;
+    render();return;
   }
   /* bookkeeping once (memory, goal steps); template fallback reuses it */
   S.turn++;sceneInit(S);
@@ -6143,7 +6109,7 @@ function addUser(text,audio,spoken,audioSecs){
     render();
   }).catch(function(){
     if(S!==sc)return;
-    /* honest template fallback (sprite voice via speak) */
+    /* honest template fallback (text only) */
     var reply=npcReply(S,text,true);
     turn.text=reply;
     turn.engine="📝 "+L("template (fixed replies)","plantilla (respuestas fijas)");
@@ -6152,7 +6118,7 @@ function addUser(text,audio,spoken,audioSecs){
     S.status=S.goalDone?L("Scene complete! End for your report, or keep chatting.",
                            "¡Escena completa! Termina para ver tu informe o sigue hablando.")
                         :L("Your turn — say anything.","Tu turno: di lo que quieras.");
-    render();speak(reply);
+    render();
   });
 }
 
@@ -6205,8 +6171,11 @@ function startListening(){
       S.sessionFinal=fin;
       S.final=(S.committed+" "+fin).trim();
       S.interim=(S.final+" "+inter).trim();
-      var box=document.querySelector(".ai-line[style]")||null;
-      render();};
+      var box=document.getElementById("ai-interim");
+      /* sonoro-scene-jolt-v2: interim updates in place, never re-render */
+      if(box){box.textContent=S.interim||L("🎤 Listening… take your time, pauses are fine.",
+        "🎤 Escuchando… tómate tu tiempo.");
+        box.scrollTop=box.scrollHeight;}};
     rec.onerror=function(e){
       if(gen!==S.listenGen)return;
       if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){
@@ -6339,12 +6308,10 @@ function wire(){
     else if(typeof render==="function")render();};
   if(q("ai-live-optin"))q("ai-live-optin").onclick=function(){prewarmLiveAI(true)};
   if(q("ai-mic"))q("ai-mic").onclick=startListening;
-  if(q("ai-hear"))q("ai-hear").onclick=function(){var t="";for(var i=S.turns.length-1;i>=0;i--){if(S.turns[i].who==="npc"){t=S.turns[i].text;break}}if(t)speak(t,true,1,null,true)};
   if(q("ai-recall"))q("ai-recall").onclick=function(){S.recallOpen=!S.recallOpen;S.recallNote="";render()};
   if(q("ai-recall-play"))q("ai-recall-play").onclick=recallPlay;
   if(q("ai-recall-close"))q("ai-recall-close").onclick=function(){S.recallOpen=false;render()};
   if(q("ai-done"))q("ai-done").onclick=function(){stopListening(true)};
-  if(q("ai-voice"))q("ai-voice").onclick=function(){S.voice=!S.voice;if(!S.voice)stopSpeak();render()};
   if(q("ai-end"))q("ai-end").onclick=endScene;
   if(q("ai-again"))q("ai-again").onclick=function(){openSceneAI(S.sceneId,S.title,S.npc,S.opening,S.cat)};
   if(q("ai-rescan-grammar"))q("ai-rescan-grammar").onclick=function(){ /* sonoro-jolt-grammar-v1 */
@@ -6408,11 +6375,8 @@ function wire(){
      (h.note?'<div class="small">'+esc(h.note)+"</div>":"")+
      (h.simple&&h.simple!==h.say?'<div class="small" data-no-i18n>'+L("Simpler: ","Más simple: ")+wf(h.simple)+"</div>":"")+
      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
-     '<button type="button" id="ai-help-hear" class="alt">▶ '+L("Hear it","Oírla")+"</button>"+
      '<button type="button" id="ai-help-say">🎤 '+L("Now I say it","Ahora la digo yo")+"</button>"+
      '<button type="button" id="ai-help-send" class="alt">'+L("Send as typed","Enviar escrita")+"</button></div>";
-    npcPregenEs(h.say);
-    q("ai-help-hear").onclick=function(){speak(h.say,true)};
     q("ai-help-say").onclick=function(){S.helpOpen=false;startListening()};
     q("ai-help-send").onclick=function(){S.helpOpen=false;addUser(h.say)};
     };
@@ -6434,7 +6398,7 @@ function wire(){
         :Promise.reject(new Error("live helper unavailable"))
       ).then(function(r){
         h={say:r.say,simple:r.simple||r.say,note:L(
-          "Phrased for this scene — hear it, then say it yourself.",
+          "Phrased for this scene — read it, then say it yourself.",
           "Fraseado para esta escena: escúchalo y dilo tú.")};
         if(document.getElementById("ai-help-out"))renderHelp();
       }).catch(function(err){
@@ -6459,13 +6423,13 @@ function openSceneAI(id,title,npc,opening,cat){
   opening=String(opening||(ES?"¡Hola! ¿En qué puedo ayudarte?":"Hello! How can I help you today?")).slice(0,400);
   S={sceneId:id,title:title,npc:npc,opening:opening,cat:CAT[cat]?cat:(IDCAT[id]||"daily"),
      turns:[{who:"npc",text:opening}],turn:0,asked:{},redirects:0,
-     goalDone:false,listening:false,interim:"",final:"",voice:true,
+     goalDone:false,listening:false,interim:"",final:"",voice:false,
      helpOpen:false,report:null,_savedTurns:null,finishing:false,
      memory:null,
      status:L("Your turn — say anything. No fixed lines!",
               "Tu turno: di lo que quieras. ¡Sin frases fijas!")};
   S._engine="checking";S._engineDetail="";
-  sceneInit(S);preloadNeural("scene-open");render();speak(opening,false,1,null,true);window.scrollTo(0,0);
+  sceneInit(S);render();window.scrollTo(0,0);
   prewarmLiveAI(false);/* sonoro-live-ai-es-v1: cached model loads now; first download needs opt-in tap */
 }
 
@@ -6587,7 +6551,6 @@ function enhance(){
      generator vanished and voice/mic state leaked. Clear stale S. */
   if(S&&app.querySelector(".pcard[onclick*='openScene']")&&!document.getElementById("ai-stage")){if(S.listening)stopListening(false);liveTeardown(S);stopSpeak();S=null}
   if(S)return;
-  preloadNeural("scenes-list");
   var cards=app.querySelectorAll("[data-scene],.pcard[onclick*='openScene']");
   if(!cards.length)return;
   if(!document.getElementById("ai-gen-btn")){
@@ -6980,6 +6943,112 @@ necesito:["I need","我需要","yo necesito algo"],
 crea:["creates (crear) / believe (creer, subjunctive), según la frase","创造；相信（看句子）","forma de crear o de creer, según la frase"],
 crean:["create (crear) / believe (creer, subjunctive), según la frase","创造；相信（看句子）","forma de crear o de creer, según la frase"]};
 
+/* sonoro-reflexive-popup-v1: reflexive + gustar-type verbs.
+   alegra is alegrar (makes glad): me alegra = I'm glad. */
+Object.assign(IRREG_BASE_ES,{
+alegrar:["to make glad / cheer up (me alegra = I'm glad)","使高兴；me alegra = 我很高兴","hacer feliz a alguien: me alegra, te alegra"],
+alegrarse:["to be glad / rejoice (me alegro = I'm glad)","高兴；me alegro = 我很高兴","sentirse feliz: me alegro mucho"],
+interesar:["to interest (me interesa = I'm interested)","使感兴趣；me interesa = 我感兴趣","despertar interés: me interesa"],
+importar:["to matter / care (me importa = I care)","重要；在乎；me importa = 我在乎","ser importante para alguien"],
+molestar:["to bother / annoy (me molesta = it bothers me)","打扰；使烦恼","causar molestia: me molesta el ruido"],
+preocupar:["to worry (me preocupa = it worries me)","使担心","causar preocupación: me preocupa"],
+preocuparse:["to worry (me preocupo = I'm worried)","担心","sentir preocupación: me preocupo por ti"],
+faltar:["to be missing / lacking (me falta = I lack / I'm missing)","缺少；me falta = 我缺少","no estar o no tener suficiente"],
+quedar:["to remain / be left (me queda = I have left)","剩下；me queda = 我还剩","seguir en un lugar; quedar tiempo o dinero"],
+quedarse:["to stay (me quedo = I'm staying)","留下；待着","no irse: me quedo en casa"],
+apetecer:["to feel like (me apetece = I feel like)","想要；me apetece = 我想（吃/做）","tener ganas de algo"],
+levantarse:["to get up (se levanta = he/she gets up; levantar = to lift)","起床；站起来","salir de la cama; ponerse de pie"],
+sentarse:["to sit down (se sienta = he/she sits down)","坐下","ponerse en una silla"],
+llamarse:["to be called (se llama = his/her name is; llamar = to call)","叫（名字）","tener un nombre: me llamo Ana"],
+despertarse:["to wake up (me despierto = I wake up)","醒来","dejar de dormir"],
+acostarse:["to go to bed (me acuesto = I go to bed)","上床睡觉","ir a la cama"],
+ducharse:["to shower (me ducho = I shower)","淋浴","lavarse con la ducha"],
+vestirse:["to get dressed (me visto = I get dressed)","穿衣服","ponerse la ropa"],
+sentirse:["to feel (me siento bien = I feel well)","感觉","sentir el cuerpo o una emoción"],
+irse:["to leave / go away (me voy = I'm leaving)","离开；走","salir de un lugar"],
+enfadarse:["to get angry (me enfado = I get angry)","生气","ponerse enfadado"],
+divertirse:["to have fun (me divierto = I have fun)","玩得开心","pasarlo bien"],
+aburrirse:["to get bored (me aburro = I get bored)","感到无聊","sentir aburrimiento"],
+casarse:["to get married (se casa = he/she gets married)","结婚","unirse en matrimonio"],
+mudarse:["to move house (me mudo = I'm moving)","搬家","cambiar de casa"],
+prepararse:["to get ready (me preparo = I get ready)","准备好","estar listo para algo"],
+acordarse:["to remember (me acuerdo = I remember)","记得；想起","recordar algo: me acuerdo de ti"],
+olvidarse:["to forget (me olvido = I forget)","忘记","no recordar: me olvido de eso"],
+"bañarse":["to bathe / go for a swim (me baño = I bathe)","洗澡；游泳","lavarse o nadar"],
+peinarse:["to comb one's hair (me peino = I comb my hair)","梳头","arreglarse el pelo"],
+relajarse:["to relax (me relajo = I relax)","放松","estar tranquilo"],
+cansarse:["to get tired (me canso = I get tired)","累；疲倦","sentirse cansado"],
+resfriarse:["to catch a cold (me resfrío = I catch a cold)","感冒","ponerse enfermo de resfriado"],
+caerse:["to fall down (se cae = he/she falls)","摔倒；掉下","caer al suelo"],
+dormirse:["to fall asleep (me duermo = I fall asleep)","睡着","empezar a dormir"],
+"reírse":["to laugh (me río = I laugh)","笑","reírse de algo"],
+quejarse:["to complain (me quejo = I complain)","抱怨；投诉","decir que algo está mal"],
+fijarse:["to notice (me fijo = I notice)","注意；留意","mirar con atención: fíjate"]});
+addFormsEs("alegrar","alegra alegran alegraba alegraban alegró alegraron alegren alegrando alegrado");
+addFormsEs("alegrarse","alegro alegras alegramos alegráis");
+addFormsEs("interesar","interesa interesan interesaba interesó interese interesen interesando");
+addFormsEs("importar","importa importan importaba importó importe importen importando");
+addFormsEs("molestar","molesta molestan molestaba molestó moleste molesten molestando molestado");
+addFormsEs("preocupar","preocupa preocupan preocupaba preocupó preocupe preocupen preocupando preocupado");
+addFormsEs("preocuparse","preocupo preocupas preocupamos preocupáis");
+addFormsEs("faltar","falta faltan faltaba faltó falte falten faltando faltado");
+addFormsEs("quedar","queda quedan quedaba quedó queden quedando quedado");
+addFormsEs("quedarse","quedo quedas quedamos quedáis");
+addFormsEs("apetecer","apetece apetecen apetecía apeteció apetezca apetezcan apeteciendo");
+addFormsEs("levantarse","levanto levantas levanta levantamos levantáis levantan levantaba levanté levantaste levantó levantaron levante levanten levantando levantado");
+addFormsEs("sentarse","sientas sienta sentamos sentáis sientan sentaba senté sentaste sentó sentaron siente sienten sentando sentado");
+addFormsEs("llamarse","llamo llamas llamamos llamáis llaman llamaba llamé llamaste llamó llamaron llame llamen llamando llamado");
+addFormsEs("despertarse","despierto despiertas despierta despertamos despertáis despiertan despertaba desperté despertaste despertó despertaron despierte despierten despertando despertado");
+addFormsEs("acostarse","acuesto acuestas acuesta acostamos acostáis acuestan acostaba acosté acostaste acostó acostaron acueste acuesten acostando acostado");
+addFormsEs("ducharse","ducho duchas duchamos ducháis duchan duchaba duché duchaste duchó ducharon duche duchen duchando duchado");
+addFormsEs("vestirse","visto vistes viste vestimos vestís visten vestía vestí vestiste vistió vistieron vista vistan vistiendo vestido");
+addFormsEs("sentirse","sientes siente sentimos sentís sienten sentía sentí sentiste sintió sintieron sienta sientan sintiendo");
+addFormsEs("irse","yendo");
+addFormsEs("enfadarse","enfado enfadas enfada enfadamos enfadáis enfadan enfadaba enfadé enfadaste enfadó enfadaron enfade enfaden enfadando enfadado");
+addFormsEs("divertirse","divierto diviertes divierte divertimos divertís divierten divertía divertí divertiste divirtió divirtieron divierta diviertan divirtiendo divertido");
+addFormsEs("aburrirse","aburro aburres aburre aburrimos aburrís aburren aburría aburrí aburriste aburrió aburrieron aburra aburran aburriendo aburrido");
+addFormsEs("casarse","caso casamos casáis casan casaba casé casaste casó casaron case casen casando casado");
+addFormsEs("mudarse","mudo mudas muda mudamos mudáis mudan mudaba mudé mudaste mudó mudaron mude muden mudando mudado");
+addFormsEs("prepararse","preparo preparas prepara preparamos preparáis preparan preparaba preparé preparaste preparó prepararon prepare preparen preparando preparado");
+addFormsEs("acordarse","acuerdo acuerdas acuerda acordamos acordáis acuerdan acordaba acordé acordaste acordó acordaron acuerde acuerden acordando acordado");
+addFormsEs("olvidarse","olvido olvidas olvida olvidamos olvidáis olvidan olvidaba olvidé olvidaste olvidó olvidaron olvide olviden olvidando olvidado");
+addFormsEs("bañarse","baño bañas baña bañamos bañáis bañan bañaba bañé bañaste bañó bañaron bañe bañen bañando bañado");
+addFormsEs("peinarse","peino peinas peina peinamos peináis peinan peinaba peiné peinaste peinó peinaron peine peinen peinando peinado");
+addFormsEs("relajarse","relajo relajas relaja relajamos relajáis relajan relajaba relajé relajaste relajó relajaron relaje relajen relajando relajado");
+addFormsEs("cansarse","canso cansas cansa cansamos cansáis cansan cansaba cansé cansaste cansó cansaron canse cansen cansando");
+addFormsEs("resfriarse","resfrío resfrías resfría resfriamos resfriáis resfrían resfriaba resfrié resfriaste resfrió resfriaron resfríe resfríen resfriando resfriado");
+addFormsEs("caerse","caigo caes cae caemos caéis caen caía caí caíste cayó cayeron caiga caigan cayendo caído");
+addFormsEs("dormirse","duermo duermes duerme dormimos dormís duermen dormía dormí dormiste durmió durmieron duerma duerman durmiendo dormido");
+addFormsEs("reírse","río ríes ríe reímos reís ríen reía reí reíste rió rieron ría rían riendo");
+addFormsEs("quejarse","quejo quejas queja quejamos quejáis quejan quejaba quejé quejaste quejó quejaron queje quejen quejando quejado");
+addFormsEs("fijarse","fijamos fijáis fijan fijaba fijé fijaste fijó fijaron fíjate fijando fijado");
+/* ambiguous: alegre = cheerful (adj.) or subjunctive of alegrar;
+   siento = I feel (sentir/sentirse) or I sit down (sentarse) */
+EXTRA_ES.alegre=["cheerful / happy (adjective); also subjunctive of alegrar, según la frase","快乐的；高兴的","feliz, con alegría"];
+EXTRA_ES.sienta=["he/she sits down (sentarse) / feel (sentirse, subjunctive), según la frase","他/她坐下；感觉","forma de sentarse o de sentirse, según la frase"];
+delete IRREG_FORM_ES.sienta;
+EXTRA_ES.siento=["I feel (sentir/sentirse) / I sit down (sentarse), según la frase","我感觉；我坐下","forma de sentir o de sentarse, según la frase"];
+delete IRREG_FORM_ES.siento;
+var CONTEXT_PHRASES_ES={};
+(function(){
+  var who={me:["I","I'm"],te:["you","you're"],se:["he/she","he/she is"],
+           nos:["we","we're"],os:["you all","you're all"],les:["they","they're"]};
+  var verbs={alegra:function(p){return who[p][1]+" glad"},
+    gusta:function(p){return who[p][0]+" like it"},
+    gustan:function(p){return who[p][0]+" like them"},
+    encanta:function(p){return who[p][0]+" love it"},
+    interesa:function(p){return who[p][1]+" interested"},
+    importa:function(p){return who[p][0]+" care"},
+    molesta:function(p){return "it bothers "+(p==="me"?"me":p==="te"?"you":p==="se"?"him/her":p==="nos"?"us":"them")},
+    preocupa:function(p){return who[p][1]+" worried"},
+    apetece:function(p){return who[p][0]+" feel like it"},
+    falta:function(p){return who[p][0]+" lack it / am missing it"},
+    duele:function(p){return "it hurts "+(p==="me"?"me":p==="te"?"you":p==="se"?"him/her":p==="nos"?"us":"them")}};
+  Object.keys(verbs).forEach(function(v){
+    Object.keys(who).forEach(function(p){
+      CONTEXT_PHRASES_ES[p+" "+v]=p+" "+v+" = "+verbs[v](p);});});
+})();
+
 function lookupWord(raw){
   var w=String(raw||"").trim(),low=w.toLowerCase().replace(/^[¿¡"'«(]+|[.,;:!?%"'»)]+$/g,""),key=stripAcc(w);
   /* es-audit3: accent pairs are different words; norm lookup conflated them */
@@ -7116,6 +7185,11 @@ function openWord(raw,ctx){
    "<h3>"+escHtml(info.word)+"</h3>"+
    (window.SonoroEsAudit4?'<div class="es-ipa">/'+escHtml(SonoroEsAudit4.ipa(info.word))+'/ <span class="small">ˈ = sílaba fuerte</span></div>':"")+
    (info.base!==info.key?'<div class="small">Forma base: <b>'+escHtml(info.base)+"</b></div>":"")+
+   (function(){var m=String(info.ctx||"").toLowerCase().match(/\b(me|te|se|nos|os|les)\s+([a-záéíóúüñ]+)\b/g)||[];
+     for(var i=0;i<m.length;i++){var ph=m[i].replace(/\s+/g," ");
+       if(CONTEXT_PHRASES_ES[ph]&&ph.split(" ")[1]===info.key)
+         return '<div class="mean"><b>En esta frase:</b> '+escHtml(CONTEXT_PHRASES_ES[ph])+"</div>";}
+     return "";})()+
    '<div class="mean"><b>En español simple:</b> '+
      (info.simple?escHtml(info.simple):((showEn||showZh)?"mira la traducción de abajo.":"todavía no está en el diccionario básico."))+"</div>"+
    (showEn?'<div class="mean"><b>English:</b> <span id="wp-en">'+
@@ -7671,7 +7745,7 @@ window.SonoroBeta={guide,privacy:()=>legal("privacy"),terms:()=>legal("terms"),s
         try{
           if(r.tgt==="es"&&window.SonoroNeuralFast&&SonoroNeuralFast.pregen)
             SonoroNeuralFast.pregen(r.text);
-          if(window.SonoroNpcSprite)SonoroNpcSprite.load();
+          
         }catch(e){}
         q("st-status").textContent="✓ "+({phrase:L("instant phrase","frase instantánea"),
           chrome:"Chrome Translator (on-device)",opus:"OPUS-MT (on-device)",
@@ -10151,44 +10225,7 @@ window.SonoroEsSampleAudio={warm:warm,pregen:pregen,
 </script>
 <!-- /sonoro-es-sample-audio-v1 -->
 
-<!-- sonoro-npc-opening-flicker-v1 -->
-<script>
-(function(){
-"use strict";
-var SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-function unlock(el){
-  if(!el||el.dataset.snUnlocked)return;
-  el.dataset.snUnlocked="1";
-  try{el.muted=true;el.src=SILENT;var p=el.play();
-    if(p&&p.then)p.then(function(){try{el.pause();el.currentTime=0}catch(e){}el.muted=false})
-      .catch(function(){el.muted=false;delete el.dataset.snUnlocked});
-    else el.muted=false;
-  }catch(e){el.muted=false;delete el.dataset.snUnlocked}
-}
-document.addEventListener("pointerdown",function(e){
-  try{
-    var t=e.target;
-    var card=t.closest&&t.closest("[data-scene],.pcard[onclick*='openScene'],#ai-hear,#ai-again");
-    if(card){
-      if(!window.__sonoroUnlockedAudio)window.__sonoroUnlockedAudio=new Audio();
-      unlock(window.__sonoroUnlockedAudio);
-      if(typeof AE!=="undefined"&&AE.el&&AE.el.paused)unlock(AE.el);
-      /* pregen the exact opening chunks (Piper -> Kokoro) during gesture */
-      var id=card.dataset&&card.dataset.scene;
-      if(!id){var m=/openScene\('([^']+)'\)/.exec(card.getAttribute("onclick")||"");id=m&&m[1]}
-      if(id&&typeof DATA!=="undefined"&&window.SonoroNeuralFast){
-        var sc=(DATA.scenes||[]).filter(function(x){return x.id===id})[0];
-        if(sc&&sc.turns&&sc.turns[0])SonoroNeuralFast.pregen(sc.turns[0][0]);
-      }
-    }
-    if(window.__sonoroPendingReplay&&t.closest&&t.closest("#ai-stage,#ai-hear")){
-      var r=window.__sonoroPendingReplay;window.__sonoroPendingReplay=null;r();
-    }
-  }catch(err){}
-},{passive:true,capture:true});
-})();
-</script>
-<!-- /sonoro-npc-opening-flicker-v1 -->
+<!-- sonoro-scene-text-only-v1: opening audio unlock/pregen deleted -->
 
 <script>
 /* sonoro-help-live-v1: Help-me-out live phraser.
