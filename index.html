@@ -4961,7 +4961,7 @@ function esWordPhones(raw){
     if(c==="z"){push("s");i++;continue}
     if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
     if(c==="j"){push("x");i++;continue}
-    if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else{push("k");push("s")}i++;continue}
+    if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else if(i===0)push("s");else if(isV(w[i-1])&&isV(n)){push("ɣ");push("s")} /* sonoro-herramienta-g2p-v1 examen */else{push("k");push("s")}i++;continue}
     if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
     if(c==="d"){push(i>0&&w[i-1]!=="n"&&w[i-1]!=="l"?"ð":"d");i++;continue}
     if(c==="y"){
@@ -5031,6 +5031,15 @@ function spanishPhonemes(text){
   /* sonoro-allophone-shortword-v1: isolated short word = citation form; soft allophones
      are realised unreliably alone (vida), harden to stops. Sentences
      keep natural softening; IPA/grading untouched. */
+
+  /* sonoro-herramienta-g2p-v1: espeak-style connected speech both
+     voices trained on: word-initial b/d/g soften after a vowel
+     (la vida, una guitarra, casa de), s voices before voiced
+     consonants (mismo, desde, los niños). Isolated-word hardening
+     below still gives citation form. */
+  out=out.replace(/([aeiou\u026a\u028a]) ([\u02c8\u02cc]?)([bd\u0261])(?=[aeiou])/g,
+    function(m,v,st,c){return v+" "+st+({b:"\u03b2",d:"\u00f0","\u0261":"\u0263"}[c])});
+  out=out.replace(/s(?= ?[\u02c8\u02cc]?[bd\u0261\u03b2\u00f0\u0263mn\u0272lr\u027e\u029d])/g,"z");
   if(/^[^\s]+$/.test(t.trim()))out=out.replace(/β/g,"b").replace(/ð/g,"d").replace(/ɣ/g,"ɡ");
   return out;
 }
@@ -5103,17 +5112,17 @@ function setVoiceStatus(msg){var el=document.getElementById("ai-voicestatus");if
   var el2=document.getElementById("voice-status");if(el2)el2.textContent=msg;}
 function setTalking(on){var st=document.getElementById("ai-stage");if(st)st.classList.toggle("ai-talking",!!on);}
 function cacheKey(text,voice,speed){
-  return "kokoro-wasm-q8-v9-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
+  return "kokoro-wasm-q8-v10-ef_dora|"+voice+"|"+(speed||1)+"|"+String(text).trim();}
 try{if(typeof caches!=="undefined")caches.delete("sonoro-es-neural-v1");caches.delete("sonoro-es-neural-v2-wasm-q8");caches.delete("sonoro-neural-audio-v1")}catch(e){}
 function persistGet(key){
   if(typeof caches==="undefined")return Promise.resolve(null);
-  return caches.open("sonoro-es-neural-v10-longword").then(function(c){
+  return caches.open("sonoro-es-neural-v11-g2p").then(function(c){
     return c.match("https://sonoro.invalid/neural/"+encodeURIComponent(key));
   }).then(function(r){return r?r.blob():null}).catch(function(){return null});
 }
 function persistPut(key,blob){
   if(typeof caches==="undefined"||!blob)return;
-  caches.open("sonoro-es-neural-v10-longword").then(function(c){
+  caches.open("sonoro-es-neural-v11-g2p").then(function(c){
     return c.put("https://sonoro.invalid/neural/"+encodeURIComponent(key),
       new Response(blob,{headers:{"Content-Type":blob.type||"audio/wav"}}));
   }).catch(function(){});
@@ -7121,6 +7130,27 @@ addFormsEs("quejarse","quejo quejas queja quejamos quejáis quejan quejaba quej�
 addFormsEs("fijarse","fijamos fijáis fijan fijaba fijé fijaste fijó fijaron fíjate fijando fijado");
 /* ambiguous: alegre = cheerful (adj.) or subjunctive of alegrar;
    siento = I feel (sentir/sentirse) or I sit down (sentarse) */
+/* sonoro-herramienta-g2p-v1: herramienta was missing entirely ->
+   "Translation unavailable"; tech-passage vocab with it. */
+EXTRA_ES.herramienta=["tool","工具","cosa que usas para hacer un trabajo"];
+EXTRA_ES.herramientas=["tools","工具（复数）","cosas que usas para hacer un trabajo"];
+EXTRA_ES.tecnologia=["technology","科技；技术","máquinas y programas nuevos, como el móvil"];
+EXTRA_ES.inteligencia=["intelligence","智能；智力","capacidad de pensar y aprender"];
+EXTRA_ES.artificial=["artificial","人工的","hecho por personas o máquinas, no natural"];
+EXTRA_ES.movil=["mobile phone","手机","teléfono que llevas contigo"];
+EXTRA_ES.pantalla=["screen","屏幕","parte del móvil o la tele donde ves imágenes"];
+EXTRA_ES.pantallas=["screens","屏幕（复数）","partes del móvil o la tele donde ves imágenes"];
+EXTRA_ES.embargo=["however (sin embargo)","然而（sin embargo）","sin embargo = pero, en cambio"];
+EXTRA_ES.cuidado=["care (tener cuidado = be careful)","小心；照顾","tener cuidado = mirar bien para no tener problemas"];
+EXTRA_ES.intento=["I try / attempt","我尝试；尝试","yo trato de hacer algo"];
+EXTRA_ES.intentar=["to try","尝试","tratar de hacer algo"];
+EXTRA_ES.usar=["to use","使用","utilizar una cosa"];
+EXTRA_ES.usamos=["we use","我们使用","nosotros utilizamos"];
+EXTRA_ES.ayudar=["to help","帮助","hacer algo por otra persona"];
+EXTRA_ES.rojo=["red","红色的","color de la sangre o de una manzana"];
+EXTRA_ES.raton=["mouse","老鼠；鼠标","animal pequeño; también el ratón del ordenador"];
+EXTRA_ES.guerra=["war","战争","lucha entre países o grupos"];
+EXTRA_ES.tierra=["earth / land","地球；土地","el suelo; también nuestro planeta"];
 EXTRA_ES.alegre=["cheerful / happy (adjective); also subjunctive of alegrar, según la frase","快乐的；高兴的","feliz, con alegría"];
 EXTRA_ES.sienta=["he/she sits down (sentarse) / feel (sentirse, subjunctive), según la frase","他/她坐下；感觉","forma de sentarse o de sentirse, según la frase"];
 delete IRREG_FORM_ES.sienta;
@@ -8701,7 +8731,7 @@ function ipa(raw){
   if(c==="z"){push("s");i++;continue}
   if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
   if(c==="j"){push("x");i++;continue}
-  if(c==="x"){push("k");push("s");i++;continue}
+  if(c==="x"){if(i===0)push("s");else if(isV(w[i-1])&&isV(n)){push("ɣ");push("s")}else{push("k");push("s")}i++;continue}
   if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
   if(c==="d"){push(i>0&&w[i-1]!=="n"&&w[i-1]!=="l"?"ð":"d");i++;continue}
   if(c==="y"){
@@ -9544,7 +9574,7 @@ function esPiperWordPhones(raw){
     if(c==="z"){push("s");i++;continue}
     if(c==="g"){push("eiéí".indexOf(n)>=0?"x":(i>0&&(isV(w[i-1])||"rls".indexOf(w[i-1])>=0)?"ɣ":"ɡ"));i++;continue}
     if(c==="j"){push("x");i++;continue}
-    if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else{push("k");push("s")}i++;continue}
+    if(c==="x"){if(/^(méxico|mexicano|mexicana|texas)/.test(w))push("x");else if(i===0)push("s");else if(isV(w[i-1])&&isV(n)){push("ɣ");push("s")} /* sonoro-herramienta-g2p-v1 examen */else{push("k");push("s")}i++;continue}
     if(c==="b"||c==="v"){push(i>0&&"mn".indexOf(w[i-1])<0?"β":"b");i++;continue}
     if(c==="d"){push(i>0&&w[i-1]!=="n"&&w[i-1]!=="l"?"ð":"d");i++;continue}
     if(c==="y"){
@@ -9611,6 +9641,15 @@ function esPiperPhonemes(text){
     if(/^[.,;:!?…—()"«»“”]+$/.test(part))return part.replace(/[()«»“”]/g,'"');
     return part.split("-").map(esPiperWordPhones).join(" ");
   }).join("").replace(/\s+([.,;:!?…])/g,"$1").replace(/\s+/g," ").trim();
+
+  /* sonoro-herramienta-g2p-v1: espeak-style connected speech both
+     voices trained on: word-initial b/d/g soften after a vowel
+     (la vida, una guitarra, casa de), s voices before voiced
+     consonants (mismo, desde, los niños). Isolated-word hardening
+     below still gives citation form. */
+  out=out.replace(/([aeiou\u026a\u028a]) ([\u02c8\u02cc]?)([bd\u0261])(?=[aeiou])/g,
+    function(m,v,st,c){return v+" "+st+({b:"\u03b2",d:"\u00f0","\u0261":"\u0263"}[c])});
+  out=out.replace(/s(?= ?[\u02c8\u02cc]?[bd\u0261\u03b2\u00f0\u0263mn\u0272lr\u027e\u029d])/g,"z");
   if(/^[^\s]+$/.test(t.trim()))out=out.replace(/β/g,"b").replace(/ð/g,"d").replace(/ɣ/g,"ɡ"); /* sonoro-allophone-shortword-v1 */
   return out;
 }
@@ -9680,10 +9719,10 @@ function piperEsIds(text){
 function piperEsGenerate(text,speed){
  text=String(text||"").trim();
  if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sample-audio: sea. */
- var key="piper-sharvard-f-v3|"+(speed||1)+"|"+text;
+ var key="piper-sharvard-f-v4|"+(speed||1)+"|"+text;
  if(piperEs.cache[key])return Promise.resolve(piperEs.cache[key]);
  if(!piperEs.__persistChecked){piperEs.__persistChecked={};}
- if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v7-longword").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
+ if(!piperEs.__persistChecked[key]&&"caches" in window){piperEs.__persistChecked[key]=1;return caches.open("sonoro-piper-es-audio-v8-g2p").then(function(c){return c.match("https://sonoro.invalid/piper-es/"+encodeURIComponent(key))}).then(function(r){return r?r.blob():null}).then(function(hit){if(hit){piperEs.cache[key]=hit;return hit}return piperEsGenerate(text,speed)}).catch(function(){return piperEsGenerate(text,speed)});}
  if(piperEs.inflight[key])return piperEs.inflight[key];
  if(Date.now()-piperEs.failedAt<60000&&piperEs.failedAt)
    return Promise.reject(new Error("Piper ES cooling down"));
@@ -9699,7 +9738,7 @@ function piperEsGenerate(text,speed){
    w.postMessage({type:"generate",id:id,ids:ids,lengthScale:1/(speed||1)});
  }).then(function(blob){
    piperEs.cache[key]=blob;
-   if("caches" in window)caches.open("sonoro-piper-es-audio-v7-longword").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
+   if("caches" in window)caches.open("sonoro-piper-es-audio-v8-g2p").then(function(c){return c.put("https://sonoro.invalid/piper-es/"+encodeURIComponent(key),new Response(blob.slice(0),{headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
    var ks=Object.keys(piperEs.cache);
    while(ks.length>60)delete piperEs.cache[ks.shift()];
    return blob;});
@@ -10259,14 +10298,14 @@ function wrapPiper(){
     text=String(text||"").trim();
     if(/^[^\s.!?…]+$/.test(text))text=text+"."; /* sea -> sea. */
     var key="https://sonoro.invalid/piper-es/"+encodeURIComponent((speed||1)+"|"+text);
-    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v7-longword")
+    var hitP=("caches" in window)?caches.open("sonoro-piper-es-audio-v8-g2p")
       .then(function(c){return c.match(key)}).then(function(r){
         return r?r.blob():null}).catch(function(){return null})
       :Promise.resolve(null);
     return hitP.then(function(hit){
       if(hit)return hit;
       return orig(text,speed).then(function(blob){
-        if("caches" in window)caches.open("sonoro-piper-es-audio-v7-longword")
+        if("caches" in window)caches.open("sonoro-piper-es-audio-v8-g2p")
           .then(function(c){return c.put(key,new Response(blob.slice(0),
             {headers:{"Content-Type":blob.type||"audio/wav"}}))}).catch(function(){});
         return blob;});});
