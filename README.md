@@ -25,7 +25,7 @@ Repo: `speakup-spanish` (public). Upload `index.html`, `sw.js`, `README.md`, `ma
 
 ## Credits
 - Pronunciation grading: Pronunciada (Apache-2.0), ZIPA model CC BY 4.0; see assets/pronunciada/NOTICE.
-- Dynamic Spanish voice: Piper es_ES-sharvard (female speaker), CC BY 3.0, via onnxruntime-web (MIT); Kokoro ef_dora (Apache-2.0) fallback.
+- Dynamic Spanish voice: Canora Spanish fp32, voice lucia (EmpirioLabs, Apache-2.0, https://huggingface.co/empiriolabsai/canora-spanish), ~311MB first download then cached, via kokoro-js/onnxruntime-web (MIT); Piper es_ES-sharvard (female speaker), CC BY 3.0, fallback if Canora fails to load.
 
 ## Free public beta launch (sonoro-free-launch-v1)
 

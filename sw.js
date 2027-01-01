@@ -6,7 +6,7 @@
      bump VERSION + sprite ?v= together when offsets change).
    - Only ever deletes its OWN sonoro-es-* caches: Cache Storage is
      origin-wide and Sonoro EN shares this github.io origin. */
-var VERSION = "sonoro-es-v102"; /* sonoro-herramienta-g2p-v1 */ /* sonoro-longword-wpm-seo-v1 */ /* sonoro-scene-text-only-v1 */ /* sonoro-allophone-shortword-v1 */ /* sonoro-es-full-audit-2026-12-30 */ /* sonoro-g2p-class-v1 */ /* live-ai-es */
+var VERSION = "sonoro-es-v104" /* sonoro-canora-fp32-v1 */ /* sonoro-npc-bubble-flex-v1 */; /* sonoro-herramienta-g2p-v1 */ /* sonoro-longword-wpm-seo-v1 */ /* sonoro-scene-text-only-v1 */ /* sonoro-allophone-shortword-v1 */ /* sonoro-es-full-audit-2026-12-30 */ /* sonoro-g2p-class-v1 */ /* live-ai-es */
 var SHELL = ["./", "./index.html", "manifest.webmanifest", "assets/icon-192.png",
   "assets/icon-512.png", "firebase-config.js"];
 
