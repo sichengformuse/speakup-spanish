@@ -733,6 +733,13 @@ function buildReport(chunks,durationSec){var words=[],soundAgg={},problemWords=[
   var mismatch=completeness<60||llPerFrame<-0.95;
   if(mismatch){overallA=Math.min(overallA,45);overallB=Math.min(overallB,45);overallC=Math.min(overallC,45)}
   var overall=calibrationVariant==="A"?overallA:calibrationVariant==="C"?overallC:overallB;
+  /* sonoro-score-aggregation-v1: consistency guard -- the headline
+     cannot sit far from the word/phone scores actually shown (the
+     utterance scorer alone used to drag it there). Shadow A/B/C
+     values above are untouched; mismatch cap re-applied after. */
+  if(words.length)overall=clamp100(Math.max(wordMean-20,Math.min(wordMean+20,overall)));
+  if(phoneTotal)accuracy=clamp100(Math.max(phoneMean100-20,Math.min(phoneMean100+20,accuracy)));
+  if(mismatch)overall=Math.min(overall,45);
   var soundScores=Object.keys(soundAgg).map(function(key){var s=soundAgg[key];
     return{key:s.key,sound:s.sound,label:s.label,attempts:s.attempts,weak:s.weak,
       score:clamp100(s.scoreSum/Math.max(1,s.attempts))}})
