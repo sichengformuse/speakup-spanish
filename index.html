@@ -9537,21 +9537,49 @@ window.SonoroPronunciadaEsScore=function(blob,target,msgEl,strictness){
        if(samples.length>16000*60)samples=samples.slice(0,16000*60);
        var res=ctx.scorer.score(samples,buildTarget(target),
          strictness==null?0.5:strictness);
+       /* sonoro-score-aggregation-v1: w.prob/res.prob are whole-word/
+          sentence acceptance probabilities (stress+length included),
+          not phone averages -- calido showed 42 with phones 98-100.
+          Word score = 75% phone aggregate (0.65 mean + 0.35 weakest,
+          same as the HuBERT engines) + 25% whole-word acceptance, so
+          stress still counts but cannot contradict the chips. Overall
+          = phone-count-weighted mean of word scores, so a longer
+          passage is not penalised by length alone. */
        var words=(res.words||[]).map(function(w){
-         return {w:w.text,s:Math.round(100*w.prob),
+         var phs=(w.phones||[]).map(function(p){
+           return {ipa:p.ipa,s:Math.round(100*Math.max(0,Math.min(1,p.prob||0))),
+             competing:p.heard||"",deleted:!!p.omitted}});
+         var model=Math.round(100*Math.max(0,Math.min(1,w.prob||0)));
+         var agg=null;
+         if(phs.length){
+           var mean=phs.reduce(function(n,p){return n+p.s},0)/phs.length;
+           var min=Math.min.apply(null,phs.map(function(p){return p.s}));
+           agg=Math.round(0.65*mean+0.35*min);}
+         var s=agg==null?model:Math.round(0.75*agg+0.25*model);
+         if(w.omitted)s=Math.min(s,35);
+         var diag=null;
+         if(agg!=null&&agg-model>30)
+           diag={sound:"word-stress",message:"Los sonidos se oyeron claros ("+agg+
+             "/100), pero el acento, la duración o el ritmo de la palabra bajaron la nota. "+
+             "Marca la sílaba fuerte (ˈ) un poco más larga y clara."};
+         else if(agg!=null&&model-agg>30)
+           diag={sound:"sounds",message:"La palabra se entendió en conjunto, pero algún sonido flojo bajó la nota: mira los fonemas en amarillo/rojo."};
+         return {w:w.text,s:s,phoneAgg:agg,modelProb:model,
            ipa:"/"+(w.phones||[]).map(function(p){return p.ipa}).join("")+"/",
            heard:"",status:w.omitted?"omitted":"",
-           diagnosis:null,startMs:Math.round(1000*(w.start||0)),
+           diagnosis:diag,startMs:Math.round(1000*(w.start||0)),
            endMs:Math.round(1000*(w.end||0)),
-           phonemes:(w.phones||[]).map(function(p){
-             return {ipa:p.ipa,s:Math.round(100*p.prob),competing:"",deleted:!!p.omitted}})}});
-       var overall=Math.round(100*res.prob);
+           phonemes:phs}});
+       var _wsum=0,_wtot=0;
+       words.forEach(function(w){var wt=Math.max(1,(w.phonemes||[]).length);
+         _wsum+=w.s*wt;_wtot+=wt});
+       var overall=_wtot?Math.round(_wsum/_wtot):Math.round(100*(res.prob||0));
        var checks=words.filter(function(w){return w.s<80})
          .sort(function(a,b){return a.s-b.s}).slice(0,4)
          .map(function(w){return [w.w,w.s+"/100 · practica esta palabra despacio"]});
        return {overall:overall,words:words,checks:checks,heard:"—",
          calibration:null,method:"phoneme",
-         methodNote:"Corrección por sonidos con Pronunciada (modelo ZIPA) en este dispositivo; acento y cada fonema cuentan.",
+         methodNote:"Corrección por sonidos con Pronunciada (modelo ZIPA) en este dispositivo. Nota de cada palabra: 75% sus fonemas (media y sonido más flojo) + 25% aceptación de la palabra entera (acento/duración).",
          accuracy:overall,
          completeness:res.completeness!=null?Math.round(100*res.completeness):null,
          mismatch:overall<50};
